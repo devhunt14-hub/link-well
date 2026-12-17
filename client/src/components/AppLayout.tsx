@@ -255,28 +255,28 @@ export function AppLayout({ children }: { children: ReactNode }) {
       </div>
 
       {/* Mobile 5-Item Bottom Navigation */}
-      <nav className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t border-slate-200 h-16 px-2 flex items-center justify-around">
+      <nav className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t border-slate-200 h-16 px-1 grid grid-cols-5 items-center">
         <NavLink
           to="/dashboard"
           className={({ isActive }) =>
-            `flex flex-col items-center gap-0.5 text-[11px] font-medium px-2 py-1 rounded-xl ${
+            `flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium py-1 rounded-xl ${
               isActive ? 'text-purple-700 font-semibold' : 'text-slate-500'
             }`
           }
         >
-          <LayoutDashboard className="h-5 w-5" />
+          <LayoutDashboard className="h-5 w-5 shrink-0" />
           <span>Home</span>
         </NavLink>
 
         <NavLink
           to="/network"
           className={({ isActive }) =>
-            `flex flex-col items-center gap-0.5 text-[11px] font-medium px-2 py-1 rounded-xl ${
+            `flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium py-1 rounded-xl ${
               isActive ? 'text-purple-700 font-semibold' : 'text-slate-500'
             }`
           }
         >
-          <Network className="h-5 w-5" />
+          <Network className="h-5 w-5 shrink-0" />
           <span>Network</span>
         </NavLink>
 
@@ -293,21 +293,21 @@ export function AppLayout({ children }: { children: ReactNode }) {
         <NavLink
           to="/leads"
           className={({ isActive }) =>
-            `flex flex-col items-center gap-0.5 text-[11px] font-medium px-2 py-1 rounded-xl ${
+            `flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium py-1 rounded-xl ${
               isActive ? 'text-purple-700 font-semibold' : 'text-slate-500'
             }`
           }
         >
-          <TrendingUp className="h-5 w-5" />
+          <TrendingUp className="h-5 w-5 shrink-0" />
           <span>Leads</span>
         </NavLink>
 
         <button
           type="button"
           onClick={() => setMoreOpen(true)}
-          className="flex flex-col items-center gap-0.5 text-[11px] font-medium px-2 py-1 rounded-xl text-slate-500"
+          className="flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium py-1 rounded-xl text-slate-500"
         >
-          <Menu className="h-5 w-5" />
+          <Menu className="h-5 w-5 shrink-0" />
           <span>More</span>
         </button>
       </nav>

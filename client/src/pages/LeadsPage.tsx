@@ -106,7 +106,7 @@ export function LeadsPage() {
 
       <div className="card p-3">
         <div className="relative">
-          <Search className="h-4 w-4 text-slate-400 absolute left-3.5 top-3" />
+          <Search className="h-4 w-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search leads..." className="input-field pl-10" />
         </div>
       </div>

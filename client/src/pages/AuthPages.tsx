@@ -58,7 +58,7 @@ export function LoginPage() {
           <div>
             <label className="block text-xs font-semibold text-slate-700 mb-1.5">Email Address</label>
             <div className="relative">
-              <Mail className="h-4 w-4 text-slate-400 absolute left-3.5 top-3" />
+              <Mail className="h-4 w-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="email"
                 required
@@ -73,7 +73,7 @@ export function LoginPage() {
           <div>
             <label className="block text-xs font-semibold text-slate-700 mb-1.5">Password</label>
             <div className="relative">
-              <Lock className="h-4 w-4 text-slate-400 absolute left-3.5 top-3" />
+              <Lock className="h-4 w-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="password"
                 required
@@ -150,7 +150,7 @@ export function RegisterPage() {
           <div>
             <label className="block text-xs font-semibold text-slate-700 mb-1">Full Name</label>
             <div className="relative">
-              <User className="h-4 w-4 text-slate-400 absolute left-3.5 top-3" />
+              <User className="h-4 w-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input required value={form.fullName} onChange={(e) => setForm({ ...form, fullName: e.target.value })} className="input-field pl-10" placeholder="Rajesh Kumar" />
             </div>
           </div>
@@ -158,7 +158,7 @@ export function RegisterPage() {
           <div>
             <label className="block text-xs font-semibold text-slate-700 mb-1">Email Address</label>
             <div className="relative">
-              <Mail className="h-4 w-4 text-slate-400 absolute left-3.5 top-3" />
+              <Mail className="h-4 w-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input type="email" required value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} className="input-field pl-10" placeholder="you@business.com" />
             </div>
           </div>
@@ -166,7 +166,7 @@ export function RegisterPage() {
           <div>
             <label className="block text-xs font-semibold text-slate-700 mb-1">Mobile Number</label>
             <div className="relative">
-              <Phone className="h-4 w-4 text-slate-400 absolute left-3.5 top-3" />
+              <Phone className="h-4 w-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input required value={form.mobile} onChange={(e) => setForm({ ...form, mobile: e.target.value })} className="input-field pl-10" placeholder="+91 98765 43210" />
             </div>
           </div>

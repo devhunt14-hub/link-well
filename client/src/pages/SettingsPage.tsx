@@ -180,7 +180,7 @@ export function SettingsPage() {
             <div>
               <label className="block text-xs font-semibold mb-1">Unique Username</label>
               <div className="relative">
-                <span className="absolute left-3.5 top-2.5 text-slate-400 text-sm font-semibold">@</span>
+                <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm font-semibold pointer-events-none">@</span>
                 <input
                   value={account.username}
                   onChange={(e) => setAccount({ ...account, username: e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, '') })}

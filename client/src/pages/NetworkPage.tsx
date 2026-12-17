@@ -343,7 +343,7 @@ export function NetworkPage() {
         <div className="space-y-5">
           <div className="card p-3.5">
             <div className="relative">
-              <Search className="h-4 w-4 text-slate-400 absolute left-3.5 top-3" />
+              <Search className="h-4 w-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 value={searchQ}
                 onChange={(e) => setSearchQ(e.target.value)}
