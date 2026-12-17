@@ -1,4 +1,5 @@
-import { createClient, Client, InValue } from '@libsql/client';
+import { createClient as createHttpClient, type Client, type InValue } from '@libsql/client/http';
+import { createRequire } from 'module';
 import fs from 'fs';
 import path from 'path';
 import { env } from '../config/env.js';
@@ -12,9 +13,19 @@ export function getDb(): Client {
   if (process.env.VERCEL && !useTurso) {
     throw new Error('Missing TURSO_DATABASE_URL or TURSO_AUTH_TOKEN in Vercel Environment Variables.');
   }
-  let url = useTurso ? env.TURSO_DATABASE_URL : env.LOCAL_DB_URL;
 
-  if (!useTurso && url.startsWith('file:')) {
+  if (useTurso) {
+    const httpUrl = env.TURSO_DATABASE_URL.replace(/^libsql:\/\//, 'https://');
+    client = createHttpClient({
+      url: httpUrl,
+      authToken: env.TURSO_AUTH_TOKEN,
+    });
+    return client;
+  }
+
+  // Local SQLite file fallback for development/testing only (never runs on Vercel)
+  let url = env.LOCAL_DB_URL;
+  if (url.startsWith('file:')) {
     const filePath = url.replace(/^file:/, '');
     const resolved = path.isAbsolute(filePath)
       ? filePath
@@ -26,11 +37,9 @@ export function getDb(): Client {
     url = `file:${resolved.replace(/\\/g, '/')}`;
   }
 
-  client = createClient({
-    url,
-    authToken: useTurso ? env.TURSO_AUTH_TOKEN : undefined,
-  });
-
+  const require = createRequire(import.meta.url);
+  const { createClient: createLocalClient } = require('@libsql/client') as typeof import('@libsql/client');
+  client = createLocalClient({ url });
   return client;
 }
 

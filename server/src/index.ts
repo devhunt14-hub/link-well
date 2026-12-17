@@ -1,5 +1,4 @@
 import http from 'http';
-import { Server as SocketIOServer } from 'socket.io';
 import { createApp } from './app.js';
 import { env } from './config/env.js';
 import { initializeDatabase } from './db/schema.js';
@@ -11,7 +10,8 @@ const app = createApp();
 
 if (!process.env.VERCEL) {
   initializeDatabase()
-    .then(() => {
+    .then(async () => {
+      const { Server: SocketIOServer } = await import('socket.io');
       const server = http.createServer(app);
       const io = new SocketIOServer(server, {
         cors: {
