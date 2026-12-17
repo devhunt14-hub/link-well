@@ -1,0 +1,385 @@
+import { Router, Request, Response } from 'express';
+import { v4 as uuidv4 } from 'uuid';
+import multer from 'multer';
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
+import { execute, queryAll, queryOne } from '../db/client.js';
+import { requireAuth } from '../middleware/auth.js';
+import { createNotification, logActivity } from '../services/activity.js';
+import { emitToUser } from '../services/realtime.js';
+
+const router = Router();
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const chatUploadDir = process.env.VERCEL
+  ? '/tmp/uploads/chat'
+  : path.resolve(__dirname, '../../uploads/chat');
+if (!fs.existsSync(chatUploadDir)) {
+  fs.mkdirSync(chatUploadDir, { recursive: true });
+}
+
+const chatUpload = multer({
+  storage: multer.diskStorage({
+    destination: (_req, _file, cb) => cb(null, chatUploadDir),
+    filename: (_req, file, cb) => {
+      const ext = path.extname(file.originalname || '') || (file.mimetype.startsWith('audio/') ? '.webm' : '.jpg');
+      cb(null, `${uuidv4()}${ext}`);
+    },
+  }),
+  limits: { fileSize: 10 * 1024 * 1024 },
+});
+
+router.get('/', requireAuth, async (req: Request, res: Response) => {
+  const userId = req.user!.id;
+
+  const [connections, sentRequests, receivedRequests, rejectedRequests] = await Promise.all([
+    queryAll(
+      `SELECT c.id, c.connected_user_id, c.event_id, c.event_name, c.meeting_notes, c.created_at,
+              u.full_name, u.username, u.user_code, up.designation, up.bio, up.avatar_url, bp.business_name, bp.business_category, bp.website, bp.services_offered,
+              CASE WHEN pp.show_email = 1 THEN u.email ELSE NULL END as email,
+              CASE WHEN pp.show_phone = 1 THEN u.mobile ELSE NULL END as phone
+       FROM connections c
+       JOIN users u ON u.id = c.connected_user_id
+       LEFT JOIN user_profiles up ON up.user_id = u.id
+       LEFT JOIN business_profiles bp ON bp.user_id = u.id
+       LEFT JOIN public_profiles pp ON pp.user_id = u.id
+       WHERE c.user_id = ?
+       ORDER BY c.created_at DESC`,
+      [userId]
+    ),
+    queryAll(
+      `SELECT cr.*, u.full_name as recipient_name, bp.business_name as recipient_business, up.designation as recipient_designation
+       FROM connection_requests cr
+       JOIN users u ON u.id = cr.recipient_id
+       LEFT JOIN business_profiles bp ON bp.user_id = u.id
+       LEFT JOIN user_profiles up ON up.user_id = u.id
+       WHERE cr.sender_id = ? AND cr.status = 'pending'
+       ORDER BY cr.created_at DESC`,
+      [userId]
+    ),
+    queryAll(
+      `SELECT cr.*, u.full_name as sender_name, bp.business_name as sender_business, up.designation as sender_designation
+       FROM connection_requests cr
+       JOIN users u ON u.id = cr.sender_id
+       LEFT JOIN business_profiles bp ON bp.user_id = u.id
+       LEFT JOIN user_profiles up ON up.user_id = u.id
+       WHERE cr.recipient_id = ? AND cr.status = 'pending'
+       ORDER BY cr.created_at DESC`,
+      [userId]
+    ),
+    queryAll(
+      `SELECT cr.*, u.full_name as other_name, bp.business_name as other_business
+       FROM connection_requests cr
+       JOIN users u ON u.id = CASE WHEN cr.sender_id = ? THEN cr.recipient_id ELSE cr.sender_id END
+       LEFT JOIN business_profiles bp ON bp.user_id = u.id
+       WHERE (cr.sender_id = ? OR cr.recipient_id = ?) AND cr.status = 'rejected'
+       ORDER BY cr.responded_at DESC`,
+      [userId, userId, userId]
+    ),
+  ]);
+
+  res.json({ connections, sentRequests, receivedRequests, rejectedRequests });
+});
+
+// Instagram-style user search & related users discovery
+router.get('/search', requireAuth, async (req: Request, res: Response) => {
+  const userId = req.user!.id;
+  const rawQ = String(req.query.q || '').trim().toLowerCase().replace(/^@/, '');
+
+  const [myConnections, myPending, myProfile, allUsers] = await Promise.all([
+    queryAll<{ connected_user_id: string }>(`SELECT connected_user_id FROM connections WHERE user_id = ?`, [userId]),
+    queryAll<{ recipient_id: string }>(`SELECT recipient_id FROM connection_requests WHERE sender_id = ? AND status = 'pending'`, [userId]),
+    queryOne<{ city: string | null; business_category: string | null }>(
+      `SELECT up.city, bp.business_category
+       FROM users u
+       LEFT JOIN user_profiles up ON up.user_id = u.id
+       LEFT JOIN business_profiles bp ON bp.user_id = u.id
+       WHERE u.id = ?`,
+      [userId]
+    ),
+    queryAll<{
+      id: string;
+      full_name: string;
+      username: string | null;
+      user_code: string | null;
+      designation: string | null;
+      bio: string | null;
+      avatar_url: string | null;
+      city: string | null;
+      business_name: string | null;
+      business_category: string | null;
+      services_offered: string | null;
+    }>(
+      `SELECT u.id, u.full_name, u.username, u.user_code,
+              up.designation, up.bio, up.avatar_url, up.city,
+              bp.business_name, bp.business_category, bp.services_offered
+       FROM users u
+       LEFT JOIN user_profiles up ON up.user_id = u.id
+       LEFT JOIN business_profiles bp ON bp.user_id = u.id
+       LEFT JOIN public_profiles pp ON pp.user_id = u.id
+       WHERE u.id != ? AND u.is_verified = 1 AND u.is_suspended = 0 AND COALESCE(pp.is_public, 1) = 1
+       ORDER BY u.created_at DESC LIMIT 100`,
+      [userId]
+    ),
+  ]);
+
+  const connectedSet = new Set(myConnections.map((c) => c.connected_user_id));
+  const pendingSet = new Set(myPending.map((p) => p.recipient_id));
+
+  const enrich = (u: (typeof allUsers)[number]) => ({
+    ...u,
+    isConnected: connectedSet.has(u.id),
+    hasPendingRequest: pendingSet.has(u.id),
+  });
+
+  const matches = rawQ
+    ? allUsers
+        .filter((u) =>
+          [u.username, u.user_code, u.id, u.full_name, u.business_name, u.designation, u.business_category]
+            .some((field) => String(field || '').toLowerCase().includes(rawQ))
+        )
+        .map(enrich)
+    : [];
+
+  // Related users: match same category/city or suggest unconnected users (like Instagram "Suggested for you")
+  const matchedIds = new Set(matches.map((m) => m.id));
+  const related = allUsers
+    .filter((u) => !matchedIds.has(u.id) && !connectedSet.has(u.id))
+    .sort((a, b) => {
+      const aScore =
+        (myProfile?.business_category && a.business_category === myProfile.business_category ? 2 : 0) +
+        (myProfile?.city && a.city === myProfile.city ? 1 : 0);
+      const bScore =
+        (myProfile?.business_category && b.business_category === myProfile.business_category ? 2 : 0) +
+        (myProfile?.city && b.city === myProfile.city ? 1 : 0);
+      return bScore - aScore;
+    })
+    .slice(0, 12)
+    .map(enrich);
+
+  res.json({ results: matches, related });
+});
+
+router.post('/requests', requireAuth, async (req: Request, res: Response) => {
+  const senderId = req.user!.id;
+  const { recipientId, eventId, eventName, message } = req.body as {
+    recipientId: string;
+    eventId?: string;
+    eventName?: string;
+    message?: string;
+  };
+
+  if (!recipientId || recipientId === senderId) {
+    res.status(400).json({ error: 'Valid recipient is required' });
+    return;
+  }
+
+  const existingConn = await queryOne(
+    `SELECT id FROM connections WHERE user_id = ? AND connected_user_id = ?`,
+    [senderId, recipientId]
+  );
+  if (existingConn) {
+    res.status(409).json({ error: 'Already connected with this user' });
+    return;
+  }
+
+  const existingReq = await queryOne(
+    `SELECT id FROM connection_requests WHERE sender_id = ? AND recipient_id = ? AND status = 'pending'`,
+    [senderId, recipientId]
+  );
+  if (existingReq) {
+    res.status(409).json({ error: 'Connection request already pending' });
+    return;
+  }
+
+  let resolvedEventName = eventName || null;
+  if (eventId) {
+    const ev = await queryOne<{ name: string }>(`SELECT name FROM networking_events WHERE id = ? AND user_id = ?`, [eventId, senderId]);
+    if (ev) resolvedEventName = ev.name;
+  }
+
+  const id = uuidv4();
+  await execute(
+    `INSERT INTO connection_requests (id, sender_id, recipient_id, event_id, event_name, message, status) VALUES (?, ?, ?, ?, ?, ?, 'pending')`,
+    [id, senderId, recipientId, eventId || null, resolvedEventName, message || null]
+  );
+
+  await createNotification({
+    userId: recipientId,
+    type: 'connection_request',
+    title: 'New Connection Request',
+    message: `${req.user!.full_name} wants to connect with you on LinkWell`,
+    link: '/network',
+    metadata: { requestId: id, senderId },
+  });
+
+  emitToUser(recipientId, 'network:changed', { action: 'request_received', requestId: id });
+  emitToUser(senderId, 'network:changed', { action: 'request_sent', requestId: id });
+
+  res.status(201).json({ message: 'Connection request sent', requestId: id });
+});
+
+router.post('/requests/:id/respond', requireAuth, async (req: Request, res: Response) => {
+  const userId = req.user!.id;
+  const { decision } = req.body as { decision: 'accept' | 'reject' };
+  if (decision !== 'accept' && decision !== 'reject') {
+    res.status(400).json({ error: 'Decision must be accept or reject' });
+    return;
+  }
+
+  const request = await queryOne<{
+    id: string;
+    sender_id: string;
+    recipient_id: string;
+    event_id: string | null;
+    event_name: string | null;
+    status: string;
+  }>(`SELECT * FROM connection_requests WHERE id = ? AND recipient_id = ?`, [String(req.params.id), userId]);
+
+  if (!request || request.status !== 'pending') {
+    res.status(404).json({ error: 'Pending connection request not found' });
+    return;
+  }
+
+  const nextStatus = decision === 'accept' ? 'accepted' : 'rejected';
+  await execute(
+    `UPDATE connection_requests SET status = ?, responded_at = datetime('now') WHERE id = ?`,
+    [nextStatus, request.id]
+  );
+
+  if (decision === 'accept') {
+    await execute(
+      `INSERT OR IGNORE INTO connections (id, user_id, connected_user_id, event_id, event_name) VALUES (?, ?, ?, ?, ?)`,
+      [uuidv4(), userId, request.sender_id, request.event_id, request.event_name]
+    );
+    await execute(
+      `INSERT OR IGNORE INTO connections (id, user_id, connected_user_id, event_id, event_name) VALUES (?, ?, ?, ?, ?)`,
+      [uuidv4(), request.sender_id, userId, null, request.event_name]
+    );
+
+    await createNotification({
+      userId: request.sender_id,
+      type: 'connection_request',
+      title: 'Connection Accepted',
+      message: `${req.user!.full_name} accepted your connection request`,
+      link: '/network',
+    });
+
+    await logActivity({
+      userId,
+      entityType: 'connection',
+      entityId: request.sender_id,
+      action: 'accepted',
+      description: `Connected with user via LinkWell Network`,
+    });
+  }
+
+  emitToUser(userId, 'network:changed', { action: nextStatus });
+  emitToUser(request.sender_id, 'network:changed', { action: nextStatus });
+
+  res.json({ message: `Connection request ${nextStatus}` });
+});
+
+router.put('/connections/:id/notes', requireAuth, async (req: Request, res: Response) => {
+  const { meeting_notes } = req.body as { meeting_notes: string };
+  await execute(
+    `UPDATE connections SET meeting_notes = ? WHERE id = ? AND user_id = ?`,
+    [meeting_notes || '', String(req.params.id), req.user!.id]
+  );
+  res.json({ message: 'Connection notes updated' });
+});
+
+router.delete('/connections/:id', requireAuth, async (req: Request, res: Response) => {
+  const conn = await queryOne<{ connected_user_id: string }>(
+    `SELECT connected_user_id FROM connections WHERE id = ? AND user_id = ?`,
+    [String(req.params.id), req.user!.id]
+  );
+  if (conn) {
+    await execute(`DELETE FROM connections WHERE user_id = ? AND connected_user_id = ?`, [req.user!.id, conn.connected_user_id]);
+    await execute(`DELETE FROM connections WHERE user_id = ? AND connected_user_id = ?`, [conn.connected_user_id, req.user!.id]);
+  }
+  emitToUser(req.user!.id, 'network:changed', { action: 'removed' });
+  res.json({ message: 'Connection removed' });
+});
+
+// Connection Chat: Text, Voice & Photos
+router.get('/messages/:otherUserId', requireAuth, async (req: Request, res: Response) => {
+  const userId = req.user!.id;
+  const otherId = String(req.params.otherUserId);
+
+  const conn = await queryOne(
+    `SELECT id FROM connections WHERE user_id = ? AND connected_user_id = ?`,
+    [userId, otherId]
+  );
+  if (!conn) {
+    res.status(403).json({ error: 'You can only message accepted connections' });
+    return;
+  }
+
+  const messages = await queryAll(
+    `SELECT * FROM connection_messages
+     WHERE (sender_id = ? AND recipient_id = ?) OR (sender_id = ? AND recipient_id = ?)
+     ORDER BY created_at ASC`,
+    [userId, otherId, otherId, userId]
+  );
+  res.json({ messages });
+});
+
+router.post('/messages/:otherUserId', requireAuth, chatUpload.single('media'), async (req: Request, res: Response) => {
+  const userId = req.user!.id;
+  const otherId = String(req.params.otherUserId);
+
+  const conn = await queryOne(
+    `SELECT id FROM connections WHERE user_id = ? AND connected_user_id = ?`,
+    [userId, otherId]
+  );
+  if (!conn) {
+    res.status(403).json({ error: 'You can only message accepted connections' });
+    return;
+  }
+
+  const messageType = (req.body.message_type as string) || (req.file ? (req.file.mimetype.startsWith('audio/') ? 'voice' : 'photo') : 'text');
+  const textContent = String(req.body.text_content || '').trim() || null;
+  const durationSeconds = req.body.duration_seconds ? Number(req.body.duration_seconds) : null;
+  const mediaUrl = req.file ? `/uploads/chat/${req.file.filename}` : null;
+
+  if (messageType === 'text' && !textContent) {
+    res.status(400).json({ error: 'Message text is required' });
+    return;
+  }
+  if ((messageType === 'voice' || messageType === 'photo') && !mediaUrl) {
+    res.status(400).json({ error: 'Media file is required for voice/photo messages' });
+    return;
+  }
+
+  const id = uuidv4();
+  await execute(
+    `INSERT INTO connection_messages (id, sender_id, recipient_id, message_type, text_content, media_url, duration_seconds)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    [id, userId, otherId, messageType, textContent, mediaUrl, durationSeconds]
+  );
+
+  const msg = await queryOne(`SELECT * FROM connection_messages WHERE id = ?`, [id]);
+  emitToUser(otherId, 'chat:message', msg);
+  emitToUser(userId, 'chat:message', msg);
+
+  const previewText =
+    messageType === 'voice'
+      ? 'Sent you a voice message'
+      : messageType === 'photo'
+      ? 'Sent you a photo'
+      : textContent || '';
+
+  await createNotification({
+    userId: otherId,
+    type: 'system',
+    title: `Message from ${req.user!.full_name}`,
+    message: previewText,
+    link: '/network',
+  });
+
+  res.status(201).json({ message: msg });
+});
+
+export default router;

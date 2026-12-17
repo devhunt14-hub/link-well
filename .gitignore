@@ -1,0 +1,11 @@
+node_modules/
+dist/
+client/dist/
+server/dist/
+.env
+.env.local
+.vercel/
+data/
+uploads/
+*.db
+*.log

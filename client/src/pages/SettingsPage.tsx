@@ -1,0 +1,321 @@
+import { FormEvent, useEffect, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { Camera, Copy, Download, Save, Trash2 } from 'lucide-react';
+import { api } from '../lib/api';
+import { useAuthStore } from '../store/authStore';
+import { useNavigate } from 'react-router-dom';
+
+export function SettingsPage() {
+  const [tab, setTab] = useState<'account' | 'notifications' | 'alarms' | 'business' | 'privacy'>('account');
+  const [msg, setMsg] = useState('');
+  const logout = useAuthStore((s) => s.logout);
+  const navigate = useNavigate();
+
+  const { data, refetch } = useQuery({
+    queryKey: ['settings'],
+    queryFn: () => api<any>('/settings'),
+  });
+
+  const [account, setAccount] = useState({ full_name: '', username: '', user_code: '', mobile: '', designation: '', bio: '', avatar_url: '', password: '' });
+  const [errorMsg, setErrorMsg] = useState('');
+  const [notif, setNotif] = useState({ notification_email: true, notification_push: true, notification_browser: true, followup_reminders: true });
+  const [alarm, setAlarm] = useState({ alarm_sound: 'chime', default_snooze_minutes: 10, max_snooze_count: 5, unlimited_snooze: false, quiet_hours_start: '', quiet_hours_end: '' });
+  const [biz, setBiz] = useState({ business_name: '', business_category: '', website: '', services_offered: '', address: '', gstin: '', currency: 'INR', default_payment_terms: 'Net 15 Days', quotation_prefix: 'QT', invoice_prefix: 'INV', terms_and_conditions: '' });
+  const [privacy, setPrivacy] = useState({ is_public: true, qr_visible: true, show_phone: false, show_email: true, show_website: true, show_services: true });
+
+  useEffect(() => {
+    if (!data) return;
+    if (data.user) {
+      setAccount((a) => ({
+        ...a,
+        full_name: data.user.full_name || '',
+        username: data.user.username || '',
+        user_code: data.user.user_code || '',
+        mobile: data.user.mobile || '',
+        designation: data.userProfile?.designation || '',
+        bio: data.userProfile?.bio || '',
+        avatar_url: data.userProfile?.avatar_url || '',
+      }));
+    }
+    if (data.userProfile) {
+      setNotif({
+        notification_email: Boolean(data.userProfile.notification_email),
+        notification_push: Boolean(data.userProfile.notification_push),
+        notification_browser: Boolean(data.userProfile.notification_browser),
+        followup_reminders: Boolean(data.userProfile.followup_reminders),
+      });
+      setAlarm({
+        alarm_sound: data.userProfile.alarm_sound || 'chime',
+        default_snooze_minutes: Number(data.userProfile.default_snooze_minutes || 10),
+        max_snooze_count: Number(data.userProfile.max_snooze_count || 5),
+        unlimited_snooze: Boolean(data.userProfile.unlimited_snooze),
+        quiet_hours_start: data.userProfile.quiet_hours_start || '',
+        quiet_hours_end: data.userProfile.quiet_hours_end || '',
+      });
+    }
+    if (data.businessProfile) {
+      setBiz({
+        business_name: data.businessProfile.business_name || '',
+        business_category: data.businessProfile.business_category || '',
+        website: data.businessProfile.website || '',
+        services_offered: data.businessProfile.services_offered || '',
+        address: data.businessProfile.address || '',
+        gstin: data.businessProfile.gstin || '',
+        currency: data.businessProfile.currency || 'INR',
+        default_payment_terms: data.businessProfile.default_payment_terms || 'Net 15 Days',
+        quotation_prefix: data.businessProfile.quotation_prefix || 'QT',
+        invoice_prefix: data.businessProfile.invoice_prefix || 'INV',
+        terms_and_conditions: data.businessProfile.terms_and_conditions || '',
+      });
+    }
+    if (data.publicProfile) {
+      setPrivacy({
+        is_public: Boolean(data.publicProfile.is_public),
+        qr_visible: Boolean(data.publicProfile.qr_visible),
+        show_phone: Boolean(data.publicProfile.show_phone),
+        show_email: Boolean(data.publicProfile.show_email),
+        show_website: Boolean(data.publicProfile.show_website),
+        show_services: Boolean(data.publicProfile.show_services),
+      });
+    }
+  }, [data]);
+
+  const saveSection = async (e: FormEvent, path: string, body: any) => {
+    e.preventDefault();
+    setMsg('');
+    setErrorMsg('');
+    try {
+      await api(`/settings/${path}`, { method: 'PUT', body: JSON.stringify(body) });
+      await refetch();
+      setMsg('Settings saved successfully!');
+    } catch (err: any) {
+      setErrorMsg(err.message || 'Failed to save settings');
+    }
+  };
+
+  const handleAvatarUpload = async (file: File) => {
+    setErrorMsg('');
+    const fd = new FormData();
+    fd.append('avatar', file);
+    try {
+      const res = await api<{ avatar_url: string }>('/settings/avatar', { method: 'POST', body: fd });
+      setAccount((a) => ({ ...a, avatar_url: res.avatar_url }));
+      await refetch();
+      setMsg('Profile photo updated!');
+    } catch (err: any) {
+      setErrorMsg(err.message || 'Failed to upload profile photo');
+    }
+  };
+
+  const handleDeleteAccount = async () => {
+    if (!confirm('Permanently delete your account and all data? This cannot be undone.')) return;
+    await api('/settings/account', { method: 'DELETE' });
+    logout();
+    navigate('/');
+  };
+
+  return (
+    <div className="max-w-4xl mx-auto space-y-5">
+      <div>
+        <h1 className="text-2xl font-bold text-slate-900">Settings</h1>
+        <p className="text-sm text-slate-500">Manage account, notifications, smart alarms, business & privacy</p>
+      </div>
+
+      <div className="flex flex-wrap gap-2">
+        {(['account', 'notifications', 'alarms', 'business', 'privacy'] as const).map((t) => (
+          <button
+            key={t}
+            type="button"
+            onClick={() => { setTab(t); setMsg(''); }}
+            className={`px-4 py-2 rounded-xl text-xs font-semibold capitalize cursor-pointer ${
+              tab === t ? 'bg-purple-700 text-white' : 'bg-white border border-slate-200 text-slate-700'
+            }`}
+          >
+            {t}
+          </button>
+        ))}
+      </div>
+
+      {msg && <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm font-semibold">{msg}</div>}
+      {errorMsg && <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm font-semibold">{errorMsg}</div>}
+
+      {tab === 'account' && (
+        <form onSubmit={(e) => saveSection(e, 'account', account)} className="card p-6 space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-center gap-4 pb-4 border-b border-slate-100">
+            <div className="relative h-20 w-20 rounded-2xl bg-purple-100 text-purple-800 flex items-center justify-center font-bold text-2xl overflow-hidden shrink-0">
+              {account.avatar_url ? (
+                <img src={account.avatar_url} alt="Profile" className="h-full w-full object-cover" />
+              ) : (
+                account.full_name?.charAt(0)?.toUpperCase() || 'U'
+              )}
+            </div>
+            <div className="space-y-1.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <label className="px-3.5 py-2 rounded-xl bg-purple-50 hover:bg-purple-100 text-purple-800 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer">
+                  <Camera className="h-3.5 w-3.5" /> Upload Profile Photo
+                  <input type="file" accept="image/*" className="hidden" onChange={(e) => e.target.files?.[0] && void handleAvatarUpload(e.target.files[0])} />
+                </label>
+                {account.user_code && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      navigator.clipboard.writeText(account.user_code);
+                      setMsg(`Copied User ID: ${account.user_code}`);
+                    }}
+                    className="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    ID: {account.user_code} <Copy className="h-3 w-3" />
+                  </button>
+                )}
+              </div>
+              <p className="text-xs text-slate-500">Share your <strong>@{account.username || 'username'}</strong> or User ID so others can find and connect with you.</p>
+            </div>
+          </div>
+
+          <div className="grid sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-semibold mb-1">Full Name</label>
+              <input value={account.full_name} onChange={(e) => setAccount({ ...account, full_name: e.target.value })} className="input-field" />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold mb-1">Unique Username</label>
+              <div className="relative">
+                <span className="absolute left-3.5 top-2.5 text-slate-400 text-sm font-semibold">@</span>
+                <input
+                  value={account.username}
+                  onChange={(e) => setAccount({ ...account, username: e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, '') })}
+                  className="input-field pl-8"
+                  placeholder="your_username"
+                />
+              </div>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold mb-1">Mobile</label>
+              <input value={account.mobile} onChange={(e) => setAccount({ ...account, mobile: e.target.value })} className="input-field" />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold mb-1">Designation</label>
+              <input value={account.designation} onChange={(e) => setAccount({ ...account, designation: e.target.value })} className="input-field" />
+            </div>
+            <div className="sm:col-span-2">
+              <label className="block text-xs font-semibold mb-1">Bio</label>
+              <textarea rows={2} value={account.bio} onChange={(e) => setAccount({ ...account, bio: e.target.value })} className="input-field" placeholder="Tell people what you do, your business, or what you're looking for..." />
+            </div>
+            <div className="sm:col-span-2">
+              <label className="block text-xs font-semibold mb-1">New Password (Optional)</label>
+              <input type="password" value={account.password} onChange={(e) => setAccount({ ...account, password: e.target.value })} className="input-field" placeholder="Leave blank to keep current" />
+            </div>
+          </div>
+          <button type="submit" className="btn-primary px-5 py-2.5 text-sm inline-flex items-center gap-1.5 cursor-pointer"><Save className="h-4 w-4" /> Save Profile</button>
+        </form>
+      )}
+
+      {tab === 'notifications' && (
+        <form onSubmit={(e) => saveSection(e, 'notifications', notif)} className="card p-6 space-y-3">
+          {[
+            { key: 'notification_email', label: 'Email Notifications' },
+            { key: 'notification_push', label: 'Push Notifications (FCM / Web Push)' },
+            { key: 'notification_browser', label: 'Browser Alarm Notifications' },
+            { key: 'followup_reminders', label: 'Follow-up Reminders' },
+          ].map((item) => (
+            <label key={item.key} className="flex items-center justify-between p-3 rounded-xl border border-slate-200 cursor-pointer">
+              <span className="text-sm font-medium">{item.label}</span>
+              <input
+                type="checkbox"
+                checked={(notif as any)[item.key]}
+                onChange={(e) => setNotif({ ...notif, [item.key]: e.target.checked })}
+                className="h-4 w-4 accent-purple-700"
+              />
+            </label>
+          ))}
+          <button type="submit" className="btn-primary px-5 py-2.5 text-sm inline-flex items-center gap-1.5 cursor-pointer"><Save className="h-4 w-4" /> Save Notifications</button>
+        </form>
+      )}
+
+      {tab === 'alarms' && (
+        <form onSubmit={(e) => saveSection(e, 'alarms', alarm)} className="card p-6 space-y-4">
+          <div className="grid sm:grid-cols-3 gap-4">
+            <div>
+              <label className="block text-xs font-semibold mb-1">Alarm Sound</label>
+              <select value={alarm.alarm_sound} onChange={(e) => setAlarm({ ...alarm, alarm_sound: e.target.value })} className="input-field">
+                <option value="chime">Crisp Chime</option>
+                <option value="bell">Classic Bell</option>
+                <option value="pulse">Digital Pulse</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold mb-1">Default Snooze (Mins)</label>
+              <select value={alarm.default_snooze_minutes} onChange={(e) => setAlarm({ ...alarm, default_snooze_minutes: Number(e.target.value) })} className="input-field">
+                <option value={5}>5 Minutes</option>
+                <option value={10}>10 Minutes</option>
+                <option value={15}>15 Minutes</option>
+                <option value={20}>20 Minutes</option>
+                <option value={30}>30 Minutes</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold mb-1">Max Snooze Count</label>
+              <input type="number" min={1} max={20} value={alarm.max_snooze_count} onChange={(e) => setAlarm({ ...alarm, max_snooze_count: Number(e.target.value) })} className="input-field" />
+            </div>
+          </div>
+          <label className="flex items-center gap-2 text-sm font-medium cursor-pointer">
+            <input type="checkbox" checked={alarm.unlimited_snooze} onChange={(e) => setAlarm({ ...alarm, unlimited_snooze: e.target.checked })} className="h-4 w-4 accent-purple-700" />
+            Allow Unlimited Snooze Until Dismissed
+          </label>
+          <button type="submit" className="btn-primary px-5 py-2.5 text-sm inline-flex items-center gap-1.5 cursor-pointer"><Save className="h-4 w-4" /> Save Alarm Settings</button>
+        </form>
+      )}
+
+      {tab === 'business' && (
+        <form onSubmit={(e) => saveSection(e, 'business', biz)} className="card p-6 space-y-4">
+          <div className="grid sm:grid-cols-2 gap-4">
+            <input value={biz.business_name} onChange={(e) => setBiz({ ...biz, business_name: e.target.value })} className="input-field" placeholder="Business Name" />
+            <input value={biz.gstin} onChange={(e) => setBiz({ ...biz, gstin: e.target.value })} className="input-field" placeholder="GSTIN" />
+            <input value={biz.website} onChange={(e) => setBiz({ ...biz, website: e.target.value })} className="input-field" placeholder="Website" />
+            <input value={biz.currency} onChange={(e) => setBiz({ ...biz, currency: e.target.value })} className="input-field" placeholder="Currency (INR)" />
+            <input value={biz.quotation_prefix} onChange={(e) => setBiz({ ...biz, quotation_prefix: e.target.value })} className="input-field" placeholder="Quotation Prefix (QT)" />
+            <input value={biz.invoice_prefix} onChange={(e) => setBiz({ ...biz, invoice_prefix: e.target.value })} className="input-field" placeholder="Invoice Prefix (INV)" />
+          </div>
+          <textarea rows={2} value={biz.address} onChange={(e) => setBiz({ ...biz, address: e.target.value })} className="input-field" placeholder="Business Billing Address" />
+          <textarea rows={2} value={biz.terms_and_conditions} onChange={(e) => setBiz({ ...biz, terms_and_conditions: e.target.value })} className="input-field" placeholder="Default Quotation Terms & Conditions" />
+          <button type="submit" className="btn-primary px-5 py-2.5 text-sm inline-flex items-center gap-1.5 cursor-pointer"><Save className="h-4 w-4" /> Save Business Settings</button>
+        </form>
+      )}
+
+      {tab === 'privacy' && (
+        <div className="space-y-4">
+          <form onSubmit={(e) => saveSection(e, 'privacy', privacy)} className="card p-6 space-y-3">
+            {[
+              { key: 'is_public', label: 'Enable Public Networking Profile' },
+              { key: 'qr_visible', label: 'Allow QR Code Scanning' },
+              { key: 'show_phone', label: 'Show Phone Number on Public QR Profile' },
+              { key: 'show_email', label: 'Show Email Address on Public QR Profile' },
+              { key: 'show_website', label: 'Show Website on Public QR Profile' },
+              { key: 'show_services', label: 'Show Services Offered on Public QR Profile' },
+            ].map((item) => (
+              <label key={item.key} className="flex items-center justify-between p-3 rounded-xl border border-slate-200 cursor-pointer">
+                <span className="text-sm font-medium">{item.label}</span>
+                <input
+                  type="checkbox"
+                  checked={(privacy as any)[item.key]}
+                  onChange={(e) => setPrivacy({ ...privacy, [item.key]: e.target.checked })}
+                  className="h-4 w-4 accent-purple-700"
+                />
+              </label>
+            ))}
+            <button type="submit" className="btn-primary px-5 py-2.5 text-sm inline-flex items-center gap-1.5 cursor-pointer"><Save className="h-4 w-4" /> Save Privacy</button>
+          </form>
+
+          <div className="card p-6 flex flex-col sm:flex-row items-center justify-between gap-3">
+            <a href="/api/settings/export-data" className="px-4 py-2.5 rounded-xl border border-slate-300 text-xs font-semibold inline-flex items-center gap-1.5">
+              <Download className="h-4 w-4" /> Export All My Data (JSON)
+            </a>
+            <button type="button" onClick={handleDeleteAccount} className="px-4 py-2.5 rounded-xl bg-red-50 text-red-700 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer">
+              <Trash2 className="h-4 w-4" /> Delete Account Permanently
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

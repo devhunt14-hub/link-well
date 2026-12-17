@@ -1,0 +1,182 @@
+import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { BellRing, Clock, MapPin, MessageCircle, User, XCircle } from 'lucide-react';
+import { useAuthStore } from '../store/authStore';
+import { api } from '../lib/api';
+import { startAlarmSound, stopAlarmSound } from '../lib/alarmAudio';
+
+const SNOOZE_OPTIONS = [5, 10, 15, 20, 30];
+
+export function AlarmModal() {
+  const activeAlarms = useAuthStore((s) => s.activeAlarms);
+  const removeAlarm = useAuthStore((s) => s.removeAlarm);
+  const navigate = useNavigate();
+  const [selectedSnooze, setSelectedSnooze] = useState(10);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  const current = activeAlarms[0];
+
+  useEffect(() => {
+    if (current) {
+      setSelectedSnooze(current.defaultSnoozeMinutes || 10);
+      setError('');
+      startAlarmSound();
+    } else {
+      stopAlarmSound();
+    }
+    return () => stopAlarmSound();
+  }, [current?.alarmId]);
+
+  if (!current) return null;
+
+  const handleSnooze = async (minutes: number) => {
+    setBusy(true);
+    setError('');
+    try {
+      await api(`/alarms/${current.alarmId}/snooze`, {
+        method: 'POST',
+        body: JSON.stringify({ minutes }),
+      });
+      stopAlarmSound();
+      removeAlarm(current.alarmId);
+    } catch (err: any) {
+      setError(err.message || 'Could not snooze alarm');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleDismiss = async () => {
+    setBusy(true);
+    try {
+      await api(`/alarms/${current.alarmId}/dismiss`, { method: 'POST' });
+      stopAlarmSound();
+      removeAlarm(current.alarmId);
+    } catch (err: any) {
+      setError(err.message || 'Could not dismiss alarm');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const openWhatsApp = () => {
+    const phone = (current.contactPhone || '').replace(/\D/g, '');
+    const msg = encodeURIComponent(
+      `Hi ${current.contactName}, looking forward to our meeting regarding "${current.purpose}" on ${current.meetingDate} at ${current.meetingTime}.`
+    );
+    window.open(phone ? `https://wa.me/${phone}?text=${msg}` : `https://wa.me/?text=${msg}`, '_blank');
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/70 backdrop-blur-sm p-4">
+      <div className="w-full max-w-md rounded-2xl bg-white shadow-2xl border-2 border-purple-600 overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+        <div className="bg-purple-700 text-white px-6 py-5 flex items-center gap-3">
+          <div className="h-12 w-12 rounded-2xl bg-white/15 flex items-center justify-center animate-bounce">
+            <BellRing className="h-7 w-7 text-white" />
+          </div>
+          <div>
+            <p className="text-xs font-bold uppercase tracking-wider text-purple-200">Smart Meeting Alarm</p>
+            <h2 className="text-lg font-bold">{current.title || 'UPCOMING BUSINESS MEETING'}</h2>
+          </div>
+        </div>
+
+        <div className="p-6 space-y-4">
+          <div className="rounded-xl bg-purple-50 border border-purple-100 p-4 space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold uppercase text-purple-700">Contact</span>
+              {current.snoozeCount > 0 && (
+                <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">
+                  Snoozed {current.snoozeCount}x
+                </span>
+              )}
+            </div>
+            <p className="text-lg font-bold text-slate-900">{current.contactName}</p>
+            {current.businessName && <p className="text-sm font-medium text-purple-800">{current.businessName}</p>}
+            <p className="text-sm text-slate-700 pt-1">
+              <span className="font-semibold">Purpose:</span> {current.purpose}
+            </p>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3 text-sm">
+            <div className="flex items-center gap-2 rounded-xl bg-slate-50 p-3 border border-slate-200">
+              <Clock className="h-4 w-4 text-purple-700 shrink-0" />
+              <div>
+                <p className="text-xs text-slate-500">Date & Time</p>
+                <p className="font-semibold text-slate-900">{current.meetingDate} • {current.meetingTime}</p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2 rounded-xl bg-slate-50 p-3 border border-slate-200">
+              <MapPin className="h-4 w-4 text-purple-700 shrink-0" />
+              <div className="min-w-0">
+                <p className="text-xs text-slate-500">Location</p>
+                <p className="font-semibold text-slate-900 truncate">{current.location}</p>
+              </div>
+            </div>
+          </div>
+
+          {error && <p className="text-sm text-red-600 bg-red-50 p-2.5 rounded-xl">{error}</p>}
+
+          <div className="space-y-2">
+            <p className="text-xs font-semibold uppercase text-slate-500">Snooze Duration</p>
+            <div className="flex flex-wrap gap-2">
+              {SNOOZE_OPTIONS.map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  onClick={() => setSelectedSnooze(m)}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition ${
+                    selectedSnooze === m
+                      ? 'bg-purple-700 text-white border-purple-700'
+                      : 'bg-white text-slate-700 border-slate-200 hover:border-purple-300'
+                  }`}
+                >
+                  {m}m
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-2.5 pt-2">
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => handleSnooze(selectedSnooze)}
+              className="w-full py-3.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-sm shadow-sm transition cursor-pointer"
+            >
+              SNOOZE {selectedSnooze} MINUTES
+            </button>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={handleDismiss}
+              className="w-full py-3.5 rounded-xl bg-purple-700 hover:bg-purple-800 text-white font-bold text-sm flex items-center justify-center gap-2 transition cursor-pointer"
+            >
+              <XCircle className="h-4 w-4" /> DISMISS ALARM
+            </button>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2.5 pt-1">
+            <button
+              type="button"
+              onClick={() => {
+                stopAlarmSound();
+                navigate('/contacts');
+              }}
+              className="py-2.5 px-3 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50 text-xs font-semibold flex items-center justify-center gap-1.5"
+            >
+              <User className="h-4 w-4 text-purple-700" /> VIEW CONTACT
+            </button>
+            <button
+              type="button"
+              onClick={openWhatsApp}
+              className="py-2.5 px-3 rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 text-xs font-semibold flex items-center justify-center gap-1.5"
+            >
+              <MessageCircle className="h-4 w-4" /> OPEN WHATSAPP
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

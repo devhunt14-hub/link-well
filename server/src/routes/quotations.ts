@@ -1,0 +1,502 @@
+import { Router, Request, Response } from 'express';
+import { z } from 'zod';
+import { v4 as uuidv4 } from 'uuid';
+import PDFDocument from 'pdfkit';
+import { execute, queryAll, queryOne } from '../db/client.js';
+import { requireAuth } from '../middleware/auth.js';
+import { calculateGstTotals } from '../utils/gst.js';
+import { generateSecureToken } from '../utils/crypto.js';
+import { emitToUser } from '../services/realtime.js';
+import { createNotification, logActivity } from '../services/activity.js';
+import { sendGenericEmail } from '../services/email.js';
+import { env } from '../config/env.js';
+
+const router = Router();
+
+const itemSchema = z.object({
+  product_id: z.string().optional().nullable(),
+  item_name: z.string().min(1),
+  description: z.string().optional().nullable(),
+  quantity: z.number().positive(),
+  unit_price: z.number().nonnegative(),
+  discount_amount: z.number().nonnegative().default(0),
+  tax_rate: z.number().min(0).max(100).default(18),
+});
+
+const quotationSchema = z.object({
+  contact_id: z.string().optional().nullable(),
+  lead_id: z.string().optional().nullable(),
+  customer_id: z.string().optional().nullable(),
+  customer_name: z.string().min(1, 'Customer name is required'),
+  business_name: z.string().optional().nullable(),
+  phone: z.string().optional().nullable(),
+  email: z.string().optional().nullable(),
+  billing_address: z.string().optional().nullable(),
+  customer_gstin: z.string().optional().nullable(),
+  customer_state: z.string().optional().nullable(),
+  supplier_state: z.string().optional().nullable(),
+  quotation_date: z.string().min(1),
+  valid_until: z.string().min(1),
+  prepared_by: z.string().optional().nullable(),
+  currency: z.string().default('INR'),
+  gst_mode: z.enum(['cgst_sgst', 'igst', 'none']).default('cgst_sgst'),
+  overall_discount: z.number().nonnegative().default(0),
+  additional_charges: z.number().nonnegative().default(0),
+  payment_terms: z.string().optional().nullable(),
+  terms_and_conditions: z.string().optional().nullable(),
+  notes: z.string().optional().nullable(),
+  status: z.enum(['draft', 'sent']).default('draft'),
+  items: z.array(itemSchema).min(1, 'At least one quotation item is required'),
+});
+
+async function nextQuotationBaseNumber(userId: string): Promise<string> {
+  const biz = await queryOne<{ quotation_prefix: string | null }>(
+    `SELECT quotation_prefix FROM business_profiles WHERE user_id = ?`,
+    [userId]
+  );
+  const prefix = biz?.quotation_prefix || 'QT';
+  const year = new Date().getFullYear();
+  const countRow = await queryOne<{ cnt: number }>(
+    `SELECT COUNT(DISTINCT base_number) as cnt FROM quotations WHERE user_id = ?`,
+    [userId]
+  );
+  const seq = String((Number(countRow?.cnt ?? 0) + 1)).padStart(3, '0');
+  return `${prefix}-${year}-${seq}`;
+}
+
+router.get('/stats', requireAuth, async (req: Request, res: Response) => {
+  const rows = await queryAll<{ status: string; grand_total: number }>(
+    `SELECT status, grand_total FROM quotations WHERE user_id = ?`,
+    [req.user!.id]
+  );
+  const total = rows.length;
+  const byStatus = (s: string) => rows.filter((r) => r.status === s).length;
+  const totalQuotedValue = rows.reduce((s, r) => s + Number(r.grand_total || 0), 0);
+  const acceptedRows = rows.filter((r) => r.status === 'accepted');
+  const totalAcceptedValue = acceptedRows.reduce((s, r) => s + Number(r.grand_total || 0), 0);
+  const conversionRate = total > 0 ? Math.round((acceptedRows.length / total) * 100) : 0;
+
+  res.json({
+    total,
+    draft: byStatus('draft'),
+    sent: byStatus('sent'),
+    viewed: byStatus('viewed'),
+    accepted: acceptedRows.length,
+    rejected: byStatus('rejected'),
+    expired: byStatus('expired'),
+    revised: byStatus('revised'),
+    totalQuotedValue,
+    totalAcceptedValue,
+    conversionRate,
+  });
+});
+
+router.get('/', requireAuth, async (req: Request, res: Response) => {
+  const quotations = await queryAll(
+    `SELECT * FROM quotations WHERE user_id = ? ORDER BY created_at DESC`,
+    [req.user!.id]
+  );
+  res.json({ quotations });
+});
+
+router.post('/', requireAuth, async (req: Request, res: Response) => {
+  try {
+    const parsed = quotationSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.errors[0]?.message || 'Invalid quotation data' });
+      return;
+    }
+    const d = parsed.data;
+    const userId = req.user!.id;
+
+    const calc = calculateGstTotals(d.items, {
+      gstMode: d.gst_mode,
+      overallDiscount: d.overall_discount,
+      additionalCharges: d.additional_charges,
+    });
+
+    const baseNumber = await nextQuotationBaseNumber(userId);
+    const id = uuidv4();
+    const shareToken = `qt_${generateSecureToken(16)}`;
+    const sentAt = d.status === 'sent' ? new Date().toISOString() : null;
+
+    await execute(
+      `INSERT INTO quotations (
+        id, user_id, quotation_number, base_number, version, contact_id, lead_id, customer_id,
+        customer_name, business_name, phone, email, billing_address, customer_gstin,
+        customer_state, supplier_state, quotation_date, valid_until, prepared_by, currency,
+        gst_mode, subtotal, item_discount_total, overall_discount, taxable_amount,
+        cgst_amount, sgst_amount, igst_amount, additional_charges, grand_total,
+        payment_terms, terms_and_conditions, notes, status, share_token, sent_at
+      ) VALUES (?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        id,
+        userId,
+        baseNumber,
+        baseNumber,
+        d.contact_id || null,
+        d.lead_id || null,
+        d.customer_id || null,
+        d.customer_name,
+        d.business_name || null,
+        d.phone || null,
+        d.email || null,
+        d.billing_address || null,
+        d.customer_gstin || null,
+        d.customer_state || null,
+        d.supplier_state || null,
+        d.quotation_date,
+        d.valid_until,
+        d.prepared_by || req.user!.full_name,
+        d.currency,
+        d.gst_mode,
+        calc.subtotal,
+        calc.itemDiscountTotal,
+        calc.overallDiscount,
+        calc.taxableAmount,
+        calc.cgstAmount,
+        calc.sgstAmount,
+        calc.igstAmount,
+        calc.additionalCharges,
+        calc.grandTotal,
+        d.payment_terms || 'Net 15 Days',
+        d.terms_and_conditions || null,
+        d.notes || null,
+        d.status,
+        shareToken,
+        sentAt,
+      ]
+    );
+
+    for (let i = 0; i < calc.items.length; i++) {
+      const it = calc.items[i];
+      await execute(
+        `INSERT INTO quotation_items (id, quotation_id, product_id, item_name, description, quantity, unit_price, discount_amount, tax_rate, tax_amount, line_total, sort_order)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [uuidv4(), id, it.product_id || null, it.item_name, it.description || null, it.quantity, it.unit_price, it.discount_amount, it.tax_rate, it.tax_amount, it.line_total, i]
+      );
+    }
+
+    const created = await queryOne(`SELECT * FROM quotations WHERE id = ?`, [id]);
+    await execute(
+      `INSERT INTO quotation_revisions (id, quotation_id, base_number, version, snapshot_json, created_by) VALUES (?, ?, ?, 1, ?, ?)`,
+      [uuidv4(), id, baseNumber, JSON.stringify({ quotation: created, items: calc.items }), userId]
+    );
+
+    emitToUser(userId, 'quotations:changed', { action: 'created', quotation: created });
+    await logActivity({
+      userId,
+      entityType: 'quotation',
+      entityId: id,
+      action: 'created',
+      description: `Created quotation ${baseNumber} for ${d.customer_name} (${d.currency} ${calc.grandTotal})`,
+    });
+
+    res.status(201).json({ quotation: created, items: calc.items });
+  } catch (err) {
+    console.error('Create quotation error:', err);
+    res.status(500).json({ error: 'Failed to create quotation' });
+  }
+});
+
+// Public Quotation Link (no auth)
+router.get('/public/:shareToken', async (req: Request, res: Response) => {
+  const quotation = await queryOne<{ id: string; user_id: string; status: string; quotation_number: string }>(
+    `SELECT * FROM quotations WHERE share_token = ?`,
+    [String(req.params.shareToken)]
+  );
+  if (!quotation) {
+    res.status(404).json({ error: 'Quotation not found or link expired' });
+    return;
+  }
+
+  if (quotation.status === 'sent') {
+    await execute(
+      `UPDATE quotations SET status = 'viewed', viewed_at = datetime('now'), updated_at = datetime('now') WHERE id = ?`,
+      [quotation.id]
+    );
+    emitToUser(quotation.user_id, 'quotations:changed', { action: 'viewed', id: quotation.id });
+    await createNotification({
+      userId: quotation.user_id,
+      type: 'quotation',
+      title: 'Quotation Viewed',
+      message: `Quotation ${quotation.quotation_number} was opened by the customer`,
+      link: `/quotations/${quotation.id}`,
+    });
+  }
+
+  const [updatedQuotation, items, business, acceptances] = await Promise.all([
+    queryOne(`SELECT * FROM quotations WHERE id = ?`, [quotation.id]),
+    queryAll(`SELECT * FROM quotation_items WHERE quotation_id = ? ORDER BY sort_order ASC`, [quotation.id]),
+    queryOne(`SELECT business_name, logo_url, address, city, state, gstin, website, authorized_signature_name FROM business_profiles WHERE user_id = ?`, [quotation.user_id]),
+    queryAll(`SELECT * FROM quotation_acceptances WHERE quotation_id = ? ORDER BY responded_at DESC`, [quotation.id]),
+  ]);
+
+  res.json({ quotation: updatedQuotation, items, business, acceptances });
+});
+
+router.post('/public/:shareToken/respond', async (req: Request, res: Response) => {
+  const schema = z.object({
+    decision: z.enum(['accepted', 'rejected']),
+    customer_name: z.string().min(1, 'Name is required'),
+    customer_comments: z.string().optional().nullable(),
+    signature_text: z.string().optional().nullable(),
+  });
+  const parsed = schema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.errors[0]?.message || 'Invalid response' });
+    return;
+  }
+
+  const quotation = await queryOne<{ id: string; user_id: string; version: number; quotation_number: string; status: string }>(
+    `SELECT id, user_id, version, quotation_number, status FROM quotations WHERE share_token = ?`,
+    [String(req.params.shareToken)]
+  );
+  if (!quotation) {
+    res.status(404).json({ error: 'Quotation not found' });
+    return;
+  }
+
+  const d = parsed.data;
+  await execute(
+    `INSERT INTO quotation_acceptances (id, quotation_id, version, decision, customer_name, customer_comments, signature_text, ip_address)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    [uuidv4(), quotation.id, quotation.version, d.decision, d.customer_name, d.customer_comments || null, d.signature_text || d.customer_name, req.ip || null]
+  );
+
+  await execute(
+    `UPDATE quotations SET status = ?, updated_at = datetime('now') WHERE id = ?`,
+    [d.decision, quotation.id]
+  );
+
+  await createNotification({
+    userId: quotation.user_id,
+    type: 'quotation',
+    title: `Quotation ${d.decision === 'accepted' ? 'Accepted' : 'Rejected'}`,
+    message: `${d.customer_name} ${d.decision} quotation ${quotation.quotation_number}`,
+    link: `/quotations/${quotation.id}`,
+  });
+
+  emitToUser(quotation.user_id, 'quotations:changed', { action: d.decision, id: quotation.id });
+  res.json({ message: `Quotation ${d.decision} successfully`, status: d.decision });
+});
+
+router.get('/:id', requireAuth, async (req: Request, res: Response) => {
+  const userId = req.user!.id;
+  const quotation = await queryOne(`SELECT * FROM quotations WHERE id = ? AND user_id = ?`, [String(req.params.id), userId]);
+  if (!quotation) {
+    res.status(404).json({ error: 'Quotation not found' });
+    return;
+  }
+  const [items, revisions, acceptances, business] = await Promise.all([
+    queryAll(`SELECT * FROM quotation_items WHERE quotation_id = ? ORDER BY sort_order ASC`, [String(req.params.id)]),
+    queryAll(`SELECT id, quotation_id, base_number, version, created_at FROM quotation_revisions WHERE base_number = ? ORDER BY version DESC`, [(quotation as any).base_number]),
+    queryAll(`SELECT * FROM quotation_acceptances WHERE quotation_id = ? ORDER BY responded_at DESC`, [String(req.params.id)]),
+    queryOne(`SELECT * FROM business_profiles WHERE user_id = ?`, [userId]),
+  ]);
+
+  res.json({ quotation, items, revisions, acceptances, business });
+});
+
+// Revise Quotation (creates new version e.g. QT-2026-001-V2, never overwriting sent version)
+router.post('/:id/revise', requireAuth, async (req: Request, res: Response) => {
+  const userId = req.user!.id;
+  const original = await queryOne<Record<string, any>>(`SELECT * FROM quotations WHERE id = ? AND user_id = ?`, [String(req.params.id), userId]);
+  if (!original) {
+    res.status(404).json({ error: 'Quotation not found' });
+    return;
+  }
+
+  const parsed = quotationSchema.partial().safeParse(req.body);
+  const body = parsed.success ? parsed.data : {};
+
+  const maxVerRow = await queryOne<{ max_ver: number }>(
+    `SELECT MAX(version) as max_ver FROM quotations WHERE user_id = ? AND base_number = ?`,
+    [userId, original.base_number]
+  );
+  const nextVersion = Number(maxVerRow?.max_ver || original.version) + 1;
+  const nextNumber = `${original.base_number}-V${nextVersion}`;
+  const newId = uuidv4();
+  const shareToken = `qt_${generateSecureToken(16)}`;
+
+  const existingItems = await queryAll<any>(`SELECT * FROM quotation_items WHERE quotation_id = ? ORDER BY sort_order ASC`, [original.id]);
+  const rawItems = body.items || existingItems.map((i) => ({
+    product_id: i.product_id,
+    item_name: i.item_name,
+    description: i.description,
+    quantity: Number(i.quantity),
+    unit_price: Number(i.unit_price),
+    discount_amount: Number(i.discount_amount || 0),
+    tax_rate: Number(i.tax_rate ?? 18),
+  }));
+
+  const gstMode = (body.gst_mode || original.gst_mode) as 'cgst_sgst' | 'igst' | 'none';
+  const calc = calculateGstTotals(rawItems, {
+    gstMode,
+    overallDiscount: body.overall_discount ?? Number(original.overall_discount || 0),
+    additionalCharges: body.additional_charges ?? Number(original.additional_charges || 0),
+  });
+
+  // Mark previous version as 'revised' if it was sent/viewed
+  if (['sent', 'viewed'].includes(original.status)) {
+    await execute(`UPDATE quotations SET status = 'revised', updated_at = datetime('now') WHERE id = ?`, [original.id]);
+  }
+
+  await execute(
+    `INSERT INTO quotations (
+      id, user_id, quotation_number, base_number, version, parent_quotation_id,
+      contact_id, lead_id, customer_id, customer_name, business_name, phone, email,
+      billing_address, customer_gstin, quotation_date, valid_until, prepared_by, currency,
+      gst_mode, subtotal, item_discount_total, overall_discount, taxable_amount,
+      cgst_amount, sgst_amount, igst_amount, additional_charges, grand_total,
+      payment_terms, terms_and_conditions, notes, status, share_token
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?)`,
+    [
+      newId,
+      userId,
+      nextNumber,
+      original.base_number,
+      nextVersion,
+      original.id,
+      original.contact_id,
+      original.lead_id,
+      original.customer_id,
+      body.customer_name || original.customer_name,
+      body.business_name ?? original.business_name,
+      body.phone ?? original.phone,
+      body.email ?? original.email,
+      body.billing_address ?? original.billing_address,
+      body.customer_gstin ?? original.customer_gstin,
+      body.quotation_date || original.quotation_date,
+      body.valid_until || original.valid_until,
+      original.prepared_by,
+      original.currency,
+      gstMode,
+      calc.subtotal,
+      calc.itemDiscountTotal,
+      calc.overallDiscount,
+      calc.taxableAmount,
+      calc.cgstAmount,
+      calc.sgstAmount,
+      calc.igstAmount,
+      calc.additionalCharges,
+      calc.grandTotal,
+      body.payment_terms ?? original.payment_terms,
+      body.terms_and_conditions ?? original.terms_and_conditions,
+      body.notes ?? original.notes,
+      shareToken,
+    ]
+  );
+
+  for (let i = 0; i < calc.items.length; i++) {
+    const it = calc.items[i];
+    await execute(
+      `INSERT INTO quotation_items (id, quotation_id, product_id, item_name, description, quantity, unit_price, discount_amount, tax_rate, tax_amount, line_total, sort_order)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [uuidv4(), newId, it.product_id || null, it.item_name, it.description || null, it.quantity, it.unit_price, it.discount_amount, it.tax_rate, it.tax_amount, it.line_total, i]
+    );
+  }
+
+  const created = await queryOne(`SELECT * FROM quotations WHERE id = ?`, [newId]);
+  await execute(
+    `INSERT INTO quotation_revisions (id, quotation_id, base_number, version, snapshot_json, created_by) VALUES (?, ?, ?, ?, ?, ?)`,
+    [uuidv4(), newId, original.base_number, nextVersion, JSON.stringify({ quotation: created, items: calc.items }), userId]
+  );
+
+  emitToUser(userId, 'quotations:changed', { action: 'revised', quotation: created });
+  res.status(201).json({ quotation: created, items: calc.items });
+});
+
+router.post('/:id/send', requireAuth, async (req: Request, res: Response) => {
+  const userId = req.user!.id;
+  const q = await queryOne<{ id: string; quotation_number: string; email: string | null; customer_name: string; share_token: string }>(
+    `SELECT id, quotation_number, email, customer_name, share_token FROM quotations WHERE id = ? AND user_id = ?`,
+    [String(req.params.id), userId]
+  );
+  if (!q) {
+    res.status(404).json({ error: 'Quotation not found' });
+    return;
+  }
+
+  await execute(
+    `UPDATE quotations SET status = 'sent', sent_at = COALESCE(sent_at, datetime('now')), updated_at = datetime('now') WHERE id = ?`,
+    [q.id]
+  );
+
+  const shareUrl = `${env.CLIENT_URL}/q/${q.share_token}`;
+  if (req.body.sendEmail && q.email) {
+    await sendGenericEmail(
+      q.email,
+      `Quotation ${q.quotation_number} from ${req.user!.full_name}`,
+      `<p>Hi ${q.customer_name},</p><p>Please review your quotation <strong>${q.quotation_number}</strong> online:</p><p><a href="${shareUrl}">${shareUrl}</a></p>`
+    );
+  }
+
+  emitToUser(userId, 'quotations:changed', { action: 'sent', id: q.id });
+  res.json({ message: 'Quotation marked as sent', shareUrl });
+});
+
+router.get('/:id/pdf', requireAuth, async (req: Request, res: Response) => {
+  const userId = req.user!.id;
+  const q = await queryOne<Record<string, any>>(`SELECT * FROM quotations WHERE id = ? AND user_id = ?`, [String(req.params.id), userId]);
+  if (!q) {
+    res.status(404).json({ error: 'Quotation not found' });
+    return;
+  }
+  const items = await queryAll<Record<string, any>>(`SELECT * FROM quotation_items WHERE quotation_id = ? ORDER BY sort_order ASC`, [q.id]);
+  const biz = await queryOne<Record<string, any>>(`SELECT * FROM business_profiles WHERE user_id = ?`, [userId]);
+
+  const doc = new PDFDocument({ margin: 40, size: 'A4' });
+  res.setHeader('Content-Type', 'application/pdf');
+  res.setHeader('Content-Disposition', `attachment; filename="${q.quotation_number}.pdf"`);
+  doc.pipe(res);
+
+  doc.fontSize(20).fillColor('#5b21b6').text(biz?.business_name || req.user!.full_name);
+  doc.fontSize(10).fillColor('#4b5563').text(biz?.address || '');
+  if (biz?.gstin) doc.text(`GSTIN: ${biz.gstin}`);
+  doc.moveDown();
+
+  doc.fontSize(16).fillColor('#111827').text(`QUOTATION: ${q.quotation_number}`, { align: 'right' });
+  doc.fontSize(10).text(`Date: ${q.quotation_date} | Valid Until: ${q.valid_until}`, { align: 'right' });
+  doc.moveDown();
+
+  doc.fontSize(11).fillColor('#111827').text(`To: ${q.customer_name}`);
+  if (q.business_name) doc.fontSize(10).text(q.business_name);
+  if (q.billing_address) doc.text(q.billing_address);
+  if (q.customer_gstin) doc.text(`Customer GSTIN: ${q.customer_gstin}`);
+  doc.moveDown();
+
+  doc.fontSize(10).fillColor('#5b21b6').text('Item | Qty | Unit Price | Discount | Tax | Line Total');
+  doc.moveTo(40, doc.y).lineTo(555, doc.y).stroke('#e5e7eb');
+  doc.moveDown(0.5);
+
+  for (const it of items) {
+    doc.fillColor('#111827').text(
+      `${it.item_name}  |  ${it.quantity}  |  ${q.currency} ${it.unit_price}  |  -${it.discount_amount}  |  ${it.tax_rate}% (${it.tax_amount})  |  ${q.currency} ${it.line_total}`
+    );
+  }
+
+  doc.moveDown();
+  doc.text(`Subtotal: ${q.currency} ${q.subtotal}`, { align: 'right' });
+  doc.text(`Taxable Amount: ${q.currency} ${q.taxable_amount}`, { align: 'right' });
+  if (Number(q.cgst_amount) > 0) doc.text(`CGST: ${q.currency} ${q.cgst_amount}`, { align: 'right' });
+  if (Number(q.sgst_amount) > 0) doc.text(`SGST: ${q.currency} ${q.sgst_amount}`, { align: 'right' });
+  if (Number(q.igst_amount) > 0) doc.text(`IGST: ${q.currency} ${q.igst_amount}`, { align: 'right' });
+  doc.fontSize(13).fillColor('#5b21b6').text(`Grand Total: ${q.currency} ${q.grand_total}`, { align: 'right' });
+
+  if (q.terms_and_conditions) {
+    doc.moveDown();
+    doc.fontSize(9).fillColor('#4b5563').text('Terms & Conditions:');
+    doc.text(q.terms_and_conditions);
+  }
+
+  doc.end();
+});
+
+router.delete('/:id', requireAuth, async (req: Request, res: Response) => {
+  await execute(`DELETE FROM quotations WHERE id = ? AND user_id = ?`, [String(req.params.id), req.user!.id]);
+  emitToUser(req.user!.id, 'quotations:changed', { action: 'deleted', id: String(req.params.id) });
+  res.json({ message: 'Quotation deleted' });
+});
+
+export default router;

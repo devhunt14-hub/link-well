@@ -1,0 +1,103 @@
+import { useEffect } from 'react';
+import { io, Socket } from 'socket.io-client';
+import { useQueryClient } from '@tanstack/react-query';
+import { useAuthStore, AlarmPayload } from '../store/authStore';
+import { api } from './api';
+
+export function RealtimeBridge() {
+  const token = useAuthStore((s) => s.token);
+  const user = useAuthStore((s) => s.user);
+  const setConnected = useAuthStore((s) => s.setConnected);
+  const pushAlarm = useAuthStore((s) => s.pushAlarm);
+  const removeAlarm = useAuthStore((s) => s.removeAlarm);
+  const setAlarms = useAuthStore((s) => s.setAlarms);
+  const queryClient = useQueryClient();
+
+  useEffect(() => {
+    if (!token || !user) return;
+
+    // Fetch any active ringing alarms on mount / reconnect
+    api<{ alarms: AlarmPayload[] }>('/alarms/active')
+      .then((res) => setAlarms(res.alarms || []))
+      .catch(() => {});
+
+    const socket: Socket = io('/', {
+      auth: { token },
+      reconnection: true,
+      reconnectionAttempts: Infinity,
+      reconnectionDelay: 1500,
+    });
+
+    const bc = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('linkwell-sync') : null;
+    if (bc) {
+      bc.onmessage = (ev) => {
+        if (ev.data?.type === 'invalidate' && ev.data.key) {
+          queryClient.invalidateQueries({ queryKey: [ev.data.key] });
+        }
+        if (ev.data?.type === 'alarm:resolved' && ev.data.alarmId) {
+          removeAlarm(ev.data.alarmId);
+        }
+      };
+    }
+
+    const invalidateAndBroadcast = (keys: string[]) => {
+      keys.forEach((k) => {
+        queryClient.invalidateQueries({ queryKey: [k] });
+        bc?.postMessage({ type: 'invalidate', key: k });
+      });
+    };
+
+    socket.on('connect', () => {
+      setConnected(true);
+      invalidateAndBroadcast(['dashboard']);
+    });
+
+    socket.on('disconnect', () => {
+      setConnected(false);
+    });
+
+    socket.on('contacts:changed', () => invalidateAndBroadcast(['contacts', 'dashboard', 'events', 'analytics']));
+    socket.on('events:changed', () => invalidateAndBroadcast(['events', 'event-invites-received', 'event-invites-sent', 'dashboard', 'analytics']));
+    socket.on('network:changed', () => invalidateAndBroadcast(['network', 'user-search', 'dashboard', 'notifications']));
+    socket.on('meetings:changed', () => invalidateAndBroadcast(['meetings', 'dashboard', 'analytics']));
+    socket.on('followups:changed', () => invalidateAndBroadcast(['followups', 'dashboard']));
+    socket.on('leads:changed', () => invalidateAndBroadcast(['leads', 'dashboard', 'analytics']));
+    socket.on('customers:changed', () => invalidateAndBroadcast(['customers', 'dashboard', 'analytics']));
+    socket.on('tasks:changed', () => invalidateAndBroadcast(['tasks', 'dashboard']));
+    socket.on('quotations:changed', () => invalidateAndBroadcast(['quotations', 'quotation', 'dashboard', 'analytics']));
+    socket.on('invoices:changed', () => invalidateAndBroadcast(['invoices', 'invoice', 'dashboard', 'analytics']));
+    socket.on('notifications:changed', () => invalidateAndBroadcast(['notifications']));
+    socket.on('notification:new', () => invalidateAndBroadcast(['notifications', 'dashboard']));
+    socket.on('activity:new', () => invalidateAndBroadcast(['dashboard']));
+    socket.on('chat:message', () => invalidateAndBroadcast(['chat-messages', 'notifications']));
+
+    socket.on('alarm:ring', (payload: AlarmPayload) => {
+      pushAlarm(payload);
+      invalidateAndBroadcast(['dashboard', 'notifications', 'meetings']);
+      if ('Notification' in window && Notification.permission === 'granted') {
+        try {
+          new Notification(`UPCOMING MEETING: ${payload.contactName}`, {
+            body: `${payload.purpose} at ${payload.meetingTime} • ${payload.location}`,
+            icon: '/icon.svg',
+            requireInteraction: true,
+          });
+        } catch {
+          // ignore
+        }
+      }
+    });
+
+    socket.on('alarm:resolved', (data: { alarmId: string }) => {
+      removeAlarm(data.alarmId);
+      bc?.postMessage({ type: 'alarm:resolved', alarmId: data.alarmId });
+      invalidateAndBroadcast(['meetings', 'dashboard']);
+    });
+
+    return () => {
+      socket.disconnect();
+      bc?.close();
+    };
+  }, [token, user, queryClient, setConnected, pushAlarm, removeAlarm, setAlarms]);
+
+  return null;
+}

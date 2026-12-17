@@ -1,0 +1,288 @@
+import { useEffect, useRef, useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Html5Qrcode } from 'html5-qrcode';
+import { Copy, Download, Flashlight, RefreshCw, ScanLine, Upload, UserPlus, CheckCircle2, Camera } from 'lucide-react';
+import { api } from '../lib/api';
+
+export function MyQrPage() {
+  const queryClient = useQueryClient();
+  const [copied, setCopied] = useState(false);
+
+  const { data, isLoading } = useQuery({
+    queryKey: ['my-qr'],
+    queryFn: () => api<{ token: string; profileUrl: string; qrDataUrl: string; scanCount: number }>('/qr/my-code'),
+  });
+
+  const handleRegenerate = async () => {
+    if (!confirm('Regenerating your QR code will revoke the previous QR token. Continue?')) return;
+    await api('/qr/regenerate', { method: 'POST' });
+    queryClient.invalidateQueries({ queryKey: ['my-qr'] });
+  };
+
+  const copyLink = () => {
+    if (!data?.profileUrl) return;
+    navigator.clipboard.writeText(data.profileUrl);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
+
+  return (
+    <div className="max-w-lg mx-auto space-y-5">
+      <div>
+        <h1 className="text-2xl font-bold text-slate-900">My Networking QR Code</h1>
+        <p className="text-sm text-slate-500">Share your secure digital business card at events & meetings</p>
+      </div>
+
+      <div className="card p-7 text-center space-y-5">
+        {isLoading || !data ? (
+          <p className="text-sm text-slate-500 py-12">Generating your QR code...</p>
+        ) : (
+          <>
+            <div className="inline-block p-4 rounded-2xl bg-purple-50 border border-purple-200">
+              <img src={data.qrDataUrl} alt="My LinkWell QR Code" className="w-60 h-60 mx-auto rounded-xl" />
+            </div>
+
+            <div className="text-xs text-slate-500">
+              Total Profile Scans: <strong className="text-purple-800">{data.scanCount}</strong>
+            </div>
+
+            <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2 text-xs">
+              <span className="truncate text-slate-700 font-mono">{data.profileUrl}</span>
+              <button type="button" onClick={copyLink} className="px-2.5 py-1.5 rounded-lg bg-purple-100 text-purple-800 font-semibold shrink-0 cursor-pointer">
+                {copied ? 'Copied!' : <Copy className="h-3.5 w-3.5" />}
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <a
+                href={data.qrDataUrl}
+                download="linkwell-my-qr.png"
+                className="btn-primary py-3 text-xs flex items-center justify-center gap-1.5"
+              >
+                <Download className="h-4 w-4" /> Download QR
+              </a>
+              <button
+                type="button"
+                onClick={handleRegenerate}
+                className="py-3 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <RefreshCw className="h-4 w-4" /> Regenerate Token
+              </button>
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export function QrScannerPage() {
+  const scannerRef = useRef<Html5Qrcode | null>(null);
+  const [cameras, setCameras] = useState<{ id: string; label: string }[]>([]);
+  const [selectedCam, setSelectedCam] = useState('');
+  const [scanning, setScanning] = useState(false);
+  const [torchOn, setTorchOn] = useState(false);
+  const [eventId, setEventId] = useState('');
+  const [resolved, setResolved] = useState<any>(null);
+  const [error, setError] = useState('');
+  const [connectedMsg, setConnectedMsg] = useState('');
+
+  const { data: eventsData } = useQuery({
+    queryKey: ['events'],
+    queryFn: () => api<{ events: any[] }>('/events'),
+  });
+
+  useEffect(() => {
+    Html5Qrcode.getCameras()
+      .then((devices) => {
+        setCameras(devices);
+        if (devices.length > 0) {
+          const back = devices.find((d) => /back|rear|environment/i.test(d.label));
+          setSelectedCam(back ? back.id : devices[0].id);
+        }
+      })
+      .catch(() => {});
+
+    return () => {
+      if (scannerRef.current?.isScanning) {
+        void scannerRef.current.stop().catch(() => {});
+      }
+    };
+  }, []);
+
+  const resolveQrValue = async (value: string) => {
+    setError('');
+    setConnectedMsg('');
+    try {
+      const res = await api<any>('/qr/scan-resolve', {
+        method: 'POST',
+        body: JSON.stringify({ qrValue: value }),
+      });
+      setResolved(res);
+    } catch (err: any) {
+      setError(err.message || 'Invalid LinkWell QR code');
+    }
+  };
+
+  const startCamera = async () => {
+    setError('');
+    setResolved(null);
+    try {
+      const html5Qr = new Html5Qrcode('qr-reader-box');
+      scannerRef.current = html5Qr;
+      await html5Qr.start(
+        selectedCam || { facingMode: 'environment' },
+        { fps: 10, qrbox: { width: 240, height: 240 } },
+        (decodedText) => {
+          void html5Qr.stop().then(() => setScanning(false));
+          void resolveQrValue(decodedText);
+        },
+        () => {}
+      );
+      setScanning(true);
+    } catch {
+      setError('Camera access denied or unavailable. You can upload a QR image from your gallery instead.');
+    }
+  };
+
+  const stopCamera = async () => {
+    if (scannerRef.current?.isScanning) {
+      await scannerRef.current.stop();
+    }
+    setScanning(false);
+    setTorchOn(false);
+  };
+
+  const toggleTorch = async () => {
+    if (!scannerRef.current) return;
+    try {
+      const next = !torchOn;
+      await scannerRef.current.applyVideoConstraints({ advanced: [{ torch: next }] } as any);
+      setTorchOn(next);
+    } catch {
+      setError('Flashlight is not supported on this device/camera.');
+    }
+  };
+
+  const handleGalleryUpload = async (file: File) => {
+    setError('');
+    setResolved(null);
+    try {
+      const html5Qr = new Html5Qrcode('qr-file-temp');
+      const decoded = await html5Qr.scanFile(file, true);
+      await resolveQrValue(decoded);
+    } catch {
+      setError('No valid QR code found in the uploaded image.');
+    }
+  };
+
+  const sendConnectionRequest = async () => {
+    if (!resolved?.profile?.user_id) return;
+    try {
+      await api('/network/requests', {
+        method: 'POST',
+        body: JSON.stringify({
+          recipientId: resolved.profile.user_id,
+          eventId: eventId || undefined,
+        }),
+      });
+      setConnectedMsg('Connection request sent! Recipient will be notified.');
+    } catch (err: any) {
+      setError(err.message || 'Could not send connection request');
+    }
+  };
+
+  return (
+    <div className="max-w-xl mx-auto space-y-5">
+      <div>
+        <h1 className="text-2xl font-bold text-slate-900">QR Code Scanner</h1>
+        <p className="text-sm text-slate-500">Scan a participant's LinkWell QR code or upload from gallery</p>
+      </div>
+
+      <div className="card p-5 space-y-4">
+        <div>
+          <label className="block text-xs font-semibold text-slate-700 mb-1">Associate with Networking Event (Optional)</label>
+          <select value={eventId} onChange={(e) => setEventId(e.target.value)} className="input-field">
+            <option value="">No specific event</option>
+            {(eventsData?.events || []).map((ev) => (
+              <option key={ev.id} value={ev.id}>{ev.name}</option>
+            ))}
+          </select>
+        </div>
+
+        {cameras.length > 1 && (
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 mb-1">Select Camera</label>
+            <select value={selectedCam} onChange={(e) => setSelectedCam(e.target.value)} className="input-field">
+              {cameras.map((c) => (
+                <option key={c.id} value={c.id}>{c.label || 'Camera'}</option>
+              ))}
+            </select>
+          </div>
+        )}
+
+        <div id="qr-reader-box" className="w-full rounded-2xl overflow-hidden bg-slate-100 min-h-[260px] flex items-center justify-center" />
+        <div id="qr-file-temp" className="hidden" />
+
+        <div className="flex flex-wrap gap-2.5">
+          {!scanning ? (
+            <button type="button" onClick={startCamera} className="btn-primary flex-1 py-3 text-xs flex items-center justify-center gap-1.5 cursor-pointer">
+              <Camera className="h-4 w-4" /> Start Camera Scan
+            </button>
+          ) : (
+            <>
+              <button type="button" onClick={stopCamera} className="flex-1 py-3 rounded-xl bg-red-600 text-white text-xs font-semibold cursor-pointer">
+                Stop Camera
+              </button>
+              <button type="button" onClick={toggleTorch} className={`px-4 py-3 rounded-xl border text-xs font-semibold flex items-center gap-1.5 cursor-pointer ${torchOn ? 'bg-amber-100 border-amber-400 text-amber-900' : 'border-slate-300'}`}>
+                <Flashlight className="h-4 w-4" /> Flash
+              </button>
+            </>
+          )}
+
+          <label className="flex-1 py-3 px-4 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 flex items-center justify-center gap-1.5 cursor-pointer">
+            <Upload className="h-4 w-4 text-purple-700" /> Upload QR Image
+            <input type="file" accept="image/*" className="hidden" onChange={(e) => e.target.files?.[0] && handleGalleryUpload(e.target.files[0])} />
+          </label>
+        </div>
+
+        {error && <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-sm text-red-700">{error}</div>}
+      </div>
+
+      {resolved?.profile && (
+        <div className="card p-6 space-y-4 border-2 border-purple-600">
+          <div className="flex items-center gap-3">
+            <div className="h-14 w-14 rounded-2xl bg-purple-700 text-white text-xl font-bold flex items-center justify-center">
+              {resolved.profile.name?.charAt(0)?.toUpperCase()}
+            </div>
+            <div>
+              <h2 className="font-bold text-lg text-slate-900">{resolved.profile.name}</h2>
+              <p className="text-sm text-purple-700 font-medium">{resolved.profile.designation}</p>
+              <p className="text-xs text-slate-500">{resolved.profile.business_name}</p>
+            </div>
+          </div>
+
+          {resolved.profile.services_offered && (
+            <p className="text-xs text-slate-600 bg-slate-50 p-3 rounded-xl">{resolved.profile.services_offered}</p>
+          )}
+
+          {connectedMsg ? (
+            <div className="p-3 rounded-xl bg-emerald-50 text-emerald-800 text-sm font-semibold flex items-center gap-2">
+              <CheckCircle2 className="h-4 w-4" /> {connectedMsg}
+            </div>
+          ) : resolved.isSelf ? (
+            <p className="text-xs text-slate-500">This is your own QR code.</p>
+          ) : resolved.isConnected ? (
+            <p className="text-xs font-semibold text-emerald-700">Already connected in My Network.</p>
+          ) : resolved.hasPendingRequest ? (
+            <p className="text-xs font-semibold text-amber-700">Connection request already pending.</p>
+          ) : (
+            <button type="button" onClick={sendConnectionRequest} className="btn-primary w-full py-3 text-sm flex items-center justify-center gap-2 cursor-pointer">
+              <UserPlus className="h-4 w-4" /> Connect & Save to Network
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

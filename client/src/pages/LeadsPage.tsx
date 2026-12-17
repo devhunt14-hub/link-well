@@ -1,0 +1,252 @@
+import { FormEvent, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { FileText, Plus, Search, Trash2, X } from 'lucide-react';
+import { api } from '../lib/api';
+
+const STAGES = [
+  { key: 'new_lead', label: 'New Lead' },
+  { key: 'contacted', label: 'Contacted' },
+  { key: 'requirement_collected', label: 'Requirement Collected' },
+  { key: 'proposal_sent', label: 'Proposal Sent' },
+  { key: 'negotiation', label: 'Negotiation' },
+  { key: 'won', label: 'Won' },
+  { key: 'lost', label: 'Lost' },
+];
+
+export function LeadsPage() {
+  const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  const [view, setView] = useState<'kanban' | 'list'>('kanban');
+  const [search, setSearch] = useState('');
+  const [showModal, setShowModal] = useState(false);
+  const [form, setForm] = useState({
+    lead_name: '',
+    business_name: '',
+    phone: '',
+    email: '',
+    required_service: '',
+    business_requirements: '',
+    estimated_value: 0,
+    lead_source: 'Networking',
+    followup_date: '',
+  });
+
+  const { data } = useQuery({
+    queryKey: ['leads', search],
+    queryFn: () => api<{ leads: any[] }>(`/leads?search=${encodeURIComponent(search)}`),
+  });
+
+  const createMut = useMutation({
+    mutationFn: (payload: any) => api('/leads', { method: 'POST', body: JSON.stringify(payload) }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['leads'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+      setShowModal(false);
+      setForm({ lead_name: '', business_name: '', phone: '', email: '', required_service: '', business_requirements: '', estimated_value: 0, lead_source: 'Networking', followup_date: '' });
+    },
+  });
+
+  // Optimistic UI update for lead pipeline stage changes
+  const stageMut = useMutation({
+    mutationFn: ({ id, status }: { id: string; status: string }) =>
+      api(`/leads/${id}`, { method: 'PUT', body: JSON.stringify({ status }) }),
+    onMutate: async ({ id, status }) => {
+      await queryClient.cancelQueries({ queryKey: ['leads', search] });
+      const prev = queryClient.getQueryData<{ leads: any[] }>(['leads', search]);
+      if (prev) {
+        queryClient.setQueryData(['leads', search], {
+          leads: prev.leads.map((l) => (l.id === id ? { ...l, status } : l)),
+        });
+      }
+      return { prev };
+    },
+    onError: (_err, _vars, ctx) => {
+      if (ctx?.prev) queryClient.setQueryData(['leads', search], ctx.prev);
+    },
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: ['leads'] });
+      queryClient.invalidateQueries({ queryKey: ['customers'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+    },
+  });
+
+  const deleteMut = useMutation({
+    mutationFn: (id: string) => api(`/leads/${id}`, { method: 'DELETE' }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['leads'] }),
+  });
+
+  const leads = data?.leads || [];
+
+  const handleSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    createMut.mutate({ ...form, estimated_value: Number(form.estimated_value || 0) });
+  };
+
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold text-slate-900">Lead Pipeline</h1>
+          <p className="text-sm text-slate-500">Track opportunities from networking to Won Customer</p>
+        </div>
+        <div className="flex gap-2">
+          <button
+            type="button"
+            onClick={() => setView(view === 'kanban' ? 'list' : 'kanban')}
+            className="px-4 py-2.5 rounded-xl border border-slate-300 bg-white text-xs font-semibold cursor-pointer"
+          >
+            {view === 'kanban' ? 'List View' : 'Kanban View'}
+          </button>
+          <button type="button" onClick={() => setShowModal(true)} className="btn-primary px-4 py-2.5 text-xs inline-flex items-center gap-1.5 cursor-pointer">
+            <Plus className="h-4 w-4" /> Add Lead
+          </button>
+        </div>
+      </div>
+
+      <div className="card p-3">
+        <div className="relative">
+          <Search className="h-4 w-4 text-slate-400 absolute left-3.5 top-3" />
+          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search leads..." className="input-field pl-10" />
+        </div>
+      </div>
+
+      {view === 'kanban' ? (
+        <div className="flex gap-4 overflow-x-auto pb-4">
+          {STAGES.map((stage) => {
+            const stageLeads = leads.filter((l) => l.status === stage.key);
+            return (
+              <div key={stage.key} className="w-72 shrink-0 bg-slate-100 rounded-2xl p-3 space-y-3">
+                <div className="flex items-center justify-between px-1">
+                  <h3 className="text-xs font-bold uppercase text-slate-700">{stage.label}</h3>
+                  <span className="px-2 py-0.5 rounded-full bg-white text-xs font-bold text-purple-700">{stageLeads.length}</span>
+                </div>
+                <div className="space-y-2.5">
+                  {stageLeads.map((l) => (
+                    <div key={l.id} className="card p-3.5 space-y-2">
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <p className="font-bold text-sm text-slate-900">{l.lead_name}</p>
+                          {l.business_name && <p className="text-xs text-slate-500">{l.business_name}</p>}
+                        </div>
+                        <button type="button" onClick={() => deleteMut.mutate(l.id)} className="text-slate-400 hover:text-red-600">
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                      {l.required_service && <p className="text-xs text-purple-700 font-medium">{l.required_service}</p>}
+                      <p className="text-xs font-bold text-slate-800">₹{Number(l.estimated_value || 0).toLocaleString()}</p>
+
+                      <select
+                        value={l.status}
+                        onChange={(e) => stageMut.mutate({ id: l.id, status: e.target.value })}
+                        className="w-full text-xs rounded-lg border border-slate-200 px-2 py-1.5 bg-slate-50 font-medium"
+                      >
+                        {STAGES.map((s) => (
+                          <option key={s.key} value={s.key}>{s.label}</option>
+                        ))}
+                      </select>
+
+                      <button
+                        type="button"
+                        onClick={() => navigate(`/quotations?leadId=${l.id}`)}
+                        className="w-full py-1.5 rounded-lg bg-purple-50 hover:bg-purple-100 text-purple-800 text-[11px] font-semibold flex items-center justify-center gap-1 cursor-pointer"
+                      >
+                        <FileText className="h-3 w-3" /> Create Quotation
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      ) : (
+        <div className="card overflow-x-auto">
+          <table className="w-full text-sm text-left">
+            <thead className="bg-slate-50 text-xs uppercase text-slate-500">
+              <tr>
+                <th className="p-3.5">Lead</th>
+                <th className="p-3.5">Service</th>
+                <th className="p-3.5">Value</th>
+                <th className="p-3.5">Stage</th>
+                <th className="p-3.5 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {leads.map((l) => (
+                <tr key={l.id}>
+                  <td className="p-3.5">
+                    <p className="font-semibold text-slate-900">{l.lead_name}</p>
+                    <p className="text-xs text-slate-500">{l.business_name}</p>
+                  </td>
+                  <td className="p-3.5 text-xs">{l.required_service || '—'}</td>
+                  <td className="p-3.5 font-semibold">₹{Number(l.estimated_value || 0).toLocaleString()}</td>
+                  <td className="p-3.5">
+                    <select
+                      value={l.status}
+                      onChange={(e) => stageMut.mutate({ id: l.id, status: e.target.value })}
+                      className="text-xs rounded-lg border border-slate-200 px-2 py-1"
+                    >
+                      {STAGES.map((s) => (
+                        <option key={s.key} value={s.key}>{s.label}</option>
+                      ))}
+                    </select>
+                  </td>
+                  <td className="p-3.5 text-right">
+                    <button type="button" onClick={() => navigate(`/quotations?leadId=${l.id}`)} className="text-xs text-purple-700 font-semibold hover:underline mr-3">Quote</button>
+                    <button type="button" onClick={() => deleteMut.mutate(l.id)} className="text-xs text-red-600 hover:underline">Delete</button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {showModal && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
+          <div className="w-full max-w-lg bg-white rounded-2xl p-6 space-y-4">
+            <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+              <h2 className="font-bold text-lg">Add Business Lead</h2>
+              <button type="button" onClick={() => setShowModal(false)} className="p-1.5 rounded-lg bg-slate-100"><X className="h-4 w-4" /></button>
+            </div>
+            <form onSubmit={handleSubmit} className="grid sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-semibold mb-1">Lead Name *</label>
+                <input required value={form.lead_name} onChange={(e) => setForm({ ...form, lead_name: e.target.value })} className="input-field" />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold mb-1">Business Name</label>
+                <input value={form.business_name} onChange={(e) => setForm({ ...form, business_name: e.target.value })} className="input-field" />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold mb-1">Phone</label>
+                <input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} className="input-field" />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold mb-1">Email</label>
+                <input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} className="input-field" />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold mb-1">Required Service</label>
+                <input value={form.required_service} onChange={(e) => setForm({ ...form, required_service: e.target.value })} className="input-field" placeholder="Ecommerce Website" />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold mb-1">Estimated Deal Value</label>
+                <input type="number" min={0} value={form.estimated_value} onChange={(e) => setForm({ ...form, estimated_value: Number(e.target.value) })} className="input-field" />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="block text-xs font-semibold mb-1">Business Requirements</label>
+                <textarea rows={2} value={form.business_requirements} onChange={(e) => setForm({ ...form, business_requirements: e.target.value })} className="input-field" />
+              </div>
+              <div className="sm:col-span-2 flex justify-end gap-2 pt-2">
+                <button type="button" onClick={() => setShowModal(false)} className="px-4 py-2 rounded-xl border border-slate-300 text-sm font-semibold">Cancel</button>
+                <button type="submit" className="btn-primary px-5 py-2 text-sm cursor-pointer">Save Lead</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

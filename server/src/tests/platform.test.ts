@@ -1,0 +1,351 @@
+import { beforeAll, describe, expect, it } from 'vitest';
+import request from 'supertest';
+import { createClient } from '@libsql/client';
+import { resetDbClientForTests } from '../db/client.js';
+import { initializeDatabase } from '../db/schema.js';
+import { createApp } from '../app.js';
+import { calculateGstTotals } from '../utils/gst.js';
+import { processDueReminders } from '../services/alarmScheduler.js';
+
+const app = createApp();
+
+describe('LinkWell Platform End-to-End & Unit Tests', () => {
+  let tokenA = '';
+  let tokenB = '';
+  let contactIdA = '';
+  let eventIdA = '';
+  let leadIdA = '';
+  let quotationIdA = '';
+  let shareTokenA = '';
+  let invoiceIdA = '';
+  let meetingIdA = '';
+  let alarmIdA = '';
+
+  beforeAll(async () => {
+    const testDb = createClient({ url: ':memory:' });
+    resetDbClientForTests(testDb);
+    await initializeDatabase();
+  });
+
+  describe('1. GST Calculation Engine', () => {
+    it('calculates CGST + SGST without applying IGST simultaneously', () => {
+      const res = calculateGstTotals(
+        [{ item_name: 'Web App', quantity: 2, unit_price: 10000, discount_amount: 1000, tax_rate: 18 }],
+        { gstMode: 'cgst_sgst', overallDiscount: 1000, additionalCharges: 500 }
+      );
+      expect(res.subtotal).toBe(20000);
+      expect(res.itemDiscountTotal).toBe(1000);
+      expect(res.overallDiscount).toBe(1000);
+      expect(res.taxableAmount).toBe(18000);
+      expect(res.cgstAmount).toBe(1620);
+      expect(res.sgstAmount).toBe(1620);
+      expect(res.igstAmount).toBe(0);
+      expect(res.grandTotal).toBe(21740);
+    });
+
+    it('calculates IGST without applying CGST/SGST', () => {
+      const res = calculateGstTotals(
+        [{ item_name: 'Consulting', quantity: 1, unit_price: 10000, discount_amount: 0, tax_rate: 18 }],
+        { gstMode: 'igst' }
+      );
+      expect(res.cgstAmount).toBe(0);
+      expect(res.sgstAmount).toBe(0);
+      expect(res.igstAmount).toBe(1800);
+      expect(res.grandTotal).toBe(11800);
+    });
+  });
+
+  describe('2. Authentication & Email OTP', () => {
+    it('registers User A, blocks unverified login, and verifies OTP', async () => {
+      const reg = await request(app).post('/api/auth/register').send({
+        fullName: 'Alice Founder',
+        email: 'alice@linkwell.test',
+        mobile: '+919876543210',
+        password: 'Password123!',
+        confirmPassword: 'Password123!',
+      });
+      expect(reg.status).toBe(201);
+      expect(reg.body.devOtp).toMatch(/^\d{6}$/);
+
+      // Unverified login must be blocked
+      const unverifiedLogin = await request(app).post('/api/auth/login').send({
+        email: 'alice@linkwell.test',
+        password: 'Password123!',
+      });
+      expect(unverifiedLogin.status).toBe(403);
+      expect(unverifiedLogin.body.code).toBe('EMAIL_NOT_VERIFIED');
+
+      // Wrong OTP increments attempts
+      const wrongOtp = await request(app).post('/api/auth/verify-otp').send({
+        email: 'alice@linkwell.test',
+        otp: '000000',
+      });
+      if (reg.body.devOtp !== '000000') {
+        expect(wrongOtp.status).toBe(400);
+      }
+
+      // Valid OTP activates account
+      const verify = await request(app).post('/api/auth/verify-otp').send({
+        email: 'alice@linkwell.test',
+        otp: reg.body.devOtp,
+      });
+      expect(verify.status).toBe(200);
+      expect(verify.body.token).toBeTruthy();
+      tokenA = verify.body.token;
+    });
+
+    it('registers and verifies User B for multi-tenant isolation tests', async () => {
+      const reg = await request(app).post('/api/auth/register').send({
+        fullName: 'Bob Partner',
+        email: 'bob@linkwell.test',
+        mobile: '+919111111111',
+        password: 'Password123!',
+        confirmPassword: 'Password123!',
+      });
+      const verify = await request(app).post('/api/auth/verify-otp').send({
+        email: 'bob@linkwell.test',
+        otp: reg.body.devOtp,
+      });
+      tokenB = verify.body.token;
+      expect(tokenB).toBeTruthy();
+    });
+  });
+
+  describe('3. Contacts, Duplicate Detection & Events', () => {
+    it('creates an event and contact, and detects duplicates', async () => {
+      const ev = await request(app)
+        .post('/api/events')
+        .set('Authorization', `Bearer ${tokenA}`)
+        .send({ name: 'Tech Summit 2026', event_date: '2026-12-20', location: 'Bengaluru' });
+      expect(ev.status).toBe(201);
+      eventIdA = ev.body.event.id;
+
+      const c = await request(app)
+        .post('/api/contacts')
+        .set('Authorization', `Bearer ${tokenA}`)
+        .send({
+          full_name: 'Rajesh Kumar',
+          phone: '+919876500001',
+          email: 'rajesh@textiles.in',
+          business_name: 'Rajesh Textiles',
+          event_id: eventIdA,
+        });
+      expect(c.status).toBe(201);
+      expect(c.body.lead).toBeTruthy();
+      expect(c.body.lead.lead_name).toBe('Rajesh Kumar');
+      expect(c.body.lead.status).toBe('new_lead');
+      contactIdA = c.body.contact.id;
+
+      // Duplicate check
+      const dup = await request(app)
+        .post('/api/contacts')
+        .set('Authorization', `Bearer ${tokenA}`)
+        .send({ full_name: 'Rajesh K', phone: '9876500001' });
+      expect(dup.status).toBe(409);
+      expect(dup.body.code).toBe('DUPLICATE_CONTACT');
+
+      // Multi-tenant isolation: User B cannot view User A's contact
+      const leakCheck = await request(app)
+        .get(`/api/contacts/${contactIdA}`)
+        .set('Authorization', `Bearer ${tokenB}`);
+      expect(leakCheck.status).toBe(404);
+    });
+  });
+
+  describe('4. QR Connect & Privacy', () => {
+    it('generates QR code, resolves public profile, and completes connection request', async () => {
+      const qrA = await request(app).get('/api/qr/my-code').set('Authorization', `Bearer ${tokenA}`);
+      expect(qrA.status).toBe(200);
+      expect(qrA.body.token).toBeTruthy();
+
+      const resolved = await request(app)
+        .post('/api/qr/scan-resolve')
+        .set('Authorization', `Bearer ${tokenB}`)
+        .send({ qrValue: qrA.body.profileUrl });
+      expect(resolved.status).toBe(200);
+      expect(resolved.body.profile.name).toBe('Alice Founder');
+      // Phone is hidden by default privacy settings
+      expect(resolved.body.profile.phone).toBeNull();
+
+      const reqConn = await request(app)
+        .post('/api/network/requests')
+        .set('Authorization', `Bearer ${tokenB}`)
+        .send({ recipientId: resolved.body.profile.user_id });
+      expect(reqConn.status).toBe(201);
+
+      const accept = await request(app)
+        .post(`/api/network/requests/${reqConn.body.requestId}/respond`)
+        .set('Authorization', `Bearer ${tokenA}`)
+        .send({ decision: 'accept' });
+      expect(accept.status).toBe(200);
+
+      // Connected users can send & read text messages
+      const sendMsg = await request(app)
+        .post(`/api/network/messages/${resolved.body.profile.user_id}`)
+        .set('Authorization', `Bearer ${tokenB}`)
+        .send({ message_type: 'text', text_content: 'Hello Alice! Great meeting you.' });
+      expect(sendMsg.status).toBe(201);
+      expect(sendMsg.body.message.text_content).toBe('Hello Alice! Great meeting you.');
+
+      const chatHistory = await request(app)
+        .get(`/api/network/messages/${resolved.body.profile.user_id}`)
+        .set('Authorization', `Bearer ${tokenB}`);
+      expect(chatHistory.status).toBe(200);
+      expect(chatHistory.body.messages.length).toBe(1);
+
+      // Profile bio & unique username update + Instagram-style search
+      const profUpdate = await request(app)
+        .put('/api/settings/account')
+        .set('Authorization', `Bearer ${tokenA}`)
+        .send({ username: 'alice_ceo', bio: 'Building SaaS products' });
+      expect(profUpdate.status).toBe(200);
+
+      const userSearch = await request(app)
+        .get('/api/network/search?q=alice_ceo')
+        .set('Authorization', `Bearer ${tokenB}`);
+      expect(userSearch.status).toBe(200);
+      expect(userSearch.body.results.some((u: any) => u.username === 'alice_ceo' && u.bio === 'Building SaaS products')).toBe(true);
+
+      // Event invite & accept/reject
+      const inviteRes = await request(app)
+        .post(`/api/events/${eventIdA}/invite`)
+        .set('Authorization', `Bearer ${tokenA}`)
+        .send({ recipientIds: [chatHistory.body.messages[0].sender_id] });
+      expect(inviteRes.status).toBe(201);
+      expect(inviteRes.body.invitedCount).toBe(1);
+
+      const receivedInvites = await request(app)
+        .get('/api/events/invites/received')
+        .set('Authorization', `Bearer ${tokenB}`);
+      expect(receivedInvites.status).toBe(200);
+      expect(receivedInvites.body.invites.length).toBe(1);
+
+      const respondInvite = await request(app)
+        .post(`/api/events/invites/${receivedInvites.body.invites[0].id}/respond`)
+        .set('Authorization', `Bearer ${tokenB}`)
+        .send({ decision: 'accept' });
+      expect(respondInvite.status).toBe(200);
+      expect(respondInvite.body.status).toBe('accepted');
+    });
+  });
+
+  describe('5. Meetings, Smart Alarms & Snooze', () => {
+    it('schedules meeting, triggers due reminder, snoozes and dismisses', async () => {
+      const pastOrNow = new Date(Date.now() + 60 * 1000);
+      const dateStr = pastOrNow.toISOString().slice(0, 10);
+      const timeStr = pastOrNow.toISOString().slice(11, 16);
+
+      const m = await request(app)
+        .post('/api/meetings')
+        .set('Authorization', `Bearer ${tokenA}`)
+        .send({
+          contact_id: contactIdA,
+          contact_name: 'Rajesh Kumar',
+          purpose: 'Ecommerce Website Discussion',
+          meeting_date: dateStr,
+          meeting_time: timeStr,
+          reminder_minutes: [15],
+        });
+      expect(m.status).toBe(201);
+      meetingIdA = m.body.meeting.id;
+
+      const triggered = await processDueReminders();
+      expect(triggered).toBeGreaterThanOrEqual(1);
+
+      const active = await request(app).get('/api/alarms/active').set('Authorization', `Bearer ${tokenA}`);
+      expect(active.body.alarms.length).toBeGreaterThanOrEqual(1);
+      alarmIdA = active.body.alarms[0].alarmId;
+
+      const snooze = await request(app)
+        .post(`/api/alarms/${alarmIdA}/snooze`)
+        .set('Authorization', `Bearer ${tokenA}`)
+        .send({ minutes: 10 });
+      expect(snooze.status).toBe(200);
+      expect(snooze.body.snoozeMinutes).toBe(10);
+    });
+  });
+
+  describe('6. Leads, Quotations, Revisions & Invoices', () => {
+    it('converts won lead to customer, creates & revises quotation, accepts, converts to invoice & records partial/full payment', async () => {
+      const lead = await request(app)
+        .post('/api/leads')
+        .set('Authorization', `Bearer ${tokenA}`)
+        .send({
+          contact_id: contactIdA,
+          lead_name: 'Rajesh Kumar',
+          business_name: 'Rajesh Textiles',
+          required_service: 'Ecommerce Platform',
+          estimated_value: 50000,
+        });
+      expect(lead.status).toBe(201);
+      leadIdA = lead.body.lead.id;
+
+      const won = await request(app)
+        .put(`/api/leads/${leadIdA}`)
+        .set('Authorization', `Bearer ${tokenA}`)
+        .send({ status: 'won' });
+      expect(won.status).toBe(200);
+      expect(won.body.customer).toBeTruthy();
+
+      const quote = await request(app)
+        .post('/api/quotations')
+        .set('Authorization', `Bearer ${tokenA}`)
+        .send({
+          lead_id: leadIdA,
+          customer_id: won.body.customer.id,
+          customer_name: 'Rajesh Kumar',
+          quotation_date: '2026-12-17',
+          valid_until: '2026-12-31',
+          gst_mode: 'cgst_sgst',
+          status: 'sent',
+          items: [{ item_name: 'Ecommerce Platform', quantity: 1, unit_price: 50000, discount_amount: 0, tax_rate: 18 }],
+        });
+      expect(quote.status).toBe(201);
+      quotationIdA = quote.body.quotation.id;
+      shareTokenA = quote.body.quotation.share_token;
+      expect(quote.body.quotation.grand_total).toBe(59000);
+
+      // Revise creates V2 while preserving V1
+      const rev = await request(app)
+        .post(`/api/quotations/${quotationIdA}/revise`)
+        .set('Authorization', `Bearer ${tokenA}`)
+        .send({});
+      expect(rev.status).toBe(201);
+      expect(rev.body.quotation.quotation_number).toMatch(/-V2$/);
+
+      // Customer accepts V2 online
+      const accept = await request(app)
+        .post(`/api/quotations/public/${rev.body.quotation.share_token}/respond`)
+        .send({ decision: 'accepted', customer_name: 'Rajesh Kumar' });
+      expect(accept.status).toBe(200);
+      expect(accept.body.status).toBe('accepted');
+
+      // Convert accepted quotation to invoice (must NOT be paid automatically)
+      const inv = await request(app)
+        .post(`/api/invoices/from-quotation/${rev.body.quotation.id}`)
+        .set('Authorization', `Bearer ${tokenA}`);
+      expect(inv.status).toBe(201);
+      invoiceIdA = inv.body.invoice.id;
+      expect(inv.body.invoice.status).toBe('issued');
+      expect(inv.body.invoice.balance_due).toBe(59000);
+
+      // Partial payment
+      const p1 = await request(app)
+        .post(`/api/invoices/${invoiceIdA}/payments`)
+        .set('Authorization', `Bearer ${tokenA}`)
+        .send({ payment_date: '2026-12-17', amount: 29000, payment_method: 'UPI' });
+      expect(p1.status).toBe(201);
+      expect(p1.body.invoice.status).toBe('partially_paid');
+      expect(p1.body.invoice.balance_due).toBe(30000);
+
+      // Final payment
+      const p2 = await request(app)
+        .post(`/api/invoices/${invoiceIdA}/payments`)
+        .set('Authorization', `Bearer ${tokenA}`)
+        .send({ payment_date: '2026-12-18', amount: 30000, payment_method: 'Bank Transfer' });
+      expect(p2.status).toBe(201);
+      expect(p2.body.invoice.status).toBe('paid');
+      expect(p2.body.invoice.balance_due).toBe(0);
+    });
+  });
+});

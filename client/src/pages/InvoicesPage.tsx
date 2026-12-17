@@ -1,0 +1,155 @@
+import { FormEvent, useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { CreditCard, Download, Receipt, Trash2, X } from 'lucide-react';
+import { api } from '../lib/api';
+
+export function InvoicesPage() {
+  const queryClient = useQueryClient();
+  const [payInvoice, setPayInvoice] = useState<any>(null);
+  const [payForm, setPayForm] = useState({
+    payment_date: new Date().toISOString().slice(0, 10),
+    amount: 0,
+    payment_method: 'UPI',
+    transaction_ref: '',
+  });
+
+  const { data } = useQuery({
+    queryKey: ['invoices'],
+    queryFn: () => api<{ invoices: any[] }>('/invoices'),
+  });
+
+  const payMut = useMutation({
+    mutationFn: ({ id, payload }: { id: string; payload: any }) =>
+      api(`/invoices/${id}/payments`, { method: 'POST', body: JSON.stringify(payload) }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['invoices'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+      setPayInvoice(null);
+    },
+  });
+
+  const deleteMut = useMutation({
+    mutationFn: (id: string) => api(`/invoices/${id}`, { method: 'DELETE' }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['invoices'] }),
+  });
+
+  const handleRecordPayment = (e: FormEvent) => {
+    e.preventDefault();
+    if (!payInvoice) return;
+    payMut.mutate({ id: payInvoice.id, payload: { ...payForm, amount: Number(payForm.amount) } });
+  };
+
+  const invoices = data?.invoices || [];
+
+  return (
+    <div className="space-y-5">
+      <div>
+        <h1 className="text-2xl font-bold text-slate-900">Invoices & Payment Tracking</h1>
+        <p className="text-sm text-slate-500">Track issued invoices, partial payments, and outstanding balances</p>
+      </div>
+
+      <div className="space-y-3">
+        {invoices.length === 0 ? (
+          <div className="card p-10 text-center text-sm text-slate-500">
+            No invoices yet. Convert an accepted Quotation into an Invoice from the Quotations module!
+          </div>
+        ) : (
+          invoices.map((inv) => (
+            <div key={inv.id} className="card p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+              <div className="space-y-1">
+                <div className="flex items-center gap-2.5">
+                  <Receipt className="h-4 w-4 text-purple-700" />
+                  <span className="font-bold text-base text-slate-900">{inv.invoice_number}</span>
+                  <span
+                    className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase ${
+                      inv.status === 'paid'
+                        ? 'bg-emerald-100 text-emerald-800'
+                        : inv.status === 'partially_paid'
+                        ? 'bg-amber-100 text-amber-800'
+                        : 'bg-purple-100 text-purple-800'
+                    }`}
+                  >
+                    {String(inv.status).replace(/_/g, ' ')}
+                  </span>
+                </div>
+                <p className="text-sm font-medium text-slate-700">{inv.customer_name}</p>
+                <p className="text-xs text-slate-500">
+                  Total: <strong>{inv.currency} {Number(inv.grand_total).toLocaleString()}</strong> • Paid: <strong className="text-emerald-700">{inv.currency} {Number(inv.paid_amount).toLocaleString()}</strong> • Balance Due: <strong className="text-red-600">{inv.currency} {Number(inv.balance_due).toLocaleString()}</strong>
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <a
+                  href={`/api/invoices/${inv.id}/pdf`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 inline-flex items-center gap-1"
+                >
+                  <Download className="h-3.5 w-3.5" /> PDF
+                </a>
+
+                {Number(inv.balance_due) > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPayInvoice(inv);
+                      setPayForm({ ...payForm, amount: Number(inv.balance_due) });
+                    }}
+                    className="btn-primary px-3.5 py-2 text-xs inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <CreditCard className="h-3.5 w-3.5" /> Record Payment
+                  </button>
+                )}
+
+                <button type="button" onClick={() => deleteMut.mutate(inv.id)} className="p-2 text-slate-400 hover:text-red-600">
+                  <Trash2 className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+          ))
+        )}
+      </div>
+
+      {payInvoice && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
+          <div className="w-full max-w-md bg-white rounded-2xl p-6 space-y-4">
+            <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+              <h2 className="font-bold text-lg">Record Payment ({payInvoice.invoice_number})</h2>
+              <button type="button" onClick={() => setPayInvoice(null)} className="p-1.5 rounded-lg bg-slate-100"><X className="h-4 w-4" /></button>
+            </div>
+            <form onSubmit={handleRecordPayment} className="space-y-3">
+              <div>
+                <label className="block text-xs font-semibold mb-1">Payment Amount ({payInvoice.currency})</label>
+                <input type="number" step="0.01" required min={0.01} max={Number(payInvoice.balance_due)} value={payForm.amount} onChange={(e) => setPayForm({ ...payForm, amount: Number(e.target.value) })} className="input-field" />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold mb-1">Date</label>
+                  <input type="date" required value={payForm.payment_date} onChange={(e) => setPayForm({ ...payForm, payment_date: e.target.value })} className="input-field" />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold mb-1">Method</label>
+                  <select value={payForm.payment_method} onChange={(e) => setPayForm({ ...payForm, payment_method: e.target.value })} className="input-field">
+                    <option>UPI</option>
+                    <option>Bank Transfer</option>
+                    <option>Card</option>
+                    <option>Cash</option>
+                    <option>Cheque</option>
+                  </select>
+                </div>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold mb-1">Transaction Reference</label>
+                <input value={payForm.transaction_ref} onChange={(e) => setPayForm({ ...payForm, transaction_ref: e.target.value })} className="input-field" placeholder="UTR / Ref No." />
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <button type="button" onClick={() => setPayInvoice(null)} className="px-4 py-2 rounded-xl border text-sm">Cancel</button>
+                <button type="submit" disabled={payMut.isPending} className="btn-primary px-5 py-2 text-sm cursor-pointer">Save Payment</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

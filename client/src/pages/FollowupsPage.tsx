@@ -1,0 +1,167 @@
+import { FormEvent, useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { CheckCircle2, Plus, Trash2, X } from 'lucide-react';
+import { api } from '../lib/api';
+
+export function FollowupsPage() {
+  const queryClient = useQueryClient();
+  const [tab, setTab] = useState<'today' | 'upcoming' | 'overdue' | 'completed' | 'cancelled'>('today');
+  const [showModal, setShowModal] = useState(false);
+  const [form, setForm] = useState({
+    contact_name: '',
+    purpose: '',
+    followup_date: new Date().toISOString().slice(0, 10),
+    followup_time: '10:00',
+    notes: '',
+  });
+
+  const { data } = useQuery({
+    queryKey: ['followups'],
+    queryFn: () => api<{ followups: any[] }>('/followups'),
+  });
+
+  const createMut = useMutation({
+    mutationFn: (payload: any) => api('/followups', { method: 'POST', body: JSON.stringify(payload) }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['followups'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+      setShowModal(false);
+      setForm({ contact_name: '', purpose: '', followup_date: new Date().toISOString().slice(0, 10), followup_time: '10:00', notes: '' });
+    },
+  });
+
+  const updateStatusMut = useMutation({
+    mutationFn: ({ id, status }: { id: string; status: string }) =>
+      api(`/followups/${id}`, { method: 'PUT', body: JSON.stringify({ status }) }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['followups'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+    },
+  });
+
+  const deleteMut = useMutation({
+    mutationFn: (id: string) => api(`/followups/${id}`, { method: 'DELETE' }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['followups'] }),
+  });
+
+  const today = new Date().toISOString().slice(0, 10);
+  const all = data?.followups || [];
+  const filtered = all.filter((f) => {
+    if (tab === 'today') return f.status === 'pending' && f.followup_date === today;
+    if (tab === 'upcoming') return f.status === 'pending' && f.followup_date > today;
+    if (tab === 'overdue') return f.status === 'pending' && f.followup_date < today;
+    return f.status === tab;
+  });
+
+  const handleSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    createMut.mutate(form);
+  };
+
+  return (
+    <div className="space-y-5">
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold text-slate-900">Follow-up Management</h1>
+          <p className="text-sm text-slate-500">Never miss a follow-up with automatic reminders</p>
+        </div>
+        <button type="button" onClick={() => setShowModal(true)} className="btn-primary px-4 py-2.5 text-xs inline-flex items-center gap-1.5 cursor-pointer">
+          <Plus className="h-4 w-4" /> Add Follow-up
+        </button>
+      </div>
+
+      <div className="flex flex-wrap gap-2">
+        {(['today', 'upcoming', 'overdue', 'completed', 'cancelled'] as const).map((t) => (
+          <button
+            key={t}
+            type="button"
+            onClick={() => setTab(t)}
+            className={`px-4 py-2 rounded-xl text-xs font-semibold capitalize cursor-pointer ${
+              tab === t ? 'bg-purple-700 text-white' : 'bg-white border border-slate-200 text-slate-700'
+            }`}
+          >
+            {t}
+          </button>
+        ))}
+      </div>
+
+      {filtered.length === 0 ? (
+        <div className="card p-10 text-center text-sm text-slate-500">No {tab} follow-ups.</div>
+      ) : (
+        <div className="space-y-3">
+          {filtered.map((f) => (
+            <div key={f.id} className="card p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <p className="font-bold text-sm text-slate-900">{f.contact_name}</p>
+                <p className="text-xs text-slate-600">{f.purpose}</p>
+                <p className="text-xs text-purple-700 font-medium mt-1">{f.followup_date} at {f.followup_time}</p>
+              </div>
+              <div className="flex items-center gap-2">
+                {f.status === 'pending' && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => updateStatusMut.mutate({ id: f.id, status: 'completed' })}
+                      className="px-3 py-1.5 rounded-xl bg-emerald-50 text-emerald-700 text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      <CheckCircle2 className="h-3.5 w-3.5" /> Complete
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => updateStatusMut.mutate({ id: f.id, status: 'cancelled' })}
+                      className="px-3 py-1.5 rounded-xl border border-slate-200 text-slate-600 text-xs font-semibold cursor-pointer"
+                    >
+                      Cancel
+                    </button>
+                  </>
+                )}
+                <button type="button" onClick={() => deleteMut.mutate(f.id)} className="p-1.5 text-slate-400 hover:text-red-600">
+                  <Trash2 className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {showModal && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
+          <div className="w-full max-w-md bg-white rounded-2xl p-6 space-y-4">
+            <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+              <h2 className="font-bold text-lg">Add Follow-up</h2>
+              <button type="button" onClick={() => setShowModal(false)} className="p-1.5 rounded-lg bg-slate-100"><X className="h-4 w-4" /></button>
+            </div>
+            <form onSubmit={handleSubmit} className="space-y-3">
+              <div>
+                <label className="block text-xs font-semibold mb-1">Contact Name *</label>
+                <input required value={form.contact_name} onChange={(e) => setForm({ ...form, contact_name: e.target.value })} className="input-field" />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold mb-1">Purpose *</label>
+                <input required value={form.purpose} onChange={(e) => setForm({ ...form, purpose: e.target.value })} className="input-field" />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold mb-1">Date *</label>
+                  <input type="date" required value={form.followup_date} onChange={(e) => setForm({ ...form, followup_date: e.target.value })} className="input-field" />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold mb-1">Time</label>
+                  <input type="time" value={form.followup_time} onChange={(e) => setForm({ ...form, followup_time: e.target.value })} className="input-field" />
+                </div>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold mb-1">Notes</label>
+                <textarea rows={2} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} className="input-field" />
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <button type="button" onClick={() => setShowModal(false)} className="px-4 py-2 rounded-xl border border-slate-300 text-sm font-semibold">Cancel</button>
+                <button type="submit" className="btn-primary px-5 py-2 text-sm cursor-pointer">Save Follow-up</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

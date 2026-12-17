@@ -1,0 +1,192 @@
+import { Router, Request, Response } from 'express';
+import * as XLSX from 'xlsx';
+import { queryAll, queryOne } from '../db/client.js';
+import { requireAuth } from '../middleware/auth.js';
+
+const router = Router();
+
+router.get('/', requireAuth, async (req: Request, res: Response) => {
+  const userId = req.user!.id;
+  const today = new Date().toISOString().slice(0, 10);
+
+  const [
+    contactsCnt,
+    eventsCnt,
+    leadsCnt,
+    convertedLeadsCnt,
+    customersCnt,
+    upcomingMeetingsCnt,
+    todayFollowupsCnt,
+    overdueFollowupsCnt,
+    quotationsCnt,
+    acceptedQuotationsCnt,
+    invoicesCnt,
+    recentContacts,
+    upcomingMeetings,
+    todayFollowups,
+    recentLeads,
+    recentQuotations,
+    recentActivities,
+    upcomingReminders,
+  ] = await Promise.all([
+    queryOne<{ cnt: number }>(`SELECT COUNT(*) as cnt FROM contacts WHERE user_id = ?`, [userId]),
+    queryOne<{ cnt: number }>(`SELECT COUNT(*) as cnt FROM networking_events WHERE user_id = ?`, [userId]),
+    queryOne<{ cnt: number }>(`SELECT COUNT(*) as cnt FROM leads WHERE user_id = ?`, [userId]),
+    queryOne<{ cnt: number }>(`SELECT COUNT(*) as cnt FROM leads WHERE user_id = ? AND status = 'won'`, [userId]),
+    queryOne<{ cnt: number }>(`SELECT COUNT(*) as cnt FROM customers WHERE user_id = ?`, [userId]),
+    queryOne<{ cnt: number }>(`SELECT COUNT(*) as cnt FROM meetings WHERE user_id = ? AND status IN ('upcoming', 'confirmed') AND meeting_date >= ?`, [userId, today]),
+    queryOne<{ cnt: number }>(`SELECT COUNT(*) as cnt FROM followups WHERE user_id = ? AND status = 'pending' AND followup_date = ?`, [userId, today]),
+    queryOne<{ cnt: number }>(`SELECT COUNT(*) as cnt FROM followups WHERE user_id = ? AND status = 'pending' AND followup_date < ?`, [userId, today]),
+    queryOne<{ cnt: number }>(`SELECT COUNT(*) as cnt FROM quotations WHERE user_id = ?`, [userId]),
+    queryOne<{ cnt: number }>(`SELECT COUNT(*) as cnt FROM quotations WHERE user_id = ? AND status = 'accepted'`, [userId]),
+    queryOne<{ cnt: number }>(`SELECT COUNT(*) as cnt FROM invoices WHERE user_id = ?`, [userId]),
+    queryAll(`SELECT * FROM contacts WHERE user_id = ? ORDER BY created_at DESC LIMIT 5`, [userId]),
+    queryAll(`SELECT * FROM meetings WHERE user_id = ? AND status IN ('upcoming', 'confirmed') AND meeting_date >= ? ORDER BY meeting_date ASC, meeting_time ASC LIMIT 5`, [userId, today]),
+    queryAll(`SELECT * FROM followups WHERE user_id = ? AND status = 'pending' AND followup_date <= ? ORDER BY followup_date ASC LIMIT 5`, [userId, today]),
+    queryAll(`SELECT * FROM leads WHERE user_id = ? ORDER BY created_at DESC LIMIT 5`, [userId]),
+    queryAll(`SELECT * FROM quotations WHERE user_id = ? ORDER BY created_at DESC LIMIT 5`, [userId]),
+    queryAll(`SELECT * FROM activity_logs WHERE user_id = ? ORDER BY created_at DESC LIMIT 8`, [userId]),
+    queryAll(
+      `SELECT mr.*, m.contact_name, m.purpose, m.meeting_date, m.meeting_time
+       FROM meeting_reminders mr
+       JOIN meetings m ON m.id = mr.meeting_id
+       WHERE mr.user_id = ? AND mr.status = 'scheduled'
+       ORDER BY mr.trigger_at ASC LIMIT 5`,
+      [userId]
+    ),
+  ]);
+
+  res.json({
+    stats: {
+      totalContacts: Number(contactsCnt?.cnt ?? 0),
+      totalEvents: Number(eventsCnt?.cnt ?? 0),
+      totalLeads: Number(leadsCnt?.cnt ?? 0),
+      convertedLeads: Number(convertedLeadsCnt?.cnt ?? 0),
+      totalCustomers: Number(customersCnt?.cnt ?? 0),
+      upcomingMeetings: Number(upcomingMeetingsCnt?.cnt ?? 0),
+      todayFollowups: Number(todayFollowupsCnt?.cnt ?? 0),
+      overdueFollowups: Number(overdueFollowupsCnt?.cnt ?? 0),
+      totalQuotations: Number(quotationsCnt?.cnt ?? 0),
+      acceptedQuotations: Number(acceptedQuotationsCnt?.cnt ?? 0),
+      totalInvoices: Number(invoicesCnt?.cnt ?? 0),
+    },
+    sections: {
+      recentContacts,
+      upcomingMeetings,
+      todayFollowups,
+      recentLeads,
+      recentQuotations,
+      recentActivities,
+      upcomingReminders,
+    },
+  });
+});
+
+router.get('/analytics', requireAuth, async (req: Request, res: Response) => {
+  const userId = req.user!.id;
+  const [contacts, events, connections, leads, meetings, quotations, invoices] = await Promise.all([
+    queryAll<any>(`SELECT id, event_name, category, created_at FROM contacts WHERE user_id = ?`, [userId]),
+    queryAll<any>(`SELECT id, name, event_date FROM networking_events WHERE user_id = ?`, [userId]),
+    queryAll<any>(`SELECT id, created_at FROM connections WHERE user_id = ?`, [userId]),
+    queryAll<any>(`SELECT id, status, required_service, estimated_value, created_at FROM leads WHERE user_id = ?`, [userId]),
+    queryAll<any>(`SELECT id, status, meeting_date FROM meetings WHERE user_id = ?`, [userId]),
+    queryAll<any>(`SELECT id, status, grand_total, created_at FROM quotations WHERE user_id = ?`, [userId]),
+    queryAll<any>(`SELECT id, status, grand_total, paid_amount, balance_due, due_date, created_at FROM invoices WHERE user_id = ?`, [userId]),
+  ]);
+
+  const wonLeads = leads.filter((l) => l.status === 'won');
+  const lostLeads = leads.filter((l) => l.status === 'lost');
+  const leadConversionRate = leads.length > 0 ? Math.round((wonLeads.length / leads.length) * 100) : 0;
+
+  const serviceBreakdownMap = new Map<string, number>();
+  for (const l of leads) {
+    const svc = l.required_service || 'General';
+    serviceBreakdownMap.set(svc, (serviceBreakdownMap.get(svc) || 0) + 1);
+  }
+  const serviceWiseLeads = Array.from(serviceBreakdownMap.entries()).map(([name, count]) => ({ name, count }));
+
+  const eventContactsMap = new Map<string, number>();
+  for (const c of contacts) {
+    const ev = c.event_name || 'Direct / Unassigned';
+    eventContactsMap.set(ev, (eventContactsMap.get(ev) || 0) + 1);
+  }
+  const contactsPerEvent = Array.from(eventContactsMap.entries()).map(([name, count]) => ({ name, count }));
+
+  const acceptedQuotes = quotations.filter((q) => q.status === 'accepted');
+  const rejectedQuotes = quotations.filter((q) => q.status === 'rejected');
+  const totalQuotedValue = quotations.reduce((s, q) => s + Number(q.grand_total || 0), 0);
+  const acceptedQuoteValue = acceptedQuotes.reduce((s, q) => s + Number(q.grand_total || 0), 0);
+
+  const today = new Date().toISOString().slice(0, 10);
+  const totalInvoiced = invoices.reduce((s, i) => s + Number(i.grand_total || 0), 0);
+  const totalPaid = invoices.reduce((s, i) => s + Number(i.paid_amount || 0), 0);
+  const outstandingAmount = invoices.reduce((s, i) => s + Number(i.balance_due || 0), 0);
+  const overdueAmount = invoices
+    .filter((i) => i.status !== 'paid' && i.status !== 'cancelled' && i.due_date < today)
+    .reduce((s, i) => s + Number(i.balance_due || 0), 0);
+
+  res.json({
+    networking: {
+      totalContacts: contacts.length,
+      eventsAttended: events.length,
+      connectionsCreated: connections.length,
+      contactsPerEvent,
+    },
+    leads: {
+      totalLeads: leads.length,
+      wonLeads: wonLeads.length,
+      lostLeads: lostLeads.length,
+      conversionRate: leadConversionRate,
+      serviceWiseLeads,
+    },
+    meetings: {
+      totalMeetings: meetings.length,
+      completedMeetings: meetings.filter((m) => m.status === 'completed').length,
+      missedMeetings: meetings.filter((m) => m.status === 'missed').length,
+      upcomingMeetings: meetings.filter((m) => ['upcoming', 'confirmed'].includes(m.status)).length,
+    },
+    quotations: {
+      totalQuotations: quotations.length,
+      acceptedQuotations: acceptedQuotes.length,
+      rejectedQuotations: rejectedQuotes.length,
+      totalQuotedValue,
+      acceptedQuoteValue,
+    },
+    invoices: {
+      totalInvoiced,
+      totalPaid,
+      outstandingAmount,
+      overdueAmount,
+    },
+  });
+});
+
+router.get('/analytics/export', requireAuth, async (req: Request, res: Response) => {
+  const userId = req.user!.id;
+  const format = String(req.query.format || 'csv');
+  const [leads, quotations, invoices] = await Promise.all([
+    queryAll<Record<string, unknown>>(`SELECT lead_name, business_name, required_service, estimated_value, status, event_name, created_at FROM leads WHERE user_id = ?`, [userId]),
+    queryAll<Record<string, unknown>>(`SELECT quotation_number, customer_name, grand_total, status, quotation_date FROM quotations WHERE user_id = ?`, [userId]),
+    queryAll<Record<string, unknown>>(`SELECT invoice_number, customer_name, grand_total, paid_amount, balance_due, status, invoice_date FROM invoices WHERE user_id = ?`, [userId]),
+  ]);
+
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(leads), 'Leads');
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(quotations), 'Quotations');
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(invoices), 'Invoices');
+
+  if (format === 'xlsx') {
+    const buf = XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' });
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    res.setHeader('Content-Disposition', 'attachment; filename="linkwell-analytics-report.xlsx"');
+    res.send(buf);
+    return;
+  }
+
+  const csv = XLSX.utils.sheet_to_csv(XLSX.utils.json_to_sheet(leads));
+  res.setHeader('Content-Type', 'text/csv');
+  res.setHeader('Content-Disposition', 'attachment; filename="linkwell-analytics-report.csv"');
+  res.send(csv);
+});
+
+export default router;
