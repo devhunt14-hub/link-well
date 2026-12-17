@@ -4,15 +4,11 @@ import { z } from 'zod';
 import { v4 as uuidv4 } from 'uuid';
 import { execute, queryOne } from '../db/client.js';
 import {
-  generateOtp,
   generateSecureToken,
-  hashOtp,
   hashPassword,
   signJwt,
-  verifyOtpHash,
   verifyPassword,
 } from '../utils/crypto.js';
-import { sendOtpEmail } from '../services/email.js';
 import { env } from '../config/env.js';
 import { requireAuth } from '../middleware/auth.js';
 
@@ -20,14 +16,8 @@ const router = Router();
 
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: 30,
+  max: 50,
   message: { error: 'Too many authentication requests. Please try again later.' },
-});
-
-const otpLimiter = rateLimit({
-  windowMs: 5 * 60 * 1000,
-  max: 15,
-  message: { error: 'Too many OTP attempts. Please wait a few minutes.' },
 });
 
 const registerSchema = z
@@ -43,7 +33,7 @@ const registerSchema = z
     path: ['confirmPassword'],
   });
 
-export async function provisionUserDefaults(userId: string, fullName: string, email: string) {
+export async function provisionUserDefaults(userId: string, fullName: string, _email: string) {
   const userRow = await queryOne<{ username: string | null; user_code: string | null }>(
     `SELECT username, user_code FROM users WHERE id = ?`,
     [userId]
@@ -89,25 +79,6 @@ export async function provisionUserDefaults(userId: string, fullName: string, em
   }
 }
 
-async function createAndSendOtp(userId: string, email: string, fullName: string) {
-  // Invalidate any previous active OTPs
-  await execute(
-    `UPDATE email_otps SET is_invalidated = 1 WHERE user_id = ? AND is_used = 0 AND is_invalidated = 0`,
-    [userId]
-  );
-
-  const otp = generateOtp(6);
-  const otpHash = hashOtp(otp);
-  const expiresAt = new Date(Date.now() + 5 * 60 * 1000).toISOString();
-
-  await execute(
-    `INSERT INTO email_otps (id, user_id, email, otp_hash, expires_at) VALUES (?, ?, ?, ?, ?)`,
-    [uuidv4(), userId, email, otpHash, expiresAt]
-  );
-
-  return sendOtpEmail(email, fullName, otp);
-}
-
 router.post('/register', authLimiter, async (req: Request, res: Response) => {
   try {
     const parsed = registerSchema.safeParse(req.body);
@@ -117,130 +88,32 @@ router.post('/register', authLimiter, async (req: Request, res: Response) => {
     }
 
     const { fullName, email, mobile, password } = parsed.data;
-    const existing = await queryOne<{ id: string; is_verified: number }>(
-      `SELECT id, is_verified FROM users WHERE email = ?`,
+    const existing = await queryOne<{ id: string }>(
+      `SELECT id FROM users WHERE email = ?`,
       [email]
     );
 
-    const passwordHash = await hashPassword(password);
-    let userId: string;
-
     if (existing) {
-      if (existing.is_verified) {
-        res.status(409).json({ error: 'An account with this email already exists. Please log in.' });
-        return;
-      }
-      userId = existing.id;
-      await execute(
-        `UPDATE users SET full_name = ?, mobile = ?, password_hash = ?, updated_at = datetime('now') WHERE id = ?`,
-        [fullName, mobile, passwordHash, userId]
-      );
-    } else {
-      userId = uuidv4();
-      // First registered user can be admin if desired, default is 'user'
-      await execute(
-        `INSERT INTO users (id, full_name, email, mobile, password_hash, role, is_verified) VALUES (?, ?, ?, ?, ?, 'user', 0)`,
-        [userId, fullName, email, mobile, passwordHash]
-      );
-    }
-
-    const emailResult = await createAndSendOtp(userId, email, fullName);
-
-    res.status(201).json({
-      message: 'Registration successful. Please verify the 6-digit OTP sent to your email.',
-      email,
-      expiresInSeconds: 300,
-      resendCooldownSeconds: 60,
-      ...(emailResult.devOtp ? { devOtp: emailResult.devOtp } : {}),
-    });
-  } catch (err) {
-    console.error('Register error:', err);
-    res.status(500).json({ error: 'Failed to register user' });
-  }
-});
-
-router.post('/verify-otp', otpLimiter, async (req: Request, res: Response) => {
-  try {
-    const schema = z.object({
-      email: z.string().email().toLowerCase().trim(),
-      otp: z.string().length(6, 'OTP must be 6 digits').regex(/^\d{6}$/, 'OTP must be 6 digits'),
-    });
-    const parsed = schema.safeParse(req.body);
-    if (!parsed.success) {
-      res.status(400).json({ error: parsed.error.errors[0]?.message || 'Invalid OTP format' });
+      res.status(409).json({ error: 'An account with this email already exists. Please sign in.' });
       return;
     }
 
-    const { email, otp } = parsed.data;
-    const user = await queryOne<{
-      id: string;
-      full_name: string;
-      email: string;
-      role: 'user' | 'admin';
-      onboarding_completed: number;
-    }>(`SELECT id, full_name, email, role, onboarding_completed FROM users WHERE email = ?`, [email]);
+    const passwordHash = await hashPassword(password);
+    const userId = uuidv4();
+    const base = fullName.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') || 'user';
+    const suffix = userId.replace(/-/g, '').slice(0, 4);
+    const username = `${base}_${suffix}`;
+    const userCode = `LW-${userId.replace(/-/g, '').slice(0, 6).toUpperCase()}`;
 
-    if (!user) {
-      res.status(404).json({ error: 'Account not found for this email' });
-      return;
-    }
-
-    const record = await queryOne<{
-      id: string;
-      otp_hash: string;
-      attempts: number;
-      max_attempts: number;
-      expires_at: string;
-    }>(
-      `SELECT id, otp_hash, attempts, max_attempts, expires_at
-       FROM email_otps
-       WHERE user_id = ? AND is_used = 0 AND is_invalidated = 0
-       ORDER BY created_at DESC LIMIT 1`,
-      [user.id]
-    );
-
-    if (!record) {
-      res.status(400).json({ error: 'No active OTP found. Please request a new OTP.' });
-      return;
-    }
-
-    if (new Date(record.expires_at).getTime() < Date.now()) {
-      await execute(`UPDATE email_otps SET is_invalidated = 1 WHERE id = ?`, [record.id]);
-      res.status(400).json({ error: 'OTP has expired. Please request a new OTP.' });
-      return;
-    }
-
-    if (record.attempts >= record.max_attempts) {
-      await execute(`UPDATE email_otps SET is_invalidated = 1 WHERE id = ?`, [record.id]);
-      res.status(400).json({ error: 'Maximum incorrect attempts reached. Please request a new OTP.' });
-      return;
-    }
-
-    const valid = verifyOtpHash(otp, record.otp_hash);
-    if (!valid) {
-      const nextAttempts = record.attempts + 1;
-      const invalidate = nextAttempts >= record.max_attempts ? 1 : 0;
-      await execute(
-        `UPDATE email_otps SET attempts = ?, is_invalidated = ? WHERE id = ?`,
-        [nextAttempts, invalidate, record.id]
-      );
-      const remaining = Math.max(0, record.max_attempts - nextAttempts);
-      res.status(400).json({
-        error: remaining > 0
-          ? `Incorrect OTP. ${remaining} attempt(s) remaining.`
-          : 'Maximum incorrect attempts reached. Please request a new OTP.',
-      });
-      return;
-    }
-
-    await execute(`UPDATE email_otps SET is_used = 1 WHERE id = ?`, [record.id]);
     await execute(
-      `UPDATE users SET is_verified = 1, last_login_at = datetime('now'), updated_at = datetime('now') WHERE id = ?`,
-      [user.id]
+      `INSERT INTO users (id, full_name, email, username, user_code, mobile, password_hash, role, is_verified, last_login_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, 'user', 1, datetime('now'))`,
+      [userId, fullName, email, username, userCode, mobile, passwordHash]
     );
-    await provisionUserDefaults(user.id, user.full_name, user.email);
 
-    const token = signJwt({ userId: user.id, email: user.email, role: user.role });
+    await provisionUserDefaults(userId, fullName, email);
+
+    const token = signJwt({ userId, email, role: 'user' });
     res.cookie('linkwell_token', token, {
       httpOnly: true,
       sameSite: 'lax',
@@ -248,70 +121,23 @@ router.post('/verify-otp', otpLimiter, async (req: Request, res: Response) => {
       maxAge: 7 * 24 * 60 * 60 * 1000,
     });
 
-    res.json({
-      message: 'Email verified successfully',
+    res.status(201).json({
+      message: 'Account created successfully',
       token,
       user: {
-        id: user.id,
-        full_name: user.full_name,
-        email: user.email,
-        role: user.role,
+        id: userId,
+        full_name: fullName,
+        email,
+        username,
+        user_code: userCode,
+        role: 'user',
         is_verified: 1,
-        onboarding_completed: user.onboarding_completed,
+        onboarding_completed: 0,
       },
     });
-  } catch (err) {
-    console.error('Verify OTP error:', err);
-    res.status(500).json({ error: 'OTP verification failed' });
-  }
-});
-
-router.post('/resend-otp', otpLimiter, async (req: Request, res: Response) => {
-  try {
-    const schema = z.object({ email: z.string().email().toLowerCase().trim() });
-    const parsed = schema.safeParse(req.body);
-    if (!parsed.success) {
-      res.status(400).json({ error: 'Valid email is required' });
-      return;
-    }
-
-    const user = await queryOne<{ id: string; full_name: string; email: string; is_verified: number }>(
-      `SELECT id, full_name, email, is_verified FROM users WHERE email = ?`,
-      [parsed.data.email]
-    );
-
-    if (!user) {
-      res.status(404).json({ error: 'Account not found' });
-      return;
-    }
-    if (user.is_verified) {
-      res.status(400).json({ error: 'Account is already verified. Please log in.' });
-      return;
-    }
-
-    const latestOtp = await queryOne<{ created_at: string }>(
-      `SELECT created_at FROM email_otps WHERE user_id = ? ORDER BY created_at DESC LIMIT 1`,
-      [user.id]
-    );
-    if (latestOtp) {
-      const elapsedSec = (Date.now() - new Date(latestOtp.created_at + 'Z').getTime()) / 1000;
-      if (elapsedSec < 60 && elapsedSec >= 0) {
-        const wait = Math.ceil(60 - elapsedSec);
-        res.status(429).json({ error: `Please wait ${wait} seconds before requesting a new OTP.`, retryAfterSeconds: wait });
-        return;
-      }
-    }
-
-    const emailResult = await createAndSendOtp(user.id, user.email, user.full_name);
-    res.json({
-      message: 'A new 6-digit OTP has been sent to your email.',
-      expiresInSeconds: 300,
-      resendCooldownSeconds: 60,
-      ...(emailResult.devOtp ? { devOtp: emailResult.devOtp } : {}),
-    });
-  } catch (err) {
-    console.error('Resend OTP error:', err);
-    res.status(500).json({ error: 'Failed to resend OTP' });
+  } catch (err: any) {
+    console.error('Register error:', err);
+    res.status(500).json({ error: err?.message || 'Failed to register user' });
   }
 });
 
@@ -331,13 +157,15 @@ router.post('/login', authLimiter, async (req: Request, res: Response) => {
       id: string;
       full_name: string;
       email: string;
+      username: string | null;
+      user_code: string | null;
       password_hash: string | null;
       role: 'user' | 'admin';
       is_verified: number;
       is_suspended: number;
       onboarding_completed: number;
     }>(
-      `SELECT id, full_name, email, password_hash, role, is_verified, is_suspended, onboarding_completed FROM users WHERE email = ?`,
+      `SELECT id, full_name, email, username, user_code, password_hash, role, is_verified, is_suspended, onboarding_completed FROM users WHERE email = ?`,
       [parsed.data.email]
     );
 
@@ -357,16 +185,7 @@ router.post('/login', authLimiter, async (req: Request, res: Response) => {
       return;
     }
 
-    if (!user.is_verified) {
-      res.status(403).json({
-        error: 'Email verification required before accessing the dashboard.',
-        code: 'EMAIL_NOT_VERIFIED',
-        email: user.email,
-      });
-      return;
-    }
-
-    await execute(`UPDATE users SET last_login_at = datetime('now') WHERE id = ?`, [user.id]);
+    await execute(`UPDATE users SET is_verified = 1, last_login_at = datetime('now') WHERE id = ?`, [user.id]);
     await provisionUserDefaults(user.id, user.full_name, user.email);
 
     const token = signJwt({ userId: user.id, email: user.email, role: user.role });
@@ -383,14 +202,16 @@ router.post('/login', authLimiter, async (req: Request, res: Response) => {
         id: user.id,
         full_name: user.full_name,
         email: user.email,
+        username: user.username,
+        user_code: user.user_code,
         role: user.role,
-        is_verified: user.is_verified,
+        is_verified: 1,
         onboarding_completed: user.onboarding_completed,
       },
     });
-  } catch (err) {
+  } catch (err: any) {
     console.error('Login error:', err);
-    res.status(500).json({ error: 'Login failed' });
+    res.status(500).json({ error: err?.message || 'Login failed' });
   }
 });
 

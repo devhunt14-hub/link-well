@@ -55,8 +55,8 @@ describe('LinkWell Platform End-to-End & Unit Tests', () => {
     });
   });
 
-  describe('2. Authentication & Email OTP', () => {
-    it('registers User A, blocks unverified login, and verifies OTP', async () => {
+  describe('2. Authentication (Direct Registration & Login)', () => {
+    it('registers User A, logs in immediately, and rejects invalid password', async () => {
       const reg = await request(app).post('/api/auth/register').send({
         fullName: 'Alice Founder',
         email: 'alice@linkwell.test',
@@ -65,36 +65,24 @@ describe('LinkWell Platform End-to-End & Unit Tests', () => {
         confirmPassword: 'Password123!',
       });
       expect(reg.status).toBe(201);
-      expect(reg.body.devOtp).toMatch(/^\d{6}$/);
+      expect(reg.body.token).toBeTruthy();
+      tokenA = reg.body.token;
 
-      // Unverified login must be blocked
-      const unverifiedLogin = await request(app).post('/api/auth/login').send({
+      const badLogin = await request(app).post('/api/auth/login').send({
+        email: 'alice@linkwell.test',
+        password: 'WrongPassword!',
+      });
+      expect(badLogin.status).toBe(401);
+
+      const goodLogin = await request(app).post('/api/auth/login').send({
         email: 'alice@linkwell.test',
         password: 'Password123!',
       });
-      expect(unverifiedLogin.status).toBe(403);
-      expect(unverifiedLogin.body.code).toBe('EMAIL_NOT_VERIFIED');
-
-      // Wrong OTP increments attempts
-      const wrongOtp = await request(app).post('/api/auth/verify-otp').send({
-        email: 'alice@linkwell.test',
-        otp: '000000',
-      });
-      if (reg.body.devOtp !== '000000') {
-        expect(wrongOtp.status).toBe(400);
-      }
-
-      // Valid OTP activates account
-      const verify = await request(app).post('/api/auth/verify-otp').send({
-        email: 'alice@linkwell.test',
-        otp: reg.body.devOtp,
-      });
-      expect(verify.status).toBe(200);
-      expect(verify.body.token).toBeTruthy();
-      tokenA = verify.body.token;
+      expect(goodLogin.status).toBe(200);
+      expect(goodLogin.body.token).toBeTruthy();
     });
 
-    it('registers and verifies User B for multi-tenant isolation tests', async () => {
+    it('registers User B for multi-tenant isolation tests', async () => {
       const reg = await request(app).post('/api/auth/register').send({
         fullName: 'Bob Partner',
         email: 'bob@linkwell.test',
@@ -102,11 +90,8 @@ describe('LinkWell Platform End-to-End & Unit Tests', () => {
         password: 'Password123!',
         confirmPassword: 'Password123!',
       });
-      const verify = await request(app).post('/api/auth/verify-otp').send({
-        email: 'bob@linkwell.test',
-        otp: reg.body.devOtp,
-      });
-      tokenB = verify.body.token;
+      expect(reg.status).toBe(201);
+      tokenB = reg.body.token;
       expect(tokenB).toBeTruthy();
     });
   });

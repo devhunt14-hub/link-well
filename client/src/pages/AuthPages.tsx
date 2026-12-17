@@ -1,8 +1,8 @@
-import { FormEvent, useEffect, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { api, ApiError } from '../lib/api';
+import { FormEvent, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { api } from '../lib/api';
 import { useAuthStore } from '../store/authStore';
-import { Lock, Mail, Phone, User, ShieldCheck, ArrowLeft } from 'lucide-react';
+import { Lock, Mail, Phone, User } from 'lucide-react';
 
 export function LoginPage() {
   const [email, setEmail] = useState('');
@@ -11,12 +11,6 @@ export function LoginPage() {
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
   const setAuth = useAuthStore((s) => s.setAuth);
-  const [searchParams] = useSearchParams();
-
-  useEffect(() => {
-    const err = searchParams.get('error');
-    if (err) setError(`Authentication error: ${err.replace(/_/g, ' ')}`);
-  }, [searchParams]);
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -30,10 +24,6 @@ export function LoginPage() {
       setAuth(res.user, res.token);
       navigate(res.user.onboarding_completed ? '/dashboard' : '/onboarding');
     } catch (err) {
-      if (err instanceof ApiError && err.code === 'EMAIL_NOT_VERIFIED') {
-        navigate(`/verify-otp?email=${encodeURIComponent(email)}`);
-        return;
-      }
       setError(err instanceof Error ? err.message : 'Login failed');
     } finally {
       setLoading(false);
@@ -110,6 +100,7 @@ export function RegisterPage() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
+  const setAuth = useAuthStore((s) => s.setAuth);
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -120,11 +111,12 @@ export function RegisterPage() {
     }
     setLoading(true);
     try {
-      const res = await api<{ email: string; devOtp?: string }>('/auth/register', {
+      const res = await api<{ token: string; user: any }>('/auth/register', {
         method: 'POST',
         body: JSON.stringify(form),
       });
-      navigate(`/verify-otp?email=${encodeURIComponent(res.email)}${res.devOtp ? `&devOtp=${res.devOtp}` : ''}`);
+      setAuth(res.user, res.token);
+      navigate('/onboarding');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Registration failed');
     } finally {
@@ -188,7 +180,7 @@ export function RegisterPage() {
           </div>
 
           <button type="submit" disabled={loading} className="btn-primary w-full py-3 text-sm cursor-pointer">
-            {loading ? 'Sending OTP...' : 'Register & Verify Email'}
+            {loading ? 'Creating account...' : 'Create Account'}
           </button>
         </form>
 
@@ -196,128 +188,6 @@ export function RegisterPage() {
           Already have an account?{' '}
           <Link to="/login" className="text-purple-700 font-semibold hover:underline">Sign In</Link>
         </p>
-      </div>
-    </div>
-  );
-}
-
-export function VerifyOtpPage() {
-  const [searchParams] = useSearchParams();
-  const email = searchParams.get('email') || '';
-  const initialDevOtp = searchParams.get('devOtp') || '';
-
-  const [otp, setOtp] = useState('');
-  const [devOtp, setDevOtp] = useState(initialDevOtp);
-  const [error, setError] = useState('');
-  const [info, setInfo] = useState('');
-  const [loading, setLoading] = useState(false);
-  const [resendCooldown, setResendCooldown] = useState(60);
-  const [expiresIn, setExpiresIn] = useState(300);
-
-  const navigate = useNavigate();
-  const setAuth = useAuthStore((s) => s.setAuth);
-
-  useEffect(() => {
-    const t = setInterval(() => {
-      setResendCooldown((c) => (c > 0 ? c - 1 : 0));
-      setExpiresIn((e) => (e > 0 ? e - 1 : 0));
-    }, 1000);
-    return () => clearInterval(t);
-  }, []);
-
-  const handleVerify = async (e: FormEvent) => {
-    e.preventDefault();
-    setError('');
-    setLoading(true);
-    try {
-      const res = await api<{ token: string; user: any }>('/auth/verify-otp', {
-        method: 'POST',
-        body: JSON.stringify({ email, otp }),
-      });
-      setAuth(res.user, res.token);
-      navigate('/onboarding');
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Verification failed');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleResend = async () => {
-    if (resendCooldown > 0) return;
-    setError('');
-    setInfo('');
-    try {
-      const res = await api<{ message: string; devOtp?: string }>('/auth/resend-otp', {
-        method: 'POST',
-        body: JSON.stringify({ email }),
-      });
-      setInfo(res.message);
-      if (res.devOtp) setDevOtp(res.devOtp);
-      setResendCooldown(60);
-      setExpiresIn(300);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to resend OTP');
-    }
-  };
-
-  const mins = Math.floor(expiresIn / 60);
-  const secs = String(expiresIn % 60).padStart(2, '0');
-
-  return (
-    <div className="min-h-screen bg-slate-50 flex flex-col justify-center items-center p-4">
-      <div className="w-full max-w-md card p-7 space-y-5">
-        <div className="text-center">
-          <div className="h-12 w-12 rounded-2xl bg-purple-100 text-purple-700 flex items-center justify-center mx-auto mb-3">
-            <ShieldCheck className="h-6 w-6" />
-          </div>
-          <h1 className="text-xl font-bold text-slate-900">Verify Your Email</h1>
-          <p className="text-sm text-slate-500 mt-1">
-            Enter the 6-digit OTP sent to <strong className="text-slate-800">{email}</strong>
-          </p>
-        </div>
-
-        {devOtp && (
-          <div className="p-3 rounded-xl bg-purple-50 border border-purple-200 text-xs text-purple-900 text-center">
-            <strong>Dev Mode OTP:</strong> <span className="font-mono text-base font-bold tracking-widest">{devOtp}</span>
-          </div>
-        )}
-
-        {error && <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-sm text-red-700">{error}</div>}
-        {info && <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-sm text-emerald-700">{info}</div>}
-
-        <form onSubmit={handleVerify} className="space-y-4">
-          <input
-            type="text"
-            inputMode="numeric"
-            maxLength={6}
-            required
-            value={otp}
-            onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
-            className="input-field text-center text-2xl font-bold tracking-[0.5em]"
-            placeholder="000000"
-          />
-
-          <div className="flex items-center justify-between text-xs text-slate-500">
-            <span>Expires in {mins}:{secs}</span>
-            <button
-              type="button"
-              disabled={resendCooldown > 0}
-              onClick={handleResend}
-              className={`font-semibold ${resendCooldown > 0 ? 'text-slate-400' : 'text-purple-700 hover:underline cursor-pointer'}`}
-            >
-              {resendCooldown > 0 ? `Resend in ${resendCooldown}s` : 'Resend OTP'}
-            </button>
-          </div>
-
-          <button type="submit" disabled={loading || otp.length !== 6} className="btn-primary w-full py-3 text-sm cursor-pointer">
-            {loading ? 'Verifying...' : 'Verify & Activate Account'}
-          </button>
-        </form>
-
-        <Link to="/login" className="flex items-center justify-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-purple-700">
-          <ArrowLeft className="h-3.5 w-3.5" /> Back to Sign In
-        </Link>
       </div>
     </div>
   );
