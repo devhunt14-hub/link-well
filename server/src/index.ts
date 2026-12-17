@@ -1,10 +1,3 @@
-import http from 'http';
-import { env } from './config/env.js';
-import { initializeDatabase } from './db/schema.js';
-import { verifyJwt } from './utils/crypto.js';
-import { setSocketServer } from './services/realtime.js';
-import { startAlarmScheduler } from './services/alarmScheduler.js';
-
 let cachedApp: any = null;
 
 async function getApp() {
@@ -16,10 +9,30 @@ async function getApp() {
 }
 
 if (!process.env.VERCEL) {
-  Promise.all([initializeDatabase(), getApp()])
-    .then(async ([, app]) => {
-      const { Server: SocketIOServer } = await import('socket.io');
-      const server = http.createServer(app);
+  (async () => {
+    try {
+      const [
+        httpMod,
+        { env },
+        { initializeDatabase },
+        { verifyJwt },
+        { setSocketServer },
+        { startAlarmScheduler },
+        { Server: SocketIOServer },
+        app,
+      ] = await Promise.all([
+        import('http'),
+        import('./config/env.js'),
+        import('./db/schema.js'),
+        import('./utils/crypto.js'),
+        import('./services/realtime.js'),
+        import('./services/alarmScheduler.js'),
+        import('socket.io'),
+        getApp(),
+      ]);
+
+      await initializeDatabase();
+      const server = httpMod.default.createServer(app);
       const io = new SocketIOServer(server, {
         cors: {
           origin: env.CLIENT_URL,
@@ -52,11 +65,11 @@ if (!process.env.VERCEL) {
       server.listen(env.PORT, () => {
         console.log(`LinkWell server running on http://localhost:${env.PORT}`);
       });
-    })
-    .catch((err) => {
+    } catch (err) {
       console.error('Failed to start LinkWell server:', err);
       process.exit(1);
-    });
+    }
+  })();
 }
 
 export default async function handler(req: any, res: any) {
