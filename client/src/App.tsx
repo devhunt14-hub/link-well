@@ -34,7 +34,9 @@ const AdminPage = lazy(() => import('./pages/AdminPage').then((m) => ({ default:
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
-      staleTime: 10000,
+      staleTime: 5000,
+      refetchOnWindowFocus: true,
+      refetchInterval: 15000,
       retry: 1,
     },
   },
