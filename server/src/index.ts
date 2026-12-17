@@ -1,16 +1,23 @@
 import http from 'http';
-import { createApp } from './app.js';
 import { env } from './config/env.js';
 import { initializeDatabase } from './db/schema.js';
 import { verifyJwt } from './utils/crypto.js';
 import { setSocketServer } from './services/realtime.js';
 import { startAlarmScheduler } from './services/alarmScheduler.js';
 
-const app = createApp();
+let cachedApp: any = null;
+
+async function getApp() {
+  if (!cachedApp) {
+    const { createApp } = await import('./app.js');
+    cachedApp = createApp();
+  }
+  return cachedApp;
+}
 
 if (!process.env.VERCEL) {
-  initializeDatabase()
-    .then(async () => {
+  Promise.all([initializeDatabase(), getApp()])
+    .then(async ([, app]) => {
       const { Server: SocketIOServer } = await import('socket.io');
       const server = http.createServer(app);
       const io = new SocketIOServer(server, {
@@ -52,4 +59,20 @@ if (!process.env.VERCEL) {
     });
 }
 
-export default app;
+export default async function handler(req: any, res: any) {
+  try {
+    const app = await getApp();
+    return app(req, res);
+  } catch (err: any) {
+    console.error('Vercel handler boot error:', err);
+    res.statusCode = 500;
+    res.setHeader('Content-Type', 'application/json');
+    res.end(
+      JSON.stringify({
+        error: err?.message || 'Server boot error',
+        code: err?.code,
+        stack: err?.stack?.split('\n').slice(0, 6),
+      })
+    );
+  }
+}
