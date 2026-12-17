@@ -57,13 +57,16 @@ describe('LinkWell Platform End-to-End & Unit Tests', () => {
 
   describe('2. Authentication (Direct Registration & Login)', () => {
     it('registers User A, logs in immediately, and rejects invalid password', async () => {
-      const reg = await request(app).post('/api/auth/register').send({
-        fullName: 'Alice Founder',
-        email: 'alice@linkwell.test',
-        mobile: '+919876543210',
-        password: 'Password123!',
-        confirmPassword: 'Password123!',
-      });
+      const reg = await request(app)
+        .post('/api/auth/register')
+        .set('X-Forwarded-For', '203.0.113.10')
+        .send({
+          fullName: 'Alice Founder',
+          email: 'alice@linkwell.test',
+          mobile: '+919876543210',
+          password: 'Password123!',
+          confirmPassword: 'Password123!',
+        });
       expect(reg.status).toBe(201);
       expect(reg.body.token).toBeTruthy();
       tokenA = reg.body.token;

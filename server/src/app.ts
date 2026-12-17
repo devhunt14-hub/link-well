@@ -6,6 +6,7 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { env } from './config/env.js';
+import { initializeDatabase } from './db/schema.js';
 
 import authRoutes from './routes/auth.js';
 import onboardingRoutes from './routes/onboarding.js';
@@ -28,6 +29,7 @@ import adminRoutes from './routes/admin.js';
 
 export function createApp() {
   const app = express();
+  app.set('trust proxy', 1);
 
   app.use(helmet({
     crossOriginResourcePolicy: { policy: 'cross-origin' },
@@ -41,6 +43,23 @@ export function createApp() {
   );
   app.use(express.json({ limit: '5mb' }));
   app.use(cookieParser());
+
+  // Ensure database schema is initialized before any API route runs (crucial for serverless cold starts)
+  let dbInitPromise: Promise<void> | null = null;
+  app.use('/api', async (_req, _res, next) => {
+    try {
+      if (!dbInitPromise) {
+        dbInitPromise = initializeDatabase().catch((err) => {
+          dbInitPromise = null;
+          throw err;
+        });
+      }
+      await dbInitPromise;
+      next();
+    } catch (err) {
+      next(err);
+    }
+  });
 
   app.get('/api/health', (_req, res) => {
     res.json({ status: 'ok', service: 'LinkWell API', timestamp: new Date().toISOString() });
@@ -64,6 +83,12 @@ export function createApp() {
   app.use('/api/ai', aiRoutes);
   app.use('/api/settings', settingsRoutes);
   app.use('/api/admin', adminRoutes);
+
+  // Global JSON error handler so errors never fall back to HTML 500
+  app.use((err: any, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
+    console.error('Unhandled API error:', err);
+    res.status(err?.status || 500).json({ error: err?.message || 'Internal server error' });
+  });
 
   // Serve uploaded chat media & avatars (use /tmp on Vercel serverless)
   const __dirname = path.dirname(fileURLToPath(import.meta.url));

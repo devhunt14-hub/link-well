@@ -8,27 +8,9 @@ import { setSocketServer } from './services/realtime.js';
 import { startAlarmScheduler } from './services/alarmScheduler.js';
 
 const app = createApp();
-let dbInitPromise: Promise<void> | null = null;
-
-function ensureDb() {
-  if (!dbInitPromise) {
-    dbInitPromise = initializeDatabase();
-  }
-  return dbInitPromise;
-}
-
-// Ensure database is initialized on serverless cold starts
-app.use(async (_req, _res, next) => {
-  try {
-    await ensureDb();
-    next();
-  } catch (err) {
-    next(err);
-  }
-});
 
 if (!process.env.VERCEL) {
-  ensureDb()
+  initializeDatabase()
     .then(() => {
       const server = http.createServer(app);
       const io = new SocketIOServer(server, {

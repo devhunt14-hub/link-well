@@ -701,6 +701,14 @@ const SCHEMA_STATEMENTS = [
 export async function initializeDatabase(): Promise<void> {
   const db = getDb();
   for (const sql of SCHEMA_STATEMENTS) {
+    if (sql.trim().toUpperCase().startsWith('PRAGMA')) {
+      try {
+        await db.execute(sql);
+      } catch {
+        // Remote libSQL/Turso may ignore PRAGMA statements
+      }
+      continue;
+    }
     await db.execute(sql);
   }
 
