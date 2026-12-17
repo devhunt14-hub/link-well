@@ -90,19 +90,6 @@ export function LoginPage() {
           </button>
         </form>
 
-        <div className="relative flex py-1 items-center">
-          <div className="flex-grow border-t border-slate-200" />
-          <span className="flex-shrink mx-3 text-xs text-slate-400 font-medium">OR</span>
-          <div className="flex-grow border-t border-slate-200" />
-        </div>
-
-        <a
-          href="/api/auth/google"
-          className="w-full py-3 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-sm font-semibold text-slate-700 flex items-center justify-center gap-2 transition"
-        >
-          Continue with Google
-        </a>
-
         <p className="text-center text-sm text-slate-600">
           Don't have an account?{' '}
           <Link to="/register" className="text-purple-700 font-semibold hover:underline">Create Account</Link>
@@ -198,13 +185,6 @@ export function RegisterPage() {
             {loading ? 'Sending OTP...' : 'Register & Verify Email'}
           </button>
         </form>
-
-        <a
-          href="/api/auth/google"
-          className="w-full py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-sm font-semibold text-slate-700 flex items-center justify-center gap-2"
-        >
-          Sign Up with Google
-        </a>
 
         <p className="text-center text-sm text-slate-600">
           Already have an account?{' '}
@@ -333,34 +313,6 @@ export function VerifyOtpPage() {
           <ArrowLeft className="h-3.5 w-3.5" /> Back to Sign In
         </Link>
       </div>
-    </div>
-  );
-}
-
-export function OAuthCallbackPage() {
-  const [searchParams] = useSearchParams();
-  const navigate = useNavigate();
-  const setAuth = useAuthStore((s) => s.setAuth);
-
-  useEffect(() => {
-    const token = searchParams.get('token');
-    const next = searchParams.get('next') || '/dashboard';
-    if (token) {
-      localStorage.setItem('linkwell_token', token);
-      api<{ user: any }>('/auth/me')
-        .then((res) => {
-          setAuth(res.user, token);
-          navigate(next);
-        })
-        .catch(() => navigate('/login'));
-    } else {
-      navigate('/login');
-    }
-  }, [searchParams, navigate, setAuth]);
-
-  return (
-    <div className="min-h-screen flex items-center justify-center text-sm text-slate-600">
-      Completing sign in...
     </div>
   );
 }

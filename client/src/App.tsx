@@ -8,7 +8,7 @@ import { AlarmModal } from './components/AlarmModal';
 import { AppLayout } from './components/AppLayout';
 
 import { LandingPage } from './pages/LandingPage';
-import { LoginPage, OAuthCallbackPage, RegisterPage, VerifyOtpPage } from './pages/AuthPages';
+import { LoginPage, RegisterPage, VerifyOtpPage } from './pages/AuthPages';
 import { OnboardingPage } from './pages/OnboardingPage';
 import { PricingPage, PublicQrProfilePage, PublicQuotationPage, StaticInfoPage } from './pages/PublicPages';
 
@@ -89,7 +89,6 @@ function AppRoutes() {
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
           <Route path="/verify-otp" element={<VerifyOtpPage />} />
-          <Route path="/oauth-callback" element={<OAuthCallbackPage />} />
           <Route path="/onboarding" element={<OnboardingPage />} />
           <Route path="/p/:token" element={<PublicQrProfilePage />} />
           <Route path="/q/:shareToken" element={<PublicQuotationPage />} />
