@@ -43,11 +43,14 @@ export async function api<T = any>(path: string, options: RequestInit = {}): Pro
   const contentType = res.headers.get('content-type') || '';
   if (!res.ok) {
     let errData: any = {};
+    let fallbackText = '';
     if (contentType.includes('application/json')) {
       errData = await res.json().catch(() => ({}));
+    } else {
+      fallbackText = (await res.text().catch(() => '')).replace(/<[^>]+>/g, ' ').trim().slice(0, 180);
     }
     throw new ApiError(
-      errData.error || `Request failed (${res.status})`,
+      errData.error || fallbackText || `Request failed (${res.status})`,
       res.status,
       errData.code,
       errData

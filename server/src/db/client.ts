@@ -9,11 +9,10 @@ export function getDb(): Client {
   if (client) return client;
 
   const useTurso = Boolean(env.TURSO_DATABASE_URL && env.TURSO_AUTH_TOKEN);
-  let url = useTurso
-    ? env.TURSO_DATABASE_URL
-    : process.env.VERCEL
-    ? 'file:/tmp/linkwell.db'
-    : env.LOCAL_DB_URL;
+  if (process.env.VERCEL && !useTurso) {
+    throw new Error('Missing TURSO_DATABASE_URL or TURSO_AUTH_TOKEN in Vercel Environment Variables.');
+  }
+  let url = useTurso ? env.TURSO_DATABASE_URL : env.LOCAL_DB_URL;
 
   if (!useTurso && url.startsWith('file:')) {
     const filePath = url.replace(/^file:/, '');
