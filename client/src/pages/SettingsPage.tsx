@@ -141,13 +141,15 @@ export function SettingsPage() {
 
       {tab === 'account' && (
         <form onSubmit={(e) => saveSection(e, 'account', account)} className="card p-6 space-y-5">
-          <div className="flex flex-col sm:flex-row sm:items-center gap-4 pb-4 border-b border-slate-100">
-            <div className="relative h-20 w-20 rounded-2xl bg-purple-100 text-purple-800 flex items-center justify-center font-bold text-2xl overflow-hidden shrink-0">
-              {account.avatar_url ? (
-                <img src={account.avatar_url} alt="Profile" className="h-full w-full object-cover" />
-              ) : (
-                account.full_name?.charAt(0)?.toUpperCase() || 'U'
-              )}
+          <div className="flex flex-col sm:flex-row sm:items-center gap-5 pb-5 border-b border-slate-100">
+            <div className="ig-ring self-start shrink-0">
+              <div className="relative h-20 w-20 rounded-full bg-purple-100 text-purple-800 flex items-center justify-center font-bold text-2xl overflow-hidden border-2 border-white">
+                {account.avatar_url ? (
+                  <img src={account.avatar_url} alt="Profile" className="h-full w-full object-cover" />
+                ) : (
+                  account.full_name?.charAt(0)?.toUpperCase() || 'U'
+                )}
+              </div>
             </div>
             <div className="space-y-1.5">
               <div className="flex flex-wrap items-center gap-2">

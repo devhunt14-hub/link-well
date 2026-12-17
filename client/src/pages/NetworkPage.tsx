@@ -19,12 +19,13 @@ import {
 import { api } from '../lib/api';
 import { useAuthStore } from '../store/authStore';
 
-function Avatar({ name, url }: { name?: string; url?: string | null }) {
-  return (
-    <div className="h-11 w-11 rounded-2xl bg-purple-100 text-purple-800 font-bold flex items-center justify-center shrink-0 overflow-hidden">
+function Avatar({ name, url, ring = false }: { name?: string; url?: string | null; ring?: boolean }) {
+  const inner = (
+    <div className="h-11 w-11 rounded-full bg-purple-100 text-purple-800 font-bold flex items-center justify-center shrink-0 overflow-hidden border-2 border-white">
       {url ? <img src={url} alt={name || 'User'} className="h-full w-full object-cover" /> : (name?.charAt(0)?.toUpperCase() || 'U')}
     </div>
   );
+  return ring ? <div className="ig-ring shrink-0">{inner}</div> : inner;
 }
 
 export function NetworkPage() {
@@ -291,7 +292,7 @@ export function NetworkPage() {
             {connections.map((c) => (
               <div key={c.id} className="card p-5 space-y-3">
                 <div className="flex items-start gap-3">
-                  <Avatar name={c.full_name} url={c.avatar_url} />
+                  <Avatar name={c.full_name} url={c.avatar_url} ring />
                   <div className="min-w-0 flex-1">
                     <h3 className="font-bold text-base text-slate-900 truncate">{c.full_name}</h3>
                     {c.username && <p className="text-xs text-purple-700 font-semibold">@{c.username}</p>}
@@ -341,16 +342,14 @@ export function NetworkPage() {
       {/* TAB 2: INSTAGRAM-STYLE FIND PEOPLE */}
       {tab === 'discover' && (
         <div className="space-y-5">
-          <div className="card p-3.5">
-            <div className="relative">
-              <Search className="h-4 w-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <input
-                value={searchQ}
-                onChange={(e) => setSearchQ(e.target.value)}
-                placeholder="Search by @username, User ID (LW-...), name, or business..."
-                className="input-field pl-10"
-              />
-            </div>
+          <div className="bg-white border border-slate-200 rounded-full px-4 py-2 flex items-center gap-2.5 shadow-xs">
+            <Search className="h-4 w-4 text-slate-400 shrink-0" />
+            <input
+              value={searchQ}
+              onChange={(e) => setSearchQ(e.target.value)}
+              placeholder="Search by @username, User ID, name, or business..."
+              className="w-full text-[13.5px] bg-transparent focus:outline-none text-slate-900 placeholder:text-slate-400"
+            />
           </div>
 
           {searchQ.trim() && (
@@ -696,7 +695,7 @@ function UserDiscoveryCard({ u, onConnect }: { u: any; onConnect: () => void }) 
     <div className="card p-5 flex flex-col justify-between gap-3">
       <div className="space-y-2">
         <div className="flex items-center gap-3">
-          <Avatar name={u.full_name} url={u.avatar_url} />
+          <Avatar name={u.full_name} url={u.avatar_url} ring />
           <div className="min-w-0">
             <h3 className="font-bold text-sm text-slate-900 truncate">{u.full_name}</h3>
             {u.username && <p className="text-xs text-purple-700 font-semibold truncate">@{u.username}</p>}

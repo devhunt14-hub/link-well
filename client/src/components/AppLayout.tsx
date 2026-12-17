@@ -79,18 +79,18 @@ export function AppLayout({ children }: { children: ReactNode }) {
   return (
     <div className="min-h-screen flex bg-slate-50 text-slate-900">
       {/* Desktop Sidebar */}
-      <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:fixed lg:inset-y-0 bg-white border-r border-slate-200 z-30">
-        <div className="h-16 px-5 flex items-center gap-2.5 border-b border-slate-100">
-          <div className="h-9 w-9 rounded-xl bg-purple-700 text-white flex items-center justify-center font-extrabold text-lg">
+      <aside className="hidden lg:flex lg:flex-col lg:w-60 lg:fixed lg:inset-y-0 bg-white border-r border-slate-200/80 z-30">
+        <div className="h-14 px-5 flex items-center gap-2.5 border-b border-slate-100">
+          <div className="h-8 w-8 rounded-xl bg-gradient-to-tr from-purple-700 via-fuchsia-600 to-amber-500 text-white flex items-center justify-center font-extrabold text-sm shadow-sm">
             L
           </div>
           <div>
-            <span className="font-bold text-slate-900 text-lg tracking-tight">LinkWell</span>
-            <p className="text-[10px] text-purple-700 font-semibold leading-none">SMART CRM & NETWORK</p>
+            <span className="font-bold text-slate-900 text-base tracking-tight">LinkWell</span>
+            <p className="text-[10px] text-purple-700 font-semibold leading-none tracking-wide">CRM & NETWORK</p>
           </div>
         </div>
 
-        <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-1">
+        <nav className="flex-1 overflow-y-auto px-3 py-3 space-y-0.5">
           {SIDEBAR_ITEMS.map((item) => {
             const Icon = item.icon;
             return (
@@ -98,10 +98,10 @@ export function AppLayout({ children }: { children: ReactNode }) {
                 key={item.to}
                 to={item.to}
                 className={({ isActive }) =>
-                  `flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition ${
+                  `flex items-center gap-3 px-3 py-2 rounded-xl text-[13.5px] font-medium transition ${
                     isActive
                       ? 'bg-purple-50 text-purple-800 font-semibold'
-                      : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                      : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
                   }`
                 }
               >
@@ -139,15 +139,15 @@ export function AppLayout({ children }: { children: ReactNode }) {
       </aside>
 
       {/* Main Content Wrapper */}
-      <div className="flex-1 lg:pl-64 flex flex-col min-w-0 pb-20 lg:pb-6">
+      <div className="flex-1 lg:pl-60 flex flex-col min-w-0 pb-20 lg:pb-6">
         {/* Top Bar */}
-        <header className="sticky top-0 z-20 h-16 bg-white/95 backdrop-blur border-b border-slate-200 px-4 lg:px-8 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5 lg:hidden">
+        <header className="sticky top-0 z-20 h-14 bg-white/95 backdrop-blur border-b border-slate-200/80 px-4 lg:px-7 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2 lg:hidden">
             <Link to="/dashboard" className="flex items-center gap-2">
-              <div className="h-8 w-8 rounded-xl bg-purple-700 text-white flex items-center justify-center font-bold">
+              <div className="h-7 w-7 rounded-lg bg-gradient-to-tr from-purple-700 via-fuchsia-600 to-amber-500 text-white flex items-center justify-center font-bold text-xs">
                 L
               </div>
-              <span className="font-bold text-slate-900">LinkWell</span>
+              <span className="font-bold text-base text-slate-900 tracking-tight">LinkWell</span>
             </Link>
           </div>
 
@@ -238,13 +238,13 @@ export function AppLayout({ children }: { children: ReactNode }) {
 
             <Link
               to="/settings"
-              className="flex items-center gap-2 pl-2 pr-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 transition"
+              className="flex items-center gap-2 pl-1.5 pr-2.5 py-1 rounded-full bg-slate-100 hover:bg-slate-200 transition"
             >
-              <div className="h-7 w-7 rounded-lg bg-purple-700 text-white text-xs font-bold flex items-center justify-center">
+              <div className="h-7 w-7 rounded-full bg-purple-700 text-white text-xs font-bold flex items-center justify-center">
                 {user?.full_name?.charAt(0)?.toUpperCase() || 'U'}
               </div>
               <span className="hidden md:inline text-xs font-semibold text-slate-800 max-w-[120px] truncate">
-                {user?.full_name}
+                {user?.username ? `@${user.username}` : user?.full_name}
               </span>
             </Link>
           </div>
