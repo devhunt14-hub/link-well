@@ -700,16 +700,26 @@ const SCHEMA_STATEMENTS = [
 
 export async function initializeDatabase(): Promise<void> {
   const db = getDb();
-  for (const sql of SCHEMA_STATEMENTS) {
-    if (sql.trim().toUpperCase().startsWith('PRAGMA')) {
-      try {
-        await db.execute(sql);
-      } catch {
-        // Remote libSQL/Turso may ignore PRAGMA statements
-      }
-      continue;
+
+  // Fast path: if core tables already exist, skip 40+ DDL round-trips on serverless cold starts
+  try {
+    await db.execute(`SELECT 1 FROM event_invites LIMIT 1`);
+    await db.execute(`SELECT 1 FROM connection_messages LIMIT 1`);
+    return;
+  } catch {
+    // Tables not yet initialized; proceed with schema creation
+  }
+
+  const ddlStatements = SCHEMA_STATEMENTS.filter(
+    (s) => !s.trim().toUpperCase().startsWith('PRAGMA')
+  );
+
+  try {
+    await db.batch(ddlStatements, 'write');
+  } catch {
+    for (const sql of ddlStatements) {
+      await db.execute(sql);
     }
-    await db.execute(sql);
   }
 
   // Safe migrations for existing databases

@@ -14,13 +14,15 @@ const router = Router();
 const chatUploadDir = process.env.VERCEL
   ? '/tmp/uploads/chat'
   : path.resolve(import.meta.url ? path.dirname(fileURLToPath(import.meta.url)) : process.cwd(), '../../uploads/chat');
-if (!fs.existsSync(chatUploadDir)) {
-  fs.mkdirSync(chatUploadDir, { recursive: true });
-}
 
 const chatUpload = multer({
   storage: multer.diskStorage({
-    destination: (_req, _file, cb) => cb(null, chatUploadDir),
+    destination: (_req, _file, cb) => {
+      try {
+        if (!fs.existsSync(chatUploadDir)) fs.mkdirSync(chatUploadDir, { recursive: true });
+      } catch {}
+      cb(null, chatUploadDir);
+    },
     filename: (_req, file, cb) => {
       const ext = path.extname(file.originalname || '') || (file.mimetype.startsWith('audio/') ? '.webm' : '.jpg');
       cb(null, `${uuidv4()}${ext}`);

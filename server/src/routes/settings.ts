@@ -14,13 +14,15 @@ const router = Router();
 const avatarDir = process.env.VERCEL
   ? '/tmp/uploads/avatars'
   : path.resolve(import.meta.url ? path.dirname(fileURLToPath(import.meta.url)) : process.cwd(), '../../uploads/avatars');
-if (!fs.existsSync(avatarDir)) {
-  fs.mkdirSync(avatarDir, { recursive: true });
-}
 
 const avatarUpload = multer({
   storage: multer.diskStorage({
-    destination: (_req, _file, cb) => cb(null, avatarDir),
+    destination: (_req, _file, cb) => {
+      try {
+        if (!fs.existsSync(avatarDir)) fs.mkdirSync(avatarDir, { recursive: true });
+      } catch {}
+      cb(null, avatarDir);
+    },
     filename: (_req, file, cb) => {
       const ext = path.extname(file.originalname || '') || '.jpg';
       cb(null, `${uuidv4()}${ext}`);

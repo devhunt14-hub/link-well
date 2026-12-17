@@ -44,6 +44,10 @@ export function createApp() {
   app.use(express.json({ limit: '5mb' }));
   app.use(cookieParser());
 
+  app.get('/api/health', (_req, res) => {
+    res.json({ status: 'ok', service: 'LinkWell API', timestamp: new Date().toISOString() });
+  });
+
   // Ensure database schema is initialized before any API route runs (crucial for serverless cold starts)
   let dbInitPromise: Promise<void> | null = null;
   app.use('/api', async (_req, _res, next) => {
@@ -59,10 +63,6 @@ export function createApp() {
     } catch (err) {
       next(err);
     }
-  });
-
-  app.get('/api/health', (_req, res) => {
-    res.json({ status: 'ok', service: 'LinkWell API', timestamp: new Date().toISOString() });
   });
 
   app.use('/api/auth', authRoutes);
@@ -95,9 +95,11 @@ export function createApp() {
   const uploadsDir = process.env.VERCEL
     ? '/tmp/uploads'
     : path.resolve(baseDir, '../uploads');
-  if (!fs.existsSync(uploadsDir)) {
-    fs.mkdirSync(uploadsDir, { recursive: true });
-  }
+  try {
+    if (!fs.existsSync(uploadsDir)) {
+      fs.mkdirSync(uploadsDir, { recursive: true });
+    }
+  } catch {}
   app.use('/uploads', express.static(uploadsDir));
 
   // Serve built React website (client/dist) if present (local unified mode)
