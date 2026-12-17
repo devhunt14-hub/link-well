@@ -11,10 +11,9 @@ import { emitToUser } from '../services/realtime.js';
 
 const router = Router();
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const chatUploadDir = process.env.VERCEL
   ? '/tmp/uploads/chat'
-  : path.resolve(__dirname, '../../uploads/chat');
+  : path.resolve(import.meta.url ? path.dirname(fileURLToPath(import.meta.url)) : process.cwd(), '../../uploads/chat');
 if (!fs.existsSync(chatUploadDir)) {
   fs.mkdirSync(chatUploadDir, { recursive: true });
 }

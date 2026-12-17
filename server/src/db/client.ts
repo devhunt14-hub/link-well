@@ -37,7 +37,7 @@ export function getDb(): Client {
     url = `file:${resolved.replace(/\\/g, '/')}`;
   }
 
-  const require = createRequire(import.meta.url);
+  const require = createRequire(import.meta.url || path.resolve(process.cwd(), 'package.json'));
   const { createClient: createLocalClient } = require('@libsql/client') as typeof import('@libsql/client');
   client = createLocalClient({ url });
   return client;

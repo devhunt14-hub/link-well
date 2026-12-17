@@ -91,25 +91,27 @@ export function createApp() {
   });
 
   // Serve uploaded chat media & avatars (use /tmp on Vercel serverless)
-  const __dirname = path.dirname(fileURLToPath(import.meta.url));
+  const baseDir = import.meta.url ? path.dirname(fileURLToPath(import.meta.url)) : process.cwd();
   const uploadsDir = process.env.VERCEL
     ? '/tmp/uploads'
-    : path.resolve(__dirname, '../uploads');
+    : path.resolve(baseDir, '../uploads');
   if (!fs.existsSync(uploadsDir)) {
     fs.mkdirSync(uploadsDir, { recursive: true });
   }
   app.use('/uploads', express.static(uploadsDir));
 
-  // Serve built React website (client/dist) if present
-  const clientDist = path.resolve(__dirname, '../../client/dist');
-  if (fs.existsSync(clientDist)) {
-    app.use(express.static(clientDist));
-    app.get('*', (req, res, next) => {
-      if (req.path.startsWith('/api') || req.path.startsWith('/socket.io')) {
-        return next();
-      }
-      res.sendFile(path.join(clientDist, 'index.html'));
-    });
+  // Serve built React website (client/dist) if present (local unified mode)
+  if (!process.env.VERCEL) {
+    const clientDist = path.resolve(baseDir, '../../client/dist');
+    if (fs.existsSync(clientDist)) {
+      app.use(express.static(clientDist));
+      app.get('*', (req, res, next) => {
+        if (req.path.startsWith('/api') || req.path.startsWith('/socket.io')) {
+          return next();
+        }
+        res.sendFile(path.join(clientDist, 'index.html'));
+      });
+    }
   }
 
   return app;
