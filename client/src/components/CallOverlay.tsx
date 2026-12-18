@@ -59,6 +59,7 @@ export function CallOverlay() {
   const incomingOfferRef = useRef<string | null>(null);
   const isCallerRef = useRef(false);
   const secondsRef = useRef(0);
+  const speakerOnRef = useRef(true);
   const vibrateIntervalRef = useRef<number | null>(null);
 
   const stopRingAndVibrate = () => {
@@ -90,6 +91,7 @@ export function CallOverlay() {
     incomingOfferRef.current = null;
     setMuted(false);
     setSpeakerOn(true);
+    speakerOnRef.current = true;
     setAudioConnected(false);
     setSeconds(0);
     secondsRef.current = 0;
@@ -110,36 +112,51 @@ export function CallOverlay() {
     }
   };
 
-  const attachRemoteAudio = (stream: MediaStream) => {
-    const el = remoteAudioRef.current;
-    if (!el) return;
-    el.srcObject = stream;
-    el.muted = false;
-    el.volume = speakerOn ? 1.0 : 0.45;
-    void el.play().catch(() => {});
-  };
-
-  const toggleSpeaker = async () => {
-    const nextSpeaker = !speakerOn;
-    setSpeakerOn(nextSpeaker);
+  const applyAudioOutputMode = async (useSpeaker: boolean) => {
     const el = remoteAudioRef.current as (HTMLAudioElement & { setSinkId?: (id: string) => Promise<void> }) | null;
     if (!el) return;
 
-    el.volume = nextSpeaker ? 1.0 : 0.45;
+    el.muted = false;
+    el.volume = useSpeaker ? 1.0 : 0.28;
+
     try {
       if (typeof el.setSinkId === 'function' && navigator.mediaDevices?.enumerateDevices) {
         const devices = await navigator.mediaDevices.enumerateDevices();
         const outputs = devices.filter((d) => d.kind === 'audiooutput');
-        const target = nextSpeaker
-          ? outputs.find((d) => /speaker|loud|built-in/i.test(d.label)) || outputs[0]
-          : outputs.find((d) => /earpiece|receiver|headset|communications/i.test(d.label)) || outputs[0];
-        if (target?.deviceId) {
-          await el.setSinkId(target.deviceId).catch(() => {});
+        if (outputs.length > 0) {
+          const speakerDev =
+            outputs.find((d) => /speaker|loud|built-in/i.test(d.label)) ||
+            outputs[outputs.length - 1];
+          const earpieceDev =
+            outputs.find((d) => /earpiece|receiver|handset|headset|communications/i.test(d.label)) ||
+            outputs.find((d) => d.deviceId !== speakerDev?.deviceId) ||
+            outputs[0];
+
+          const target = useSpeaker ? speakerDev : earpieceDev;
+          if (target?.deviceId) {
+            await el.setSinkId(target.deviceId).catch(() => {});
+          }
         }
       }
     } catch {
       // Fallback to volume-based speaker/earpiece level on browsers without setSinkId
     }
+
+    void el.play().catch(() => {});
+  };
+
+  const attachRemoteAudio = (stream: MediaStream) => {
+    const el = remoteAudioRef.current;
+    if (!el) return;
+    el.srcObject = stream;
+    void applyAudioOutputMode(speakerOnRef.current);
+  };
+
+  const toggleSpeaker = async () => {
+    const nextSpeaker = !speakerOnRef.current;
+    speakerOnRef.current = nextSpeaker;
+    setSpeakerOn(nextSpeaker);
+    await applyAudioOutputMode(nextSpeaker);
   };
 
   // Ring & vibrate + background push notification on incoming/outgoing call + 90s (1.5 min) auto-end
