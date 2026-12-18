@@ -22,7 +22,11 @@ export function LoginPage() {
         body: JSON.stringify({ email, password }),
       });
       setAuth(res.user, res.token);
-      navigate(res.user.onboarding_completed ? '/dashboard' : '/onboarding');
+      if (res.user.role === 'admin') {
+        navigate('/admin');
+      } else {
+        navigate(res.user.onboarding_completed ? '/dashboard' : '/onboarding');
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Login failed');
     } finally {
@@ -46,16 +50,16 @@ export function LoginPage() {
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1.5">Email Address</label>
+            <label className="block text-xs font-semibold text-slate-700 mb-1.5">Username or Email</label>
             <div className="relative">
               <Mail className="h-4 w-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
-                type="email"
+                type="text"
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 className="input-field pl-10"
-                placeholder="you@company.com"
+                placeholder="admin or you@company.com"
               />
             </div>
           </div>

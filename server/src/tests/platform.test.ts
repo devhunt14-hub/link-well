@@ -336,4 +336,35 @@ describe('LinkWell Platform End-to-End & Unit Tests', () => {
       expect(p2.body.invoice.balance_due).toBe(0);
     });
   });
+
+  describe('7. Admin Login (admin / admin@123) & Full CRUD', () => {
+    it('logs in with admin username and performs CRUD on users and website records', async () => {
+      const adminLogin = await request(app).post('/api/auth/login').send({
+        email: 'admin',
+        password: 'admin@123',
+      });
+      expect(adminLogin.status).toBe(200);
+      expect(adminLogin.body.user.role).toBe('admin');
+      const adminToken = adminLogin.body.token;
+
+      const createdContact = await request(app)
+        .post('/api/admin/records/contacts')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ full_name: 'Admin Created Contact', phone: '+919999999999' });
+      expect(createdContact.status).toBe(201);
+      const recId = createdContact.body.record.id;
+
+      const updatedContact = await request(app)
+        .put(`/api/admin/records/contacts/${recId}`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ business_name: 'Updated Corp' });
+      expect(updatedContact.status).toBe(200);
+      expect(updatedContact.body.record.business_name).toBe('Updated Corp');
+
+      const deletedContact = await request(app)
+        .delete(`/api/admin/records/contacts/${recId}`)
+        .set('Authorization', `Bearer ${adminToken}`);
+      expect(deletedContact.status).toBe(200);
+    });
+  });
 });

@@ -147,7 +147,7 @@ router.post('/register', authLimiter, async (req: Request, res: Response) => {
 router.post('/login', authLimiter, async (req: Request, res: Response) => {
   try {
     const schema = z.object({
-      email: z.string().email().toLowerCase().trim(),
+      email: z.string().min(1, 'Username or email is required').toLowerCase().trim(),
       password: z.string().min(1, 'Password is required'),
     });
     const parsed = schema.safeParse(req.body);
@@ -156,6 +156,7 @@ router.post('/login', authLimiter, async (req: Request, res: Response) => {
       return;
     }
 
+    const identifier = parsed.data.email.replace(/^@/, '');
     const user = await queryOne<{
       id: string;
       full_name: string;
@@ -168,8 +169,9 @@ router.post('/login', authLimiter, async (req: Request, res: Response) => {
       is_suspended: number;
       onboarding_completed: number;
     }>(
-      `SELECT id, full_name, email, username, user_code, password_hash, role, is_verified, is_suspended, onboarding_completed FROM users WHERE email = ?`,
-      [parsed.data.email]
+      `SELECT id, full_name, email, username, user_code, password_hash, role, is_verified, is_suspended, onboarding_completed
+       FROM users WHERE lower(email) = ? OR lower(username) = ?`,
+      [identifier, identifier]
     );
 
     if (!user || !user.password_hash) {
