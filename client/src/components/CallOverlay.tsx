@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Mic, MicOff, Phone, PhoneOff } from 'lucide-react';
+import { Mic, MicOff, Phone, PhoneOff, Volume1, Volume2 } from 'lucide-react';
 import { api } from '../lib/api';
 import { useAuthStore } from '../store/authStore';
 import { startAlarmSound, stopAlarmSound } from '../lib/alarmAudio';
@@ -28,6 +28,7 @@ export function CallOverlay() {
   const [callId, setCallId] = useState<string | null>(null);
   const [peerInfo, setPeerInfo] = useState<{ name: string; avatar?: string | null }>({ name: '' });
   const [muted, setMuted] = useState(false);
+  const [speakerOn, setSpeakerOn] = useState(true);
   const [seconds, setSeconds] = useState(0);
   const [callError, setCallError] = useState('');
 
@@ -67,6 +68,7 @@ export function CallOverlay() {
     addedCandidatesRef.current.clear();
     incomingOfferRef.current = null;
     setMuted(false);
+    setSpeakerOn(true);
     setSeconds(0);
     secondsRef.current = 0;
   };
@@ -91,8 +93,31 @@ export function CallOverlay() {
     if (!el) return;
     el.srcObject = stream;
     el.muted = false;
-    el.volume = 1.0;
+    el.volume = speakerOn ? 1.0 : 0.45;
     void el.play().catch(() => {});
+  };
+
+  const toggleSpeaker = async () => {
+    const nextSpeaker = !speakerOn;
+    setSpeakerOn(nextSpeaker);
+    const el = remoteAudioRef.current as (HTMLAudioElement & { setSinkId?: (id: string) => Promise<void> }) | null;
+    if (!el) return;
+
+    el.volume = nextSpeaker ? 1.0 : 0.45;
+    try {
+      if (typeof el.setSinkId === 'function' && navigator.mediaDevices?.enumerateDevices) {
+        const devices = await navigator.mediaDevices.enumerateDevices();
+        const outputs = devices.filter((d) => d.kind === 'audiooutput');
+        const target = nextSpeaker
+          ? outputs.find((d) => /speaker|loud|built-in/i.test(d.label)) || outputs[0]
+          : outputs.find((d) => /earpiece|receiver|headset|communications/i.test(d.label)) || outputs[0];
+        if (target?.deviceId) {
+          await el.setSinkId(target.deviceId).catch(() => {});
+        }
+      }
+    } catch {
+      // Fallback to volume-based speaker/earpiece level on browsers without setSinkId
+    }
   };
 
   // Ring & vibrate + background push notification on incoming call
@@ -392,20 +417,45 @@ export function CallOverlay() {
             <button
               type="button"
               onClick={toggleMute}
-              className={`h-12 w-12 rounded-full flex items-center justify-center border cursor-pointer ${
-                muted ? 'bg-slate-900 text-white border-slate-900' : 'bg-slate-100 text-slate-700 border-slate-200'
-              }`}
+              className="flex flex-col items-center gap-1 cursor-pointer"
               title={muted ? 'Unmute' : 'Mute'}
             >
-              {muted ? <MicOff className="h-5 w-5" /> : <Mic className="h-5 w-5" />}
+              <div
+                className={`h-12 w-12 rounded-full flex items-center justify-center border ${
+                  muted ? 'bg-slate-900 text-white border-slate-900' : 'bg-slate-100 text-slate-700 border-slate-200'
+                }`}
+              >
+                {muted ? <MicOff className="h-5 w-5" /> : <Mic className="h-5 w-5" />}
+              </div>
+              <span className="text-[10px] font-semibold text-slate-600">{muted ? 'Muted' : 'Mute'}</span>
             </button>
+
+            <button
+              type="button"
+              onClick={() => void toggleSpeaker()}
+              className="flex flex-col items-center gap-1 cursor-pointer"
+              title={speakerOn ? 'Switch to Earpiece' : 'Switch to Speaker'}
+            >
+              <div
+                className={`h-12 w-12 rounded-full flex items-center justify-center border ${
+                  speakerOn ? 'bg-blue-700 text-white border-blue-700' : 'bg-slate-100 text-slate-700 border-slate-200'
+                }`}
+              >
+                {speakerOn ? <Volume2 className="h-5 w-5" /> : <Volume1 className="h-5 w-5" />}
+              </div>
+              <span className="text-[10px] font-semibold text-slate-600">{speakerOn ? 'Speaker' : 'Earpiece'}</span>
+            </button>
+
             <button
               type="button"
               onClick={() => void endCall('ended')}
-              className="h-14 w-14 rounded-full bg-red-600 hover:bg-red-700 text-white flex items-center justify-center shadow-lg cursor-pointer"
+              className="flex flex-col items-center gap-1 cursor-pointer"
               title="End Call"
             >
-              <PhoneOff className="h-6 w-6" />
+              <div className="h-14 w-14 rounded-full bg-red-600 hover:bg-red-700 text-white flex items-center justify-center shadow-lg">
+                <PhoneOff className="h-6 w-6" />
+              </div>
+              <span className="text-[10px] font-semibold text-red-600">End</span>
             </button>
           </div>
         )}
