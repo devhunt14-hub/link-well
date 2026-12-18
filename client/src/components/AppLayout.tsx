@@ -485,7 +485,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
               </button>
 
               {reqOpen && (
-                <div className="absolute right-0 mt-2 w-80 bg-white rounded-2xl shadow-xl border border-slate-200 p-3 z-40">
+                <div className="fixed inset-x-3 top-16 sm:inset-x-auto sm:top-auto sm:absolute sm:right-0 sm:mt-2 sm:w-80 max-w-md mx-auto bg-white rounded-2xl shadow-xl border border-slate-200 p-3 z-40">
                   <div className="flex items-center justify-between pb-2 border-b border-slate-100">
                     <span className="font-semibold text-sm">Connection Requests</span>
                     <button
@@ -501,8 +501,8 @@ export function AppLayout({ children }: { children: ReactNode }) {
                       <p className="py-6 text-center text-xs text-slate-500">No pending connection requests</p>
                     ) : (
                       receivedRequests.map((r) => (
-                        <div key={r.id} className="py-2.5 flex items-center justify-between gap-2">
-                          <div className="min-w-0">
+                        <div key={r.id} className="py-2.5 flex items-center justify-between gap-2.5">
+                          <div className="min-w-0 flex-1">
                             <p className="text-xs font-bold text-slate-900 truncate">{r.sender_name}</p>
                             <p className="text-[11px] text-blue-700 font-semibold truncate">
                               {r.sender_username ? `@${r.sender_username}` : ''} {r.sender_user_code ? `• ${r.sender_user_code}` : ''}
@@ -551,7 +551,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
               </button>
 
               {notifOpen && (
-                <div className="absolute right-0 mt-2 w-80 bg-white rounded-2xl shadow-xl border border-slate-200 p-3 z-40">
+                <div className="fixed inset-x-3 top-16 sm:inset-x-auto sm:top-auto sm:absolute sm:right-0 sm:mt-2 sm:w-80 max-w-md mx-auto bg-white rounded-2xl shadow-xl border border-slate-200 p-3 z-40">
                   <div className="flex items-center justify-between pb-2 border-b border-slate-100">
                     <span className="font-semibold text-sm">Notifications</span>
                     <button
