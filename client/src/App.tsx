@@ -5,6 +5,7 @@ import { useAuthStore } from './store/authStore';
 import { api } from './lib/api';
 import { RealtimeBridge } from './lib/realtime';
 import { AlarmModal } from './components/AlarmModal';
+import { CallOverlay } from './components/CallOverlay';
 import { AppLayout } from './components/AppLayout';
 
 import { LandingPage } from './pages/LandingPage';
@@ -106,6 +107,7 @@ function AppRoutes() {
     <>
       <RealtimeBridge />
       <AlarmModal />
+      <CallOverlay />
       <Suspense fallback={<div className="min-h-screen flex items-center justify-center text-sm text-slate-500">Loading module...</div>}>
         <Routes>
           {/* Root opens Login (or Dashboard if signed in) */}

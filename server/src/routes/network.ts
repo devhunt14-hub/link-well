@@ -663,4 +663,164 @@ router.delete('/conversations/:otherUserId', requireAuth, async (req: Request, r
   res.json({ message: 'Messages deleted' });
 });
 
+let checkedCallTable = false;
+async function ensureCallTable() {
+  if (checkedCallTable) return;
+  await execute(`
+    CREATE TABLE IF NOT EXISTS call_sessions (
+      id TEXT PRIMARY KEY,
+      caller_id TEXT NOT NULL,
+      callee_id TEXT NOT NULL,
+      caller_name TEXT,
+      caller_avatar TEXT,
+      offer_sdp TEXT,
+      answer_sdp TEXT,
+      caller_candidates TEXT NOT NULL DEFAULT '[]',
+      callee_candidates TEXT NOT NULL DEFAULT '[]',
+      status TEXT NOT NULL DEFAULT 'ringing',
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    )
+  `);
+  checkedCallTable = true;
+}
+
+router.post('/calls/start', requireAuth, async (req: Request, res: Response) => {
+  const callerId = req.user!.id;
+  const { calleeId, offerSdp } = req.body as { calleeId?: string; offerSdp?: string };
+  if (!calleeId || !offerSdp) {
+    res.status(400).json({ error: 'calleeId and offerSdp are required' });
+    return;
+  }
+  await ensureCallTable();
+
+  const conn = await queryOne(
+    `SELECT id FROM connections WHERE user_id = ? AND connected_user_id = ?`,
+    [callerId, calleeId]
+  );
+  if (!conn) {
+    res.status(403).json({ error: 'You can only call connected users' });
+    return;
+  }
+
+  await execute(
+    `UPDATE call_sessions SET status = 'ended', updated_at = datetime('now') WHERE caller_id = ? AND status IN ('ringing', 'active')`,
+    [callerId]
+  );
+
+  const callerProfile = await queryOne<{ avatar_url: string | null }>(
+    `SELECT avatar_url FROM user_profiles WHERE user_id = ?`,
+    [callerId]
+  );
+
+  const id = uuidv4();
+  await execute(
+    `INSERT INTO call_sessions (id, caller_id, callee_id, caller_name, caller_avatar, offer_sdp, status)
+     VALUES (?, ?, ?, ?, ?, ?, 'ringing')`,
+    [id, callerId, calleeId, req.user!.full_name, callerProfile?.avatar_url || null, offerSdp]
+  );
+
+  const call = await queryOne(`SELECT * FROM call_sessions WHERE id = ?`, [id]);
+  emitToUser(calleeId, 'call:incoming', call);
+  res.status(201).json({ call });
+});
+
+router.get('/calls/incoming', requireAuth, async (req: Request, res: Response) => {
+  await ensureCallTable();
+  const call = await queryOne(
+    `SELECT * FROM call_sessions
+     WHERE callee_id = ? AND status = 'ringing' AND created_at >= datetime('now', '-60 seconds')
+     ORDER BY created_at DESC LIMIT 1`,
+    [req.user!.id]
+  );
+  res.json({ call: call || null });
+});
+
+router.get('/calls/:callId', requireAuth, async (req: Request, res: Response) => {
+  await ensureCallTable();
+  const userId = req.user!.id;
+  const call = await queryOne<any>(
+    `SELECT * FROM call_sessions WHERE id = ? AND (caller_id = ? OR callee_id = ?)`,
+    [String(req.params.callId), userId, userId]
+  );
+  if (!call) {
+    res.status(404).json({ error: 'Call session not found' });
+    return;
+  }
+  res.json({ call });
+});
+
+router.post('/calls/:callId/answer', requireAuth, async (req: Request, res: Response) => {
+  await ensureCallTable();
+  const userId = req.user!.id;
+  const { answerSdp } = req.body as { answerSdp?: string };
+  if (!answerSdp) {
+    res.status(400).json({ error: 'answerSdp is required' });
+    return;
+  }
+  const call = await queryOne<any>(
+    `SELECT * FROM call_sessions WHERE id = ? AND callee_id = ?`,
+    [String(req.params.callId), userId]
+  );
+  if (!call) {
+    res.status(404).json({ error: 'Call session not found' });
+    return;
+  }
+  await execute(
+    `UPDATE call_sessions SET answer_sdp = ?, status = 'active', updated_at = datetime('now') WHERE id = ?`,
+    [answerSdp, call.id]
+  );
+  emitToUser(call.caller_id, 'call:answered', { callId: call.id, answerSdp });
+  res.json({ message: 'Call answered' });
+});
+
+router.post('/calls/:callId/candidate', requireAuth, async (req: Request, res: Response) => {
+  await ensureCallTable();
+  const userId = req.user!.id;
+  const { candidate } = req.body as { candidate?: any };
+  if (!candidate) {
+    res.status(400).json({ error: 'candidate is required' });
+    return;
+  }
+  const call = await queryOne<any>(
+    `SELECT * FROM call_sessions WHERE id = ? AND (caller_id = ? OR callee_id = ?)`,
+    [String(req.params.callId), userId, userId]
+  );
+  if (!call) {
+    res.status(404).json({ error: 'Call session not found' });
+    return;
+  }
+  const isCaller = call.caller_id === userId;
+  const field = isCaller ? 'caller_candidates' : 'callee_candidates';
+  const existing = JSON.parse(call[field] || '[]');
+  existing.push(candidate);
+  await execute(
+    `UPDATE call_sessions SET ${field} = ?, updated_at = datetime('now') WHERE id = ?`,
+    [JSON.stringify(existing), call.id]
+  );
+  res.json({ ok: true });
+});
+
+router.post('/calls/:callId/end', requireAuth, async (req: Request, res: Response) => {
+  await ensureCallTable();
+  const userId = req.user!.id;
+  const { reason } = (req.body || {}) as { reason?: 'ended' | 'rejected' };
+  const call = await queryOne<any>(
+    `SELECT * FROM call_sessions WHERE id = ? AND (caller_id = ? OR callee_id = ?)`,
+    [String(req.params.callId), userId, userId]
+  );
+  if (!call) {
+    res.status(404).json({ error: 'Call session not found' });
+    return;
+  }
+  const status = reason === 'rejected' ? 'rejected' : 'ended';
+  await execute(
+    `UPDATE call_sessions SET status = ?, updated_at = datetime('now') WHERE id = ?`,
+    [status, call.id]
+  );
+  emitToUser(call.caller_id, 'call:ended', { callId: call.id, status });
+  emitToUser(call.callee_id, 'call:ended', { callId: call.id, status });
+  res.json({ message: 'Call ended' });
+});
+
 export default router;

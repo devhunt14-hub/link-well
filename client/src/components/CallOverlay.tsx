@@ -1,0 +1,340 @@
+import { useEffect, useRef, useState } from 'react';
+import { Mic, MicOff, Phone, PhoneOff } from 'lucide-react';
+import { api } from '../lib/api';
+import { useAuthStore } from '../store/authStore';
+
+interface CallTarget {
+  calleeId: string;
+  fullName: string;
+  avatarUrl?: string | null;
+}
+
+const ICE_SERVERS: RTCIceServer[] = [
+  { urls: 'stun:stun.l.google.com:19302' },
+  { urls: 'stun:stun1.l.google.com:19302' },
+];
+
+export function startInAppCall(target: CallTarget) {
+  window.dispatchEvent(new CustomEvent('linkwell:start-call', { detail: target }));
+}
+
+export function CallOverlay() {
+  const user = useAuthStore((s) => s.user);
+  const [callState, setCallState] = useState<'idle' | 'calling' | 'incoming' | 'active'>('idle');
+  const [callId, setCallId] = useState<string | null>(null);
+  const [peerInfo, setPeerInfo] = useState<{ name: string; avatar?: string | null }>({ name: '' });
+  const [muted, setMuted] = useState(false);
+  const [seconds, setSeconds] = useState(0);
+  const [callError, setCallError] = useState('');
+
+  const pcRef = useRef<RTCPeerConnection | null>(null);
+  const localStreamRef = useRef<MediaStream | null>(null);
+  const remoteAudioRef = useRef<HTMLAudioElement | null>(null);
+  const addedCandidatesRef = useRef<Set<string>>(new Set());
+  const incomingOfferRef = useRef<string | null>(null);
+  const isCallerRef = useRef(false);
+
+  const cleanupMedia = () => {
+    if (pcRef.current) {
+      pcRef.current.close();
+      pcRef.current = null;
+    }
+    if (localStreamRef.current) {
+      localStreamRef.current.getTracks().forEach((t) => t.stop());
+      localStreamRef.current = null;
+    }
+    addedCandidatesRef.current.clear();
+    incomingOfferRef.current = null;
+    setMuted(false);
+    setSeconds(0);
+  };
+
+  const endCall = async (reason: 'ended' | 'rejected' = 'ended') => {
+    const id = callId;
+    cleanupMedia();
+    setCallState('idle');
+    setCallId(null);
+    setCallError('');
+    if (id) {
+      await api(`/network/calls/${id}/end`, {
+        method: 'POST',
+        body: JSON.stringify({ reason }),
+      }).catch(() => {});
+    }
+  };
+
+  // Outgoing call trigger from chat header
+  useEffect(() => {
+    const onStartCall = async (ev: Event) => {
+      const detail = (ev as CustomEvent<CallTarget>).detail;
+      if (!detail?.calleeId || callState !== 'idle') return;
+
+      setCallError('');
+      setPeerInfo({ name: detail.fullName, avatar: detail.avatarUrl });
+      setCallState('calling');
+      isCallerRef.current = true;
+
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        localStreamRef.current = stream;
+
+        const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
+        pcRef.current = pc;
+
+        stream.getTracks().forEach((track) => pc.addTrack(track, stream));
+        pc.ontrack = (event) => {
+          if (remoteAudioRef.current && event.streams[0]) {
+            remoteAudioRef.current.srcObject = event.streams[0];
+          }
+        };
+
+        const pendingLocalCandidates: RTCIceCandidateInit[] = [];
+        let createdCallId: string | null = null;
+
+        pc.onicecandidate = (e) => {
+          if (!e.candidate) return;
+          const cand = e.candidate.toJSON();
+          if (createdCallId) {
+            void api(`/network/calls/${createdCallId}/candidate`, {
+              method: 'POST',
+              body: JSON.stringify({ candidate: cand }),
+            }).catch(() => {});
+          } else {
+            pendingLocalCandidates.push(cand);
+          }
+        };
+
+        const offer = await pc.createOffer();
+        await pc.setLocalDescription(offer);
+
+        const res = await api<{ call: { id: string } }>('/network/calls/start', {
+          method: 'POST',
+          body: JSON.stringify({
+            calleeId: detail.calleeId,
+            offerSdp: JSON.stringify(offer),
+          }),
+        });
+
+        createdCallId = res.call.id;
+        setCallId(createdCallId);
+
+        for (const cand of pendingLocalCandidates) {
+          void api(`/network/calls/${createdCallId}/candidate`, {
+            method: 'POST',
+            body: JSON.stringify({ candidate: cand }),
+          }).catch(() => {});
+        }
+      } catch (err: any) {
+        setCallError(err.message || 'Microphone permission is required for voice calls.');
+        window.setTimeout(() => {
+          cleanupMedia();
+          setCallState('idle');
+          setCallId(null);
+          setCallError('');
+        }, 2500);
+      }
+    };
+
+    window.addEventListener('linkwell:start-call', onStartCall);
+    return () => window.removeEventListener('linkwell:start-call', onStartCall);
+  }, [callState]);
+
+  // Poll for incoming calls when idle
+  useEffect(() => {
+    if (!user || callState !== 'idle') return;
+    const poll = async () => {
+      try {
+        const res = await api<{ call: any | null }>('/network/calls/incoming');
+        if (res.call && res.call.status === 'ringing') {
+          isCallerRef.current = false;
+          incomingOfferRef.current = res.call.offer_sdp;
+          setCallId(res.call.id);
+          setPeerInfo({ name: res.call.caller_name || 'Connection', avatar: res.call.caller_avatar });
+          setCallState('incoming');
+        }
+      } catch {
+        // ignore transient poll errors
+      }
+    };
+    const id = window.setInterval(() => void poll(), 2500);
+    return () => window.clearInterval(id);
+  }, [user, callState]);
+
+  // Poll active/ringing call state + exchange SDP & ICE candidates
+  useEffect(() => {
+    if (!callId || callState === 'idle') return;
+
+    const syncCall = async () => {
+      try {
+        const res = await api<{ call: any }>(`/network/calls/${callId}`);
+        const c = res.call;
+        if (!c || c.status === 'ended' || c.status === 'rejected') {
+          cleanupMedia();
+          setCallState('idle');
+          setCallId(null);
+          return;
+        }
+
+        const pc = pcRef.current;
+        if (isCallerRef.current && c.status === 'active' && c.answer_sdp && pc && !pc.currentRemoteDescription) {
+          const answer = JSON.parse(c.answer_sdp);
+          await pc.setRemoteDescription(new RTCSessionDescription(answer));
+          setCallState('active');
+        }
+
+        if (pc && pc.remoteDescription) {
+          const remoteCands: RTCIceCandidateInit[] = JSON.parse(
+            isCallerRef.current ? c.callee_candidates || '[]' : c.caller_candidates || '[]'
+          );
+          for (const cand of remoteCands) {
+            const key = JSON.stringify(cand);
+            if (!addedCandidatesRef.current.has(key)) {
+              addedCandidatesRef.current.add(key);
+              await pc.addIceCandidate(new RTCIceCandidate(cand)).catch(() => {});
+            }
+          }
+        }
+      } catch {
+        // ignore
+      }
+    };
+
+    const id = window.setInterval(() => void syncCall(), 1200);
+    return () => window.clearInterval(id);
+  }, [callId, callState]);
+
+  // Active call duration timer
+  useEffect(() => {
+    if (callState !== 'active') return;
+    const id = window.setInterval(() => setSeconds((s) => s + 1), 1000);
+    return () => window.clearInterval(id);
+  }, [callState]);
+
+  const acceptIncomingCall = async () => {
+    if (!callId || !incomingOfferRef.current) return;
+    setCallError('');
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      localStreamRef.current = stream;
+
+      const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
+      pcRef.current = pc;
+
+      stream.getTracks().forEach((track) => pc.addTrack(track, stream));
+      pc.ontrack = (event) => {
+        if (remoteAudioRef.current && event.streams[0]) {
+          remoteAudioRef.current.srcObject = event.streams[0];
+        }
+      };
+
+      pc.onicecandidate = (e) => {
+        if (!e.candidate) return;
+        void api(`/network/calls/${callId}/candidate`, {
+          method: 'POST',
+          body: JSON.stringify({ candidate: e.candidate.toJSON() }),
+        }).catch(() => {});
+      };
+
+      const offer = JSON.parse(incomingOfferRef.current);
+      await pc.setRemoteDescription(new RTCSessionDescription(offer));
+      const answer = await pc.createAnswer();
+      await pc.setLocalDescription(answer);
+
+      await api(`/network/calls/${callId}/answer`, {
+        method: 'POST',
+        body: JSON.stringify({ answerSdp: JSON.stringify(answer) }),
+      });
+
+      setCallState('active');
+    } catch (err: any) {
+      setCallError(err.message || 'Microphone access is required to answer.');
+    }
+  };
+
+  const toggleMute = () => {
+    if (!localStreamRef.current) return;
+    const next = !muted;
+    localStreamRef.current.getAudioTracks().forEach((t) => {
+      t.enabled = !next;
+    });
+    setMuted(next);
+  };
+
+  const formatDuration = (s: number) => {
+    const mins = Math.floor(s / 60).toString().padStart(2, '0');
+    const secs = (s % 60).toString().padStart(2, '0');
+    return `${mins}:${secs}`;
+  };
+
+  if (callState === 'idle') return <audio ref={remoteAudioRef} autoPlay playsInline className="hidden" />;
+
+  return (
+    <div className="fixed inset-0 z-[80] bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-4">
+      <audio ref={remoteAudioRef} autoPlay playsInline className="hidden" />
+      <div className="card w-full max-w-xs p-6 text-center space-y-5 animate-fade-up border-2 border-blue-600">
+        <div className="h-20 w-20 rounded-full bg-blue-100 text-blue-800 font-extrabold text-2xl mx-auto flex items-center justify-center overflow-hidden border-4 border-blue-600">
+          {peerInfo.avatar ? (
+            <img src={peerInfo.avatar} alt={peerInfo.name} className="h-full w-full object-cover" />
+          ) : (
+            peerInfo.name?.charAt(0)?.toUpperCase() || 'U'
+          )}
+        </div>
+
+        <div className="space-y-1">
+          <h3 className="text-lg font-bold text-slate-900">{peerInfo.name}</h3>
+          <p className="text-xs font-semibold text-blue-700">
+            {callState === 'calling'
+              ? 'Calling...'
+              : callState === 'incoming'
+              ? 'Incoming Voice Call...'
+              : `Connected • ${formatDuration(seconds)}`}
+          </p>
+        </div>
+
+        {callError && <p className="text-xs text-red-600 bg-red-50 p-2 rounded-xl">{callError}</p>}
+
+        {callState === 'incoming' ? (
+          <div className="flex items-center justify-center gap-4 pt-2">
+            <button
+              type="button"
+              onClick={() => void endCall('rejected')}
+              className="h-14 w-14 rounded-full bg-red-600 hover:bg-red-700 text-white flex items-center justify-center shadow-lg cursor-pointer"
+              title="Decline"
+            >
+              <PhoneOff className="h-6 w-6" />
+            </button>
+            <button
+              type="button"
+              onClick={() => void acceptIncomingCall()}
+              className="h-14 w-14 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white flex items-center justify-center shadow-lg cursor-pointer animate-pulse"
+              title="Accept Call"
+            >
+              <Phone className="h-6 w-6" />
+            </button>
+          </div>
+        ) : (
+          <div className="flex items-center justify-center gap-4 pt-2">
+            <button
+              type="button"
+              onClick={toggleMute}
+              className={`h-12 w-12 rounded-full flex items-center justify-center border cursor-pointer ${
+                muted ? 'bg-slate-900 text-white border-slate-900' : 'bg-slate-100 text-slate-700 border-slate-200'
+              }`}
+              title={muted ? 'Unmute' : 'Mute'}
+            >
+              {muted ? <MicOff className="h-5 w-5" /> : <Mic className="h-5 w-5" />}
+            </button>
+            <button
+              type="button"
+              onClick={() => void endCall('ended')}
+              className="h-14 w-14 rounded-full bg-red-600 hover:bg-red-700 text-white flex items-center justify-center shadow-lg cursor-pointer"
+              title="End Call"
+            >
+              <PhoneOff className="h-6 w-6" />
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

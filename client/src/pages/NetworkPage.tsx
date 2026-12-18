@@ -17,6 +17,7 @@ import {
   MessageCircle,
   MessageSquare,
   Mic,
+  Phone,
   Plus,
   QrCode,
   Search,
@@ -36,6 +37,7 @@ import QRCode from 'qrcode';
 import { api } from '../lib/api';
 import { useAuthStore } from '../store/authStore';
 import { fileToCompressedDataUrl } from '../lib/pushNotifications';
+import { startInAppCall } from '../components/CallOverlay';
 
 type NetworkTab = 'search' | 'messages' | 'profile' | 'invites';
 
@@ -2126,13 +2128,29 @@ export function NetworkPage() {
                   </p>
                 </div>
               </div>
-              <button
-                type="button"
-                onClick={() => setActiveChat(null)}
-                className="p-2 rounded-xl hover:bg-slate-100 text-slate-500 cursor-pointer"
-              >
-                <X className="h-5 w-5" />
-              </button>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() =>
+                    startInAppCall({
+                      calleeId: activeChat.connected_user_id,
+                      fullName: activeChat.full_name,
+                      avatarUrl: activeChat.avatar_url,
+                    })
+                  }
+                  className="p-2 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 cursor-pointer"
+                  title="Voice Call"
+                >
+                  <Phone className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveChat(null)}
+                  className="p-2 rounded-xl hover:bg-slate-100 text-slate-500 cursor-pointer"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
             </div>
 
             <div className="flex-1 overflow-y-auto p-4 space-y-3 bg-slate-50">
