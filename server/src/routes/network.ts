@@ -682,6 +682,15 @@ async function ensureCallTable() {
       updated_at TEXT NOT NULL DEFAULT (datetime('now'))
     )
   `);
+  await execute(`
+    CREATE TABLE IF NOT EXISTS call_candidates (
+      id TEXT PRIMARY KEY,
+      call_id TEXT NOT NULL,
+      sender_id TEXT NOT NULL,
+      candidate_json TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    )
+  `);
   checkedCallTable = true;
 }
 
@@ -747,7 +756,24 @@ router.get('/calls/:callId', requireAuth, async (req: Request, res: Response) =>
     res.status(404).json({ error: 'Call session not found' });
     return;
   }
-  res.json({ call });
+  const candRows = await queryAll<{ sender_id: string; candidate_json: string }>(
+    `SELECT sender_id, candidate_json FROM call_candidates WHERE call_id = ? ORDER BY created_at ASC`,
+    [call.id]
+  );
+  const callerCandidates = candRows
+    .filter((r) => r.sender_id === call.caller_id)
+    .map((r) => JSON.parse(r.candidate_json));
+  const calleeCandidates = candRows
+    .filter((r) => r.sender_id === call.callee_id)
+    .map((r) => JSON.parse(r.candidate_json));
+
+  res.json({
+    call: {
+      ...call,
+      callerCandidates,
+      calleeCandidates,
+    },
+  });
 });
 
 router.post('/calls/:callId/answer', requireAuth, async (req: Request, res: Response) => {
@@ -783,28 +809,25 @@ router.post('/calls/:callId/candidate', requireAuth, async (req: Request, res: R
     return;
   }
   const call = await queryOne<any>(
-    `SELECT * FROM call_sessions WHERE id = ? AND (caller_id = ? OR callee_id = ?)`,
+    `SELECT id FROM call_sessions WHERE id = ? AND (caller_id = ? OR callee_id = ?)`,
     [String(req.params.callId), userId, userId]
   );
   if (!call) {
     res.status(404).json({ error: 'Call session not found' });
     return;
   }
-  const isCaller = call.caller_id === userId;
-  const field = isCaller ? 'caller_candidates' : 'callee_candidates';
-  const existing = JSON.parse(call[field] || '[]');
-  existing.push(candidate);
   await execute(
-    `UPDATE call_sessions SET ${field} = ?, updated_at = datetime('now') WHERE id = ?`,
-    [JSON.stringify(existing), call.id]
+    `INSERT INTO call_candidates (id, call_id, sender_id, candidate_json) VALUES (?, ?, ?, ?)`,
+    [uuidv4(), call.id, userId, JSON.stringify(candidate)]
   );
   res.json({ ok: true });
 });
 
 router.post('/calls/:callId/end', requireAuth, async (req: Request, res: Response) => {
   await ensureCallTable();
+  await ensureMessageReadColumn();
   const userId = req.user!.id;
-  const { reason } = (req.body || {}) as { reason?: 'ended' | 'rejected' };
+  const { reason, durationSeconds } = (req.body || {}) as { reason?: 'ended' | 'rejected'; durationSeconds?: number };
   const call = await queryOne<any>(
     `SELECT * FROM call_sessions WHERE id = ? AND (caller_id = ? OR callee_id = ?)`,
     [String(req.params.callId), userId, userId]
@@ -813,13 +836,37 @@ router.post('/calls/:callId/end', requireAuth, async (req: Request, res: Respons
     res.status(404).json({ error: 'Call session not found' });
     return;
   }
-  const status = reason === 'rejected' ? 'rejected' : 'ended';
-  await execute(
-    `UPDATE call_sessions SET status = ?, updated_at = datetime('now') WHERE id = ?`,
-    [status, call.id]
-  );
-  emitToUser(call.caller_id, 'call:ended', { callId: call.id, status });
-  emitToUser(call.callee_id, 'call:ended', { callId: call.id, status });
+
+  const nextStatus = reason === 'rejected' ? 'rejected' : 'ended';
+  if (call.status !== 'ended' && call.status !== 'rejected') {
+    await execute(
+      `UPDATE call_sessions SET status = ?, updated_at = datetime('now') WHERE id = ?`,
+      [nextStatus, call.id]
+    );
+
+    const dur = Math.max(0, Math.round(Number(durationSeconds || 0)));
+    const mins = Math.floor(dur / 60).toString().padStart(2, '0');
+    const secs = (dur % 60).toString().padStart(2, '0');
+    const callText =
+      call.status === 'active'
+        ? `Voice Call • ${mins}:${secs}`
+        : nextStatus === 'rejected'
+        ? 'Declined Voice Call'
+        : 'Missed Voice Call';
+
+    const msgId = uuidv4();
+    await execute(
+      `INSERT INTO connection_messages (id, sender_id, recipient_id, message_type, text_content, duration_seconds, is_read)
+       VALUES (?, ?, ?, 'call', ?, ?, 1)`,
+      [msgId, call.caller_id, call.callee_id, callText, dur]
+    );
+    const callMsg = await queryOne(`SELECT * FROM connection_messages WHERE id = ?`, [msgId]);
+    emitToUser(call.caller_id, 'chat:message', callMsg);
+    emitToUser(call.callee_id, 'chat:message', callMsg);
+  }
+
+  emitToUser(call.caller_id, 'call:ended', { callId: call.id, status: nextStatus });
+  emitToUser(call.callee_id, 'call:ended', { callId: call.id, status: nextStatus });
   res.json({ message: 'Call ended' });
 });
 

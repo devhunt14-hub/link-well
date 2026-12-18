@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Mic, MicOff, Phone, PhoneOff } from 'lucide-react';
 import { api } from '../lib/api';
 import { useAuthStore } from '../store/authStore';
+import { startAlarmSound, stopAlarmSound } from '../lib/alarmAudio';
+import { showOsNotification } from '../lib/pushNotifications';
 
 interface CallTarget {
   calleeId: string;
@@ -12,6 +14,8 @@ interface CallTarget {
 const ICE_SERVERS: RTCIceServer[] = [
   { urls: 'stun:stun.l.google.com:19302' },
   { urls: 'stun:stun1.l.google.com:19302' },
+  { urls: 'stun:stun2.l.google.com:19302' },
+  { urls: 'stun:global.stun.twilio.com:3478' },
 ];
 
 export function startInAppCall(target: CallTarget) {
@@ -33,8 +37,22 @@ export function CallOverlay() {
   const addedCandidatesRef = useRef<Set<string>>(new Set());
   const incomingOfferRef = useRef<string | null>(null);
   const isCallerRef = useRef(false);
+  const secondsRef = useRef(0);
+  const vibrateIntervalRef = useRef<number | null>(null);
+
+  const stopRingAndVibrate = () => {
+    stopAlarmSound();
+    if (vibrateIntervalRef.current !== null) {
+      window.clearInterval(vibrateIntervalRef.current);
+      vibrateIntervalRef.current = null;
+    }
+    if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+      navigator.vibrate(0);
+    }
+  };
 
   const cleanupMedia = () => {
+    stopRingAndVibrate();
     if (pcRef.current) {
       pcRef.current.close();
       pcRef.current = null;
@@ -43,14 +61,19 @@ export function CallOverlay() {
       localStreamRef.current.getTracks().forEach((t) => t.stop());
       localStreamRef.current = null;
     }
+    if (remoteAudioRef.current) {
+      remoteAudioRef.current.srcObject = null;
+    }
     addedCandidatesRef.current.clear();
     incomingOfferRef.current = null;
     setMuted(false);
     setSeconds(0);
+    secondsRef.current = 0;
   };
 
   const endCall = async (reason: 'ended' | 'rejected' = 'ended') => {
     const id = callId;
+    const dur = secondsRef.current;
     cleanupMedia();
     setCallState('idle');
     setCallId(null);
@@ -58,10 +81,45 @@ export function CallOverlay() {
     if (id) {
       await api(`/network/calls/${id}/end`, {
         method: 'POST',
-        body: JSON.stringify({ reason }),
+        body: JSON.stringify({ reason, durationSeconds: dur }),
       }).catch(() => {});
     }
   };
+
+  const attachRemoteAudio = (stream: MediaStream) => {
+    const el = remoteAudioRef.current;
+    if (!el) return;
+    el.srcObject = stream;
+    el.muted = false;
+    el.volume = 1.0;
+    void el.play().catch(() => {});
+  };
+
+  // Ring & vibrate + background push notification on incoming call
+  useEffect(() => {
+    if (callState === 'incoming') {
+      startAlarmSound();
+      if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+        navigator.vibrate([500, 300, 500, 300, 500]);
+        vibrateIntervalRef.current = window.setInterval(() => {
+          navigator.vibrate([500, 300, 500, 300, 500]);
+        }, 2500);
+      }
+      void showOsNotification(
+        'Incoming Voice Call',
+        `${peerInfo.name} is calling you on LinkWell`,
+        '/network?tab=messages',
+        {
+          requireInteraction: true,
+          vibrate: [500, 300, 500, 300, 500],
+          tag: `linkwell-call-${callId}`,
+        }
+      );
+    } else {
+      stopRingAndVibrate();
+    }
+    return () => stopRingAndVibrate();
+  }, [callState, callId, peerInfo.name]);
 
   // Outgoing call trigger from chat header
   useEffect(() => {
@@ -75,7 +133,14 @@ export function CallOverlay() {
       isCallerRef.current = true;
 
       try {
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        // Unlock remote audio element on user gesture
+        if (remoteAudioRef.current) {
+          void remoteAudioRef.current.play().catch(() => {});
+        }
+
+        const stream = await navigator.mediaDevices.getUserMedia({
+          audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+        });
         localStreamRef.current = stream;
 
         const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
@@ -83,9 +148,8 @@ export function CallOverlay() {
 
         stream.getTracks().forEach((track) => pc.addTrack(track, stream));
         pc.ontrack = (event) => {
-          if (remoteAudioRef.current && event.streams[0]) {
-            remoteAudioRef.current.srcObject = event.streams[0];
-          }
+          const remoteStream = event.streams[0] || new MediaStream([event.track]);
+          attachRemoteAudio(remoteStream);
         };
 
         const pendingLocalCandidates: RTCIceCandidateInit[] = [];
@@ -104,7 +168,7 @@ export function CallOverlay() {
           }
         };
 
-        const offer = await pc.createOffer();
+        const offer = await pc.createOffer({ offerToReceiveAudio: true });
         await pc.setLocalDescription(offer);
 
         const res = await api<{ call: { id: string } }>('/network/calls/start', {
@@ -119,7 +183,7 @@ export function CallOverlay() {
         setCallId(createdCallId);
 
         for (const cand of pendingLocalCandidates) {
-          void api(`/network/calls/${createdCallId}/candidate`, {
+          await api(`/network/calls/${createdCallId}/candidate`, {
             method: 'POST',
             body: JSON.stringify({ candidate: cand }),
           }).catch(() => {});
@@ -156,7 +220,7 @@ export function CallOverlay() {
         // ignore transient poll errors
       }
     };
-    const id = window.setInterval(() => void poll(), 2500);
+    const id = window.setInterval(() => void poll(), 2000);
     return () => window.clearInterval(id);
   }, [user, callState]);
 
@@ -183,9 +247,9 @@ export function CallOverlay() {
         }
 
         if (pc && pc.remoteDescription) {
-          const remoteCands: RTCIceCandidateInit[] = JSON.parse(
-            isCallerRef.current ? c.callee_candidates || '[]' : c.caller_candidates || '[]'
-          );
+          const remoteCands: RTCIceCandidateInit[] = isCallerRef.current
+            ? c.calleeCandidates || []
+            : c.callerCandidates || [];
           for (const cand of remoteCands) {
             const key = JSON.stringify(cand);
             if (!addedCandidatesRef.current.has(key)) {
@@ -199,22 +263,34 @@ export function CallOverlay() {
       }
     };
 
-    const id = window.setInterval(() => void syncCall(), 1200);
+    const id = window.setInterval(() => void syncCall(), 800);
     return () => window.clearInterval(id);
   }, [callId, callState]);
 
   // Active call duration timer
   useEffect(() => {
     if (callState !== 'active') return;
-    const id = window.setInterval(() => setSeconds((s) => s + 1), 1000);
+    const id = window.setInterval(() => {
+      setSeconds((s) => {
+        secondsRef.current = s + 1;
+        return s + 1;
+      });
+    }, 1000);
     return () => window.clearInterval(id);
   }, [callState]);
 
   const acceptIncomingCall = async () => {
     if (!callId || !incomingOfferRef.current) return;
+    stopRingAndVibrate();
     setCallError('');
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (remoteAudioRef.current) {
+        void remoteAudioRef.current.play().catch(() => {});
+      }
+
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+      });
       localStreamRef.current = stream;
 
       const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
@@ -222,9 +298,8 @@ export function CallOverlay() {
 
       stream.getTracks().forEach((track) => pc.addTrack(track, stream));
       pc.ontrack = (event) => {
-        if (remoteAudioRef.current && event.streams[0]) {
-          remoteAudioRef.current.srcObject = event.streams[0];
-        }
+        const remoteStream = event.streams[0] || new MediaStream([event.track]);
+        attachRemoteAudio(remoteStream);
       };
 
       pc.onicecandidate = (e) => {
@@ -266,11 +341,11 @@ export function CallOverlay() {
     return `${mins}:${secs}`;
   };
 
-  if (callState === 'idle') return <audio ref={remoteAudioRef} autoPlay playsInline className="hidden" />;
+  if (callState === 'idle') return <audio ref={remoteAudioRef} autoPlay playsInline className="sr-only" />;
 
   return (
     <div className="fixed inset-0 z-[80] bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-4">
-      <audio ref={remoteAudioRef} autoPlay playsInline className="hidden" />
+      <audio ref={remoteAudioRef} autoPlay playsInline className="sr-only" />
       <div className="card w-full max-w-xs p-6 text-center space-y-5 animate-fade-up border-2 border-blue-600">
         <div className="h-20 w-20 rounded-full bg-blue-100 text-blue-800 font-extrabold text-2xl mx-auto flex items-center justify-center overflow-hidden border-4 border-blue-600">
           {peerInfo.avatar ? (

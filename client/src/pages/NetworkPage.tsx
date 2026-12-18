@@ -517,13 +517,27 @@ export function NetworkPage() {
     if (!activeChat) return;
     setChatError('');
     setSending(true);
+    const otherId = activeChat.connected_user_id;
     try {
-      const dataUrl = await fileToCompressedDataUrl(file, 960);
-      await api(`/network/messages/${activeChat.connected_user_id}`, {
+      const dataUrl = await fileToCompressedDataUrl(file, 720);
+      const tempId = `temp-photo-${Date.now()}`;
+      const optimisticPhoto = {
+        id: tempId,
+        sender_id: user?.id,
+        recipient_id: otherId,
+        message_type: 'photo',
+        media_url: dataUrl,
+        created_at: new Date().toISOString().replace('T', ' ').slice(0, 19),
+      };
+      queryClient.setQueryData<{ messages: any[] }>(['chat-messages', otherId], (old) => ({
+        messages: [...(old?.messages || []), optimisticPhoto],
+      }));
+
+      await api(`/network/messages/${otherId}`, {
         method: 'POST',
         body: JSON.stringify({ message_type: 'photo', media_data_url: dataUrl }),
       });
-      queryClient.invalidateQueries({ queryKey: ['chat-messages', activeChat.connected_user_id] });
+      queryClient.invalidateQueries({ queryKey: ['chat-messages', otherId] });
       queryClient.invalidateQueries({ queryKey: ['network-conversations'] });
     } catch (err: any) {
       setChatError(err.message || 'Failed to send photo');
@@ -2177,14 +2191,24 @@ export function NetworkPage() {
                         ) : (
                           <>
                             {m.message_type === 'text' && <p className="whitespace-pre-wrap">{m.text_content}</p>}
+                            {m.message_type === 'call' && (
+                              <div className="flex items-center gap-2 text-xs font-semibold">
+                                <Phone className="h-3.5 w-3.5 shrink-0" />
+                                <span>{m.text_content || 'Voice Call'}</span>
+                              </div>
+                            )}
                             {m.message_type === 'photo' && m.media_url && (
                               <div className="space-y-1.5">
                                 <button
                                   type="button"
                                   onClick={() => setViewerPhotoUrl(m.media_url)}
-                                  className="block cursor-pointer"
+                                  className="block cursor-pointer w-52 sm:w-60"
                                 >
-                                  <img src={m.media_url} alt="Shared" className="rounded-xl max-h-56 object-cover" />
+                                  <img
+                                    src={m.media_url}
+                                    alt="Shared"
+                                    className="w-full h-auto max-h-60 rounded-xl object-cover bg-slate-100 block"
+                                  />
                                 </button>
                                 <a
                                   href={m.media_url}

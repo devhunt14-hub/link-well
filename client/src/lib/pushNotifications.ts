@@ -37,7 +37,12 @@ function urlBase64ToUint8Array(base64String: string) {
   return outputArray;
 }
 
-export async function showOsNotification(title: string, body: string, url = '/dashboard') {
+export async function showOsNotification(
+  title: string,
+  body: string,
+  url = '/dashboard',
+  extra?: { requireInteraction?: boolean; vibrate?: number[]; tag?: string }
+) {
   if (typeof window === 'undefined' || !('Notification' in window)) return;
   if (Notification.permission !== 'granted') return;
 
@@ -50,7 +55,10 @@ export async function showOsNotification(title: string, body: string, url = '/da
           icon: '/icon.svg',
           badge: '/icon.svg',
           data: { url },
-        });
+          requireInteraction: extra?.requireInteraction ?? false,
+          tag: extra?.tag,
+          ...(extra?.vibrate ? { vibrate: extra.vibrate } : {}),
+        } as NotificationOptions);
         return;
       }
     }
