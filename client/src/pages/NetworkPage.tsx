@@ -9,6 +9,7 @@ import {
   Check,
   Clock,
   Copy,
+  Download,
   Grid3X3,
   Image as ImageIcon,
   Lock,
@@ -23,6 +24,7 @@ import {
   Settings as SettingsIcon,
   Share2,
   Square,
+  Trash2,
   TrendingUp,
   UserCheck,
   UserMinus,
@@ -111,6 +113,9 @@ export function NetworkPage() {
   const [myQrShareUrl, setMyQrShareUrl] = useState('');
   const [fullDetailsOpen, setFullDetailsOpen] = useState(false);
   const [leadMovedModal, setLeadMovedModal] = useState<string | null>(null);
+  const [movedLeadIds, setMovedLeadIds] = useState<string[]>([]);
+  const [viewerPhotoUrl, setViewerPhotoUrl] = useState<string | null>(null);
+  const [deleteMsgModal, setDeleteMsgModal] = useState<{ id: string } | null>(null);
 
   const showToast = (message: string) => {
     setInlineToast(message);
@@ -334,6 +339,8 @@ export function NetworkPage() {
     });
     queryClient.invalidateQueries({ queryKey: ['leads'] });
     queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+    queryClient.invalidateQueries({ queryKey: ['network'] });
+    setMovedLeadIds((prev) => (prev.includes(c.connected_user_id) ? prev : [...prev, c.connected_user_id]));
     setLeadMovedModal(c.full_name || 'Connection');
   };
 
@@ -463,16 +470,29 @@ export function NetworkPage() {
     setChatError('');
     setSending(true);
     try {
-      const fd = new FormData();
-      fd.append('message_type', 'photo');
-      fd.append('media', file);
-      await api(`/network/messages/${activeChat.connected_user_id}`, { method: 'POST', body: fd });
+      const dataUrl = await fileToCompressedDataUrl(file, 960);
+      await api(`/network/messages/${activeChat.connected_user_id}`, {
+        method: 'POST',
+        body: JSON.stringify({ message_type: 'photo', media_data_url: dataUrl }),
+      });
       queryClient.invalidateQueries({ queryKey: ['chat-messages', activeChat.connected_user_id] });
       queryClient.invalidateQueries({ queryKey: ['network-conversations'] });
     } catch (err: any) {
       setChatError(err.message || 'Failed to send photo');
     } finally {
       setSending(false);
+    }
+  };
+
+  const deleteMessage = async (messageId: string, mode: 'me' | 'everyone') => {
+    if (!activeChat) return;
+    try {
+      await api(`/network/messages/${messageId}?mode=${mode}`, { method: 'DELETE' });
+      setDeleteMsgModal(null);
+      queryClient.invalidateQueries({ queryKey: ['chat-messages', activeChat.connected_user_id] });
+      queryClient.invalidateQueries({ queryKey: ['network-conversations'] });
+    } catch (err: any) {
+      setChatError(err.message || 'Could not delete message');
     }
   };
 
@@ -1155,7 +1175,7 @@ export function NetworkPage() {
                                 </button>
                               </div>
 
-                              <div className="grid grid-cols-3 gap-1.5">
+                              <div className={`grid ${c.isLeadMoved || movedLeadIds.includes(c.connected_user_id) ? 'grid-cols-2' : 'grid-cols-3'} gap-1.5`}>
                                 <button
                                   type="button"
                                   onClick={() => openChatWith(c)}
@@ -1170,13 +1190,15 @@ export function NetworkPage() {
                                 >
                                   <CalendarPlus className="h-3 w-3" /> Invite
                                 </button>
-                                <button
-                                  type="button"
-                                  onClick={() => convertConnectionToLead(c)}
-                                  className="py-1.5 rounded-xl border border-slate-200 hover:border-blue-300 text-[11px] font-semibold text-slate-700 flex items-center justify-center gap-1 cursor-pointer"
-                                >
-                                  <TrendingUp className="h-3 w-3 text-red-600" /> Lead
-                                </button>
+                                {!c.isLeadMoved && !movedLeadIds.includes(c.connected_user_id) && (
+                                  <button
+                                    type="button"
+                                    onClick={() => convertConnectionToLead(c)}
+                                    className="py-1.5 rounded-xl border border-slate-200 hover:border-blue-300 text-[11px] font-semibold text-slate-700 flex items-center justify-center gap-1 cursor-pointer"
+                                  >
+                                    <TrendingUp className="h-3 w-3 text-red-600" /> Lead
+                                  </button>
+                                )}
                               </div>
                             </div>
                           ))}
@@ -2002,22 +2024,57 @@ export function NetworkPage() {
                             : 'bg-white text-slate-800 border border-slate-200 rounded-bl-sm'
                         }`}
                       >
-                        {m.message_type === 'text' && <p className="whitespace-pre-wrap">{m.text_content}</p>}
-                        {m.message_type === 'photo' && m.media_url && (
-                          <a href={m.media_url} target="_blank" rel="noreferrer">
-                            <img src={m.media_url} alt="Shared" className="rounded-xl max-h-56 object-cover" />
-                          </a>
+                        {m.message_type === 'deleted' || m.deleted_for_everyone ? (
+                          <p className={`italic text-xs ${isMine ? 'text-blue-200' : 'text-slate-400'}`}>
+                            This message was deleted
+                          </p>
+                        ) : (
+                          <>
+                            {m.message_type === 'text' && <p className="whitespace-pre-wrap">{m.text_content}</p>}
+                            {m.message_type === 'photo' && m.media_url && (
+                              <div className="space-y-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => setViewerPhotoUrl(m.media_url)}
+                                  className="block cursor-pointer"
+                                >
+                                  <img src={m.media_url} alt="Shared" className="rounded-xl max-h-56 object-cover" />
+                                </button>
+                                <a
+                                  href={m.media_url}
+                                  download={`linkwell-photo-${m.id}.jpg`}
+                                  className={`inline-flex items-center gap-1 text-[11px] font-semibold underline ${
+                                    isMine ? 'text-blue-100' : 'text-blue-700'
+                                  }`}
+                                >
+                                  <Download className="h-3 w-3" /> Save Image
+                                </a>
+                              </div>
+                            )}
+                            {m.message_type === 'voice' && m.media_url && (
+                              <audio controls src={m.media_url} className="max-w-[230px] h-9" />
+                            )}
+                          </>
                         )}
-                        {m.message_type === 'voice' && m.media_url && (
-                          <audio controls src={m.media_url} className="max-w-[230px] h-9" />
-                        )}
-                        <p className={`text-[10px] mt-1 ${isMine ? 'text-blue-200 text-right' : 'text-slate-400'}`}>
-                          {new Date(m.created_at + 'Z').toLocaleTimeString([], {
-                            hour: '2-digit',
-                            minute: '2-digit',
-                          })}
-                          {isMine && Boolean(m.is_read) && ' • Seen'}
-                        </p>
+                        <div className={`flex items-center gap-2 mt-1 ${isMine ? 'justify-end' : 'justify-start'}`}>
+                          <p className={`text-[10px] ${isMine ? 'text-blue-200' : 'text-slate-400'}`}>
+                            {new Date(m.created_at + 'Z').toLocaleTimeString([], {
+                              hour: '2-digit',
+                              minute: '2-digit',
+                            })}
+                            {isMine && Boolean(m.is_read) && ' • Seen'}
+                          </p>
+                          {isMine && !m.deleted_for_everyone && m.message_type !== 'deleted' && !String(m.id).startsWith('temp-') && (
+                            <button
+                              type="button"
+                              onClick={() => setDeleteMsgModal({ id: m.id })}
+                              className="text-blue-200 hover:text-white cursor-pointer"
+                              title="Delete message"
+                            >
+                              <Trash2 className="h-3 w-3" />
+                            </button>
+                          )}
+                        </div>
                       </div>
                     </div>
                   );
@@ -2082,6 +2139,63 @@ export function NetworkPage() {
                 <Send className="h-5 w-5" />
               </button>
             </form>
+          </div>
+        </div>
+      )}
+      {/* PHOTO VIEWER + SAVE IMAGE MODAL */}
+      {viewerPhotoUrl && (
+        <div className="fixed inset-0 z-[60] bg-slate-900/90 flex flex-col items-center justify-center p-4" onClick={() => setViewerPhotoUrl(null)}>
+          <div className="w-full max-w-2xl flex items-center justify-between mb-3" onClick={(e) => e.stopPropagation()}>
+            <a
+              href={viewerPhotoUrl}
+              download={`linkwell-photo-${Date.now()}.jpg`}
+              className="px-4 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs font-bold inline-flex items-center gap-1.5"
+            >
+              <Download className="h-4 w-4" /> Save Image
+            </a>
+            <button
+              type="button"
+              onClick={() => setViewerPhotoUrl(null)}
+              className="p-2 rounded-xl bg-white/15 text-white hover:bg-white/25 cursor-pointer"
+            >
+              <X className="h-5 w-5" />
+            </button>
+          </div>
+          <img
+            src={viewerPhotoUrl}
+            alt="Full preview"
+            className="max-h-[80vh] max-w-full rounded-2xl object-contain shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          />
+        </div>
+      )}
+
+      {/* WHATSAPP-STYLE DELETE MESSAGE MODAL */}
+      {deleteMsgModal && (
+        <div className="fixed inset-0 z-[60] bg-slate-900/50 flex items-center justify-center p-4">
+          <div className="card w-full max-w-xs p-5 space-y-2.5 animate-fade-up">
+            <h3 className="font-bold text-sm text-slate-900 pb-1">Delete message?</h3>
+            <button
+              type="button"
+              onClick={() => deleteMessage(deleteMsgModal.id, 'everyone')}
+              className="w-full py-2.5 px-3 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold cursor-pointer"
+            >
+              Delete for everyone
+            </button>
+            <button
+              type="button"
+              onClick={() => deleteMessage(deleteMsgModal.id, 'me')}
+              className="w-full py-2.5 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-900 text-xs font-bold cursor-pointer"
+            >
+              Delete for me
+            </button>
+            <button
+              type="button"
+              onClick={() => setDeleteMsgModal(null)}
+              className="w-full py-2 px-3 rounded-xl border border-slate-200 text-slate-600 text-xs font-semibold cursor-pointer"
+            >
+              Cancel
+            </button>
           </div>
         </div>
       )}

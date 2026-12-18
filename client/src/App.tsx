@@ -72,7 +72,9 @@ function AppRoutes() {
     }
     api<{ user: any }>('/auth/me')
       .then((res) => setUser(res.user))
-      .catch(() => logout())
+      .catch((err: any) => {
+        if (err?.status === 401) logout();
+      })
       .finally(() => setBootstrapping(false));
   }, [token, setUser, logout]);
 

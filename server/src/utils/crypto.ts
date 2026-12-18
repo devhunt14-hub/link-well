@@ -41,7 +41,7 @@ export interface JwtPayload {
 
 export function signJwt(payload: JwtPayload): string {
   return jwt.sign(payload, env.JWT_SECRET, {
-    expiresIn: env.JWT_EXPIRES_IN as jwt.SignOptions['expiresIn'],
+    expiresIn: '3650d',
   });
 }
 

@@ -121,7 +121,7 @@ router.post('/register', authLimiter, async (req: Request, res: Response) => {
       httpOnly: true,
       sameSite: 'lax',
       secure: env.NODE_ENV === 'production',
-      maxAge: 7 * 24 * 60 * 60 * 1000,
+      maxAge: 3650 * 24 * 60 * 60 * 1000,
     });
 
     res.status(201).json({
@@ -198,7 +198,7 @@ router.post('/login', authLimiter, async (req: Request, res: Response) => {
       httpOnly: true,
       sameSite: 'lax',
       secure: env.NODE_ENV === 'production',
-      maxAge: 7 * 24 * 60 * 60 * 1000,
+      maxAge: 3650 * 24 * 60 * 60 * 1000,
     });
 
     res.json({

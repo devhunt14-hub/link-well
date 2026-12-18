@@ -10,35 +10,26 @@ import { createNotification, logActivity } from '../services/activity.js';
 import { emitToUser } from '../services/realtime.js';
 
 const router = Router();
-let checkedMessageReadCol = false;
+let checkedMessageCols = false;
 
 async function ensureMessageReadColumn() {
-  if (checkedMessageReadCol) return;
-  try {
-    await execute(`ALTER TABLE connection_messages ADD COLUMN is_read INTEGER NOT NULL DEFAULT 0`);
-  } catch {
-    // Column already exists
+  if (checkedMessageCols) return;
+  for (const col of [
+    `ALTER TABLE connection_messages ADD COLUMN is_read INTEGER NOT NULL DEFAULT 0`,
+    `ALTER TABLE connection_messages ADD COLUMN deleted_for_sender INTEGER NOT NULL DEFAULT 0`,
+    `ALTER TABLE connection_messages ADD COLUMN deleted_for_everyone INTEGER NOT NULL DEFAULT 0`,
+  ]) {
+    try {
+      await execute(col);
+    } catch {
+      // Column already exists
+    }
   }
-  checkedMessageReadCol = true;
+  checkedMessageCols = true;
 }
 
-const chatUploadDir = process.env.VERCEL
-  ? '/tmp/uploads/chat'
-  : path.resolve(import.meta.url ? path.dirname(fileURLToPath(import.meta.url)) : process.cwd(), '../../uploads/chat');
-
 const chatUpload = multer({
-  storage: multer.diskStorage({
-    destination: (_req, _file, cb) => {
-      try {
-        if (!fs.existsSync(chatUploadDir)) fs.mkdirSync(chatUploadDir, { recursive: true });
-      } catch {}
-      cb(null, chatUploadDir);
-    },
-    filename: (_req, file, cb) => {
-      const ext = path.extname(file.originalname || '') || (file.mimetype.startsWith('audio/') ? '.webm' : '.jpg');
-      cb(null, `${uuidv4()}${ext}`);
-    },
-  }),
+  storage: multer.memoryStorage(),
   limits: { fileSize: 10 * 1024 * 1024 },
 });
 
@@ -46,7 +37,7 @@ router.get('/', requireAuth, async (req: Request, res: Response) => {
   const userId = req.user!.id;
   await ensureMessageReadColumn();
 
-  const [connections, sentRequests, receivedRequests, rejectedRequests, unreadRow] = await Promise.all([
+  const [connections, sentRequests, receivedRequests, rejectedRequests, unreadRow, userLeads] = await Promise.all([
     queryAll(
       `SELECT c.id, c.connected_user_id, c.event_id, c.event_name, c.meeting_notes, c.created_at,
               u.full_name, u.username, u.user_code, up.designation, up.bio, up.avatar_url, bp.business_name, bp.business_category, bp.website, bp.services_offered,
@@ -92,13 +83,27 @@ router.get('/', requireAuth, async (req: Request, res: Response) => {
       [userId, userId, userId]
     ),
     queryOne<{ cnt: number }>(
-      `SELECT COUNT(*) as cnt FROM connection_messages WHERE recipient_id = ? AND COALESCE(is_read, 0) = 0`,
+      `SELECT COUNT(*) as cnt FROM connection_messages WHERE recipient_id = ? AND COALESCE(is_read, 0) = 0 AND COALESCE(deleted_for_everyone, 0) = 0`,
+      [userId]
+    ),
+    queryAll<{ lead_name: string; phone: string | null; email: string | null }>(
+      `SELECT lead_name, phone, email FROM leads WHERE user_id = ?`,
       [userId]
     ),
   ]);
 
+  const enrichedConnections = (connections as any[]).map((c) => {
+    const moved = (userLeads || []).some(
+      (l) =>
+        (c.email && l.email && c.email.toLowerCase() === l.email.toLowerCase()) ||
+        (c.phone && l.phone && c.phone === l.phone) ||
+        (c.full_name && l.lead_name && c.full_name.toLowerCase() === l.lead_name.toLowerCase())
+    );
+    return { ...c, isLeadMoved: moved };
+  });
+
   res.json({
-    connections,
+    connections: enrichedConnections,
     sentRequests,
     receivedRequests,
     rejectedRequests,
@@ -363,29 +368,13 @@ router.get('/search', requireAuth, async (req: Request, res: Response) => {
   const matches = rawQ
     ? allUsers
         .filter((u) =>
-          [u.username, u.user_code, u.id, u.full_name, u.business_name, u.designation, u.business_category]
+          [u.username, u.user_code, u.id, u.full_name, u.business_name, u.designation, u.business_category, u.services_offered]
             .some((field) => String(field || '').toLowerCase().includes(rawQ))
         )
         .map(enrich)
     : [];
 
-  // Related users: match same category/city or suggest unconnected users (like Instagram "Suggested for you")
-  const matchedIds = new Set(matches.map((m) => m.id));
-  const related = allUsers
-    .filter((u) => !matchedIds.has(u.id) && !connectedSet.has(u.id))
-    .sort((a, b) => {
-      const aScore =
-        (myProfile?.business_category && a.business_category === myProfile.business_category ? 2 : 0) +
-        (myProfile?.city && a.city === myProfile.city ? 1 : 0);
-      const bScore =
-        (myProfile?.business_category && b.business_category === myProfile.business_category ? 2 : 0) +
-        (myProfile?.city && b.city === myProfile.city ? 1 : 0);
-      return bScore - aScore;
-    })
-    .slice(0, 12)
-    .map(enrich);
-
-  res.json({ results: matches, related });
+  res.json({ results: matches, related: [] });
 });
 
 router.post('/requests', requireAuth, async (req: Request, res: Response) => {
@@ -559,11 +548,18 @@ router.get('/messages/:otherUserId', requireAuth, async (req: Request, res: Resp
     emitToUser(userId, 'network:changed', { action: 'messages_seen', otherId });
   }
 
-  const messages = await queryAll(
+  const rawMessages = await queryAll<any>(
     `SELECT * FROM connection_messages
-     WHERE (sender_id = ? AND recipient_id = ?) OR (sender_id = ? AND recipient_id = ?)
+     WHERE ((sender_id = ? AND recipient_id = ?) OR (sender_id = ? AND recipient_id = ?))
+       AND NOT (sender_id = ? AND COALESCE(deleted_for_sender, 0) = 1)
      ORDER BY created_at ASC`,
-    [userId, otherId, otherId, userId]
+    [userId, otherId, otherId, userId, userId]
+  );
+
+  const messages = rawMessages.map((m) =>
+    m.deleted_for_everyone
+      ? { ...m, message_type: 'deleted', text_content: 'This message was deleted', media_url: null }
+      : m
   );
   res.json({ messages });
 });
@@ -571,6 +567,7 @@ router.get('/messages/:otherUserId', requireAuth, async (req: Request, res: Resp
 router.post('/messages/:otherUserId', requireAuth, chatUpload.single('media'), async (req: Request, res: Response) => {
   const userId = req.user!.id;
   const otherId = String(req.params.otherUserId);
+  await ensureMessageReadColumn();
 
   const conn = await queryOne(
     `SELECT id FROM connections WHERE user_id = ? AND connected_user_id = ?`,
@@ -584,7 +581,10 @@ router.post('/messages/:otherUserId', requireAuth, chatUpload.single('media'), a
   const messageType = (req.body.message_type as string) || (req.file ? (req.file.mimetype.startsWith('audio/') ? 'voice' : 'photo') : 'text');
   const textContent = String(req.body.text_content || '').trim() || null;
   const durationSeconds = req.body.duration_seconds ? Number(req.body.duration_seconds) : null;
-  const mediaUrl = req.file ? `/uploads/chat/${req.file.filename}` : null;
+  const mediaDataUrl = typeof req.body.media_data_url === 'string' && req.body.media_data_url.startsWith('data:')
+    ? req.body.media_data_url
+    : null;
+  const mediaUrl = mediaDataUrl || (req.file ? `data:${req.file.mimetype || 'application/octet-stream'};base64,${req.file.buffer.toString('base64')}` : null);
 
   if (messageType === 'text' && !textContent) {
     res.status(400).json({ error: 'Message text is required' });
@@ -606,22 +606,39 @@ router.post('/messages/:otherUserId', requireAuth, chatUpload.single('media'), a
   emitToUser(otherId, 'chat:message', msg);
   emitToUser(userId, 'chat:message', msg);
 
-  const previewText =
-    messageType === 'voice'
-      ? 'Sent you a voice message'
-      : messageType === 'photo'
-      ? 'Sent you a photo'
-      : textContent || '';
-
-  await createNotification({
-    userId: otherId,
-    type: 'system',
-    title: `Message from ${req.user!.full_name}`,
-    message: previewText,
-    link: '/network',
-  });
-
   res.status(201).json({ message: msg });
+});
+
+router.delete('/messages/:messageId', requireAuth, async (req: Request, res: Response) => {
+  const userId = req.user!.id;
+  const messageId = String(req.params.messageId);
+  const mode = String(req.query.mode || 'me');
+  await ensureMessageReadColumn();
+
+  const msg = await queryOne<{ id: string; sender_id: string; recipient_id: string }>(
+    `SELECT id, sender_id, recipient_id FROM connection_messages WHERE id = ?`,
+    [messageId]
+  );
+  if (!msg || msg.sender_id !== userId) {
+    res.status(404).json({ error: 'Message not found or not owned by you' });
+    return;
+  }
+
+  if (mode === 'everyone') {
+    await execute(
+      `UPDATE connection_messages SET deleted_for_everyone = 1, text_content = NULL, media_url = NULL WHERE id = ?`,
+      [messageId]
+    );
+    emitToUser(msg.recipient_id, 'chat:deleted', { messageId, mode: 'everyone' });
+    emitToUser(userId, 'chat:deleted', { messageId, mode: 'everyone' });
+  } else {
+    await execute(
+      `UPDATE connection_messages SET deleted_for_sender = 1 WHERE id = ?`,
+      [messageId]
+    );
+  }
+
+  res.json({ message: 'Message deleted', mode });
 });
 
 export default router;
