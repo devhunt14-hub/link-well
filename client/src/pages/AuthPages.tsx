@@ -59,7 +59,7 @@ function ShowcaseCollage({ compact = false }: { compact?: boolean }) {
           const Icon = card.icon;
 
           const positionClasses = isCenter
-            ? 'z-20 translate-x-0 translate-y-0 rotate-0 scale-100 bg-gradient-to-b from-blue-700 to-blue-900 text-white shadow-2xl shadow-blue-900/25 border-transparent'
+            ? 'z-20 translate-x-0 translate-y-0 rotate-0 scale-100 bg-blue-700 text-white shadow-2xl shadow-blue-900/25 border-transparent'
             : isRight
             ? 'z-10 translate-x-16 sm:translate-x-20 translate-y-3 rotate-12 scale-90 bg-white text-slate-900 border-slate-200 shadow-lg hover:rotate-6'
             : 'z-10 -translate-x-16 sm:-translate-x-20 translate-y-3 -rotate-12 scale-90 bg-white text-slate-900 border-slate-200 shadow-lg hover:-rotate-6';
@@ -114,7 +114,7 @@ function AuthSplitShell({ children }: { children: ReactNode }) {
         <div className="pointer-events-none absolute -bottom-24 -right-24 h-96 w-96 rounded-full bg-blue-600/10 blur-3xl animate-float-slow" style={{ animationDelay: '2s' }} />
 
         <div className="relative z-10 flex items-center gap-2.5 animate-fade-up">
-          <div className="h-10 w-10 rounded-xl bg-gradient-to-tr from-red-600 to-blue-700 text-white flex items-center justify-center font-extrabold text-xl shadow-md shadow-blue-600/20">
+          <div className="h-10 w-10 rounded-xl bg-blue-700 text-white flex items-center justify-center font-extrabold text-xl shadow-md shadow-blue-600/20">
             L
           </div>
           <span className="font-bold text-xl text-slate-900 tracking-tight">LinkWell</span>
@@ -123,7 +123,7 @@ function AuthSplitShell({ children }: { children: ReactNode }) {
         <div className="relative z-10 my-auto flex flex-col items-center text-center max-w-lg mx-auto space-y-8">
           <h2 className="text-3xl xl:text-4xl font-extrabold text-slate-900 leading-tight tracking-tight animate-fade-up-d1">
             Grow every connection into{' '}
-            <span className="bg-gradient-to-r from-red-600 to-blue-700 bg-clip-text text-transparent">
+            <span className="text-red-600">
               real business.
             </span>
           </h2>
@@ -183,7 +183,7 @@ export function LoginPage() {
       {/* Mobile Animated Header + Centered Headline + Fanned Collage */}
       <div className="lg:hidden flex flex-col items-center text-center space-y-3 animate-fade-up-d1">
         <div className="inline-flex items-center justify-center gap-2">
-          <div className="h-9 w-9 rounded-xl bg-gradient-to-tr from-red-600 to-blue-700 text-white flex items-center justify-center font-extrabold text-lg shadow-md shadow-blue-600/20">
+          <div className="h-9 w-9 rounded-xl bg-blue-700 text-white flex items-center justify-center font-extrabold text-lg shadow-md shadow-blue-600/20">
             L
           </div>
           <span className="font-bold text-xl text-slate-900 tracking-tight">LinkWell</span>
@@ -192,7 +192,7 @@ export function LoginPage() {
         <h2 className="text-[22px] font-extrabold text-slate-900 leading-snug tracking-tight text-center">
           Grow every connection <br />
           into{' '}
-          <span className="bg-gradient-to-r from-red-600 to-blue-700 bg-clip-text text-transparent">
+          <span className="text-red-600">
             real business.
           </span>
         </h2>
@@ -319,7 +319,7 @@ export function RegisterPage() {
       {/* Mobile Animated Header + Centered Headline + Fanned Collage */}
       <div className="lg:hidden flex flex-col items-center text-center space-y-3 animate-fade-up-d1">
         <div className="inline-flex items-center justify-center gap-2">
-          <div className="h-9 w-9 rounded-xl bg-gradient-to-tr from-red-600 to-blue-700 text-white flex items-center justify-center font-extrabold text-lg shadow-md shadow-blue-600/20">
+          <div className="h-9 w-9 rounded-xl bg-blue-700 text-white flex items-center justify-center font-extrabold text-lg shadow-md shadow-blue-600/20">
             L
           </div>
           <span className="font-bold text-xl text-slate-900 tracking-tight">LinkWell</span>
@@ -328,7 +328,7 @@ export function RegisterPage() {
         <h2 className="text-[22px] font-extrabold text-slate-900 leading-snug tracking-tight text-center">
           Grow every connection <br />
           into{' '}
-          <span className="bg-gradient-to-r from-red-600 to-blue-700 bg-clip-text text-transparent">
+          <span className="text-red-600">
             real business.
           </span>
         </h2>

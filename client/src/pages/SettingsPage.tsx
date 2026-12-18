@@ -128,7 +128,7 @@ export function SettingsPage() {
             type="button"
             onClick={() => { setTab(t); setMsg(''); }}
             className={`px-4 py-2 rounded-xl text-xs font-semibold capitalize cursor-pointer ${
-              tab === t ? 'bg-gradient-to-tr from-red-600 to-blue-700 text-white' : 'bg-white border border-slate-200 text-slate-700'
+              tab === t ? 'bg-blue-700 text-white' : 'bg-white border border-slate-200 text-slate-700'
             }`}
           >
             {t}
@@ -142,7 +142,7 @@ export function SettingsPage() {
       {tab === 'account' && (
         <form onSubmit={(e) => saveSection(e, 'account', account)} className="card overflow-hidden">
           {/* Unique Red-Blue-White Profile Cover Banner */}
-          <div className="h-24 bg-gradient-to-r from-red-600 via-blue-700 to-blue-900 relative" />
+          <div className="h-24 bg-blue-700 relative" />
           <div className="px-6 pb-6 space-y-5">
             <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 -mt-10 pb-4 border-b border-slate-100">
               <div className="flex items-end gap-4">

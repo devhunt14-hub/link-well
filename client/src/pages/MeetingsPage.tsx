@@ -144,7 +144,7 @@ export function MeetingsPage() {
             type="button"
             onClick={() => setView(v.key as any)}
             className={`px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer ${
-              view === v.key ? 'bg-gradient-to-tr from-red-600 to-blue-700 text-white' : 'bg-white border border-slate-200 text-slate-700'
+              view === v.key ? 'bg-blue-700 text-white' : 'bg-white border border-slate-200 text-slate-700'
             }`}
           >
             {v.label}
@@ -305,7 +305,7 @@ export function MeetingsPage() {
                       onClick={() => toggleReminder(p.minutes)}
                       className={`px-3 py-1.5 rounded-xl text-xs font-semibold border cursor-pointer ${
                         form.reminder_minutes.includes(p.minutes)
-                          ? 'bg-gradient-to-tr from-red-600 to-blue-700 text-white border-blue-700'
+                          ? 'bg-blue-700 text-white border-blue-700'
                           : 'bg-slate-50 text-slate-700 border-slate-200'
                       }`}
                     >

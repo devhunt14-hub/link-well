@@ -93,17 +93,49 @@ export function QrScannerPage() {
   });
 
   useEffect(() => {
-    Html5Qrcode.getCameras()
-      .then((devices) => {
+    let cancelled = false;
+
+    const initRearCamera = async () => {
+      try {
+        const devices = await Html5Qrcode.getCameras();
+        if (cancelled) return;
         setCameras(devices);
-        if (devices.length > 0) {
-          const back = devices.find((d) => /back|rear|environment/i.test(d.label));
-          setSelectedCam(back ? back.id : devices[0].id);
+        const back = devices.find((d) => /back|rear|environment/i.test(d.label));
+        if (back) setSelectedCam(back.id);
+        else if (devices[0]) setSelectedCam(devices[0].id);
+      } catch {
+        // Ignore camera enumeration failure; facingMode: 'environment' will still be attempted
+      }
+
+      if (cancelled) return;
+      try {
+        const html5Qr = new Html5Qrcode('qr-reader-box');
+        scannerRef.current = html5Qr;
+        await html5Qr.start(
+          { facingMode: 'environment' },
+          { fps: 10, qrbox: { width: 240, height: 240 } },
+          (decodedText) => {
+            void html5Qr.stop().then(() => setScanning(false));
+            void resolveQrValue(decodedText);
+          },
+          () => {}
+        );
+        if (!cancelled) setScanning(true);
+        else if (html5Qr.isScanning) await html5Qr.stop().catch(() => {});
+      } catch {
+        if (!cancelled) {
+          setError('Camera access denied or unavailable. You can upload a QR image from your gallery instead.');
         }
-      })
-      .catch(() => {});
+      }
+    };
+
+    const timer = window.setTimeout(() => {
+      void initRearCamera();
+    }, 150);
 
     return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
       if (scannerRef.current?.isScanning) {
         void scannerRef.current.stop().catch(() => {});
       }
@@ -250,9 +282,9 @@ export function QrScannerPage() {
       </div>
 
       {resolved?.profile && (
-        <div className="card p-6 space-y-4 border-2 border-blue-600">
+        <div className="card p-6 space-y-4 border-2 border-blue-600 animate-fade-up">
           <div className="flex items-center gap-3">
-            <div className="h-14 w-14 rounded-2xl bg-gradient-to-tr from-red-600 to-blue-700 text-white text-xl font-bold flex items-center justify-center">
+            <div className="h-14 w-14 rounded-2xl bg-blue-700 text-white text-xl font-bold flex items-center justify-center">
               {resolved.profile.name?.charAt(0)?.toUpperCase()}
             </div>
             <div>

@@ -77,7 +77,7 @@ export function FollowupsPage() {
             type="button"
             onClick={() => setTab(t)}
             className={`px-4 py-2 rounded-xl text-xs font-semibold capitalize cursor-pointer ${
-              tab === t ? 'bg-gradient-to-tr from-red-600 to-blue-700 text-white' : 'bg-white border border-slate-200 text-slate-700'
+              tab === t ? 'bg-blue-700 text-white' : 'bg-white border border-slate-200 text-slate-700'
             }`}
           >
             {t}

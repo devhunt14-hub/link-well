@@ -1,11 +1,10 @@
 import { ReactNode, useState } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   LayoutDashboard,
   Users,
   Network,
-  CalendarDays,
   QrCode,
   ScanLine,
   Bell,
@@ -15,7 +14,6 @@ import {
   Briefcase,
   FileText,
   Receipt,
-  Package,
   Sparkles,
   BarChart3,
   Settings,
@@ -27,6 +25,10 @@ import {
   Wifi,
   WifiOff,
   CheckSquare,
+  MessageSquare,
+  UserPlus,
+  User,
+  Check,
 } from 'lucide-react';
 import { useAuthStore } from '../store/authStore';
 import { api } from '../lib/api';
@@ -34,7 +36,9 @@ import { api } from '../lib/api';
 const SIDEBAR_ITEMS = [
   { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { to: '/contacts', label: 'Contacts', icon: Users },
-  { to: '/network', label: 'My Network', icon: Network },
+  { to: '/network?tab=search', label: 'Connection', icon: Network },
+  { to: '/network?tab=messages', label: 'Messages', icon: MessageSquare },
+  { to: '/network?tab=profile', label: 'Profile', icon: User },
   { to: '/qr-scanner', label: 'QR Scanner', icon: ScanLine },
   { to: '/my-qr', label: 'My QR Code', icon: QrCode },
   { to: '/meetings', label: 'Meetings & Alarms', icon: BellRing },
@@ -54,8 +58,10 @@ export function AppLayout({ children }: { children: ReactNode }) {
   const isConnected = useAuthStore((s) => s.isConnected);
   const logout = useAuthStore((s) => s.logout);
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const [moreOpen, setMoreOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
+  const [reqOpen, setReqOpen] = useState(false);
 
   const { data: notifData } = useQuery({
     queryKey: ['notifications'],
@@ -63,8 +69,24 @@ export function AppLayout({ children }: { children: ReactNode }) {
     enabled: Boolean(user),
   });
 
+  const { data: netData } = useQuery({
+    queryKey: ['network'],
+    queryFn: () => api<{ receivedRequests: any[] }>('/network'),
+    enabled: Boolean(user),
+  });
+
+  const respondReqMut = useMutation({
+    mutationFn: ({ id, decision }: { id: string; decision: 'accept' | 'reject' }) =>
+      api(`/network/requests/${id}/respond`, { method: 'POST', body: JSON.stringify({ decision }) }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['network'] });
+      queryClient.invalidateQueries({ queryKey: ['notifications'] });
+    },
+  });
+
   const notifications = notifData?.notifications || [];
   const unreadCount = notifications.filter((n) => !n.is_read).length;
+  const receivedRequests = netData?.receivedRequests || [];
 
   const handleLogout = async () => {
     await api('/auth/logout', { method: 'POST' }).catch(() => {});
@@ -79,14 +101,14 @@ export function AppLayout({ children }: { children: ReactNode }) {
   return (
     <div className="min-h-screen flex bg-slate-50 text-slate-900">
       {/* Desktop Sidebar */}
-      <aside className="hidden lg:flex lg:flex-col lg:w-60 lg:fixed lg:inset-y-0 bg-white border-r border-slate-200/80 z-30">
+      <aside className="hidden lg:flex lg:flex-col lg:w-60 lg:fixed lg:inset-y-0 bg-white border-r border-slate-200 z-30">
         <div className="h-14 px-5 flex items-center gap-2.5 border-b border-slate-100">
-          <div className="h-8 w-8 rounded-xl bg-gradient-to-tr from-red-600 to-blue-700 text-white flex items-center justify-center font-extrabold text-sm shadow-sm">
+          <div className="h-8 w-8 rounded-xl bg-blue-700 border-2 border-red-600 text-white flex items-center justify-center font-extrabold text-sm">
             L
           </div>
           <div>
             <span className="font-bold text-slate-900 text-base tracking-tight">LinkWell</span>
-            <p className="text-[10px] text-blue-700 font-semibold leading-none tracking-wide">CRM & NETWORK</p>
+            <p className="text-[10px] text-red-600 font-bold leading-none tracking-wide">CRM & NETWORK</p>
           </div>
         </div>
 
@@ -100,7 +122,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
                 className={({ isActive }) =>
                   `flex items-center gap-3 px-3 py-2 rounded-xl text-[13.5px] font-medium transition ${
                     isActive
-                      ? 'bg-blue-50 text-blue-800 font-semibold'
+                      ? 'bg-blue-50 text-blue-700 font-semibold'
                       : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
                   }`
                 }
@@ -114,10 +136,10 @@ export function AppLayout({ children }: { children: ReactNode }) {
             <NavLink
               to="/admin"
               className={({ isActive }) =>
-                `flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition ${
+                `flex items-center gap-3 px-3 py-2 rounded-xl text-[13.5px] font-medium transition ${
                   isActive
-                    ? 'bg-blue-50 text-blue-800 font-semibold'
-                    : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                    ? 'bg-red-50 text-red-700 font-semibold'
+                    : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
                 }`
               }
             >
@@ -141,10 +163,10 @@ export function AppLayout({ children }: { children: ReactNode }) {
       {/* Main Content Wrapper */}
       <div className="flex-1 lg:pl-60 flex flex-col min-w-0 pb-20 lg:pb-6">
         {/* Top Bar */}
-        <header className="sticky top-0 z-20 h-14 bg-white/95 backdrop-blur border-b border-slate-200/80 px-4 lg:px-7 flex items-center justify-between gap-3">
+        <header className="sticky top-0 z-20 h-14 bg-white/95 backdrop-blur border-b border-slate-200 px-3 sm:px-4 lg:px-7 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 lg:hidden">
             <Link to="/dashboard" className="flex items-center gap-2">
-              <div className="h-7 w-7 rounded-lg bg-gradient-to-tr from-red-600 to-blue-700 text-white flex items-center justify-center font-bold text-xs">
+              <div className="h-7 w-7 rounded-lg bg-blue-700 border-2 border-red-600 text-white flex items-center justify-center font-bold text-xs">
                 L
               </div>
               <span className="font-bold text-base text-slate-900 tracking-tight">LinkWell</span>
@@ -153,17 +175,17 @@ export function AppLayout({ children }: { children: ReactNode }) {
 
           <div className="hidden lg:flex items-center gap-2 text-xs font-medium">
             {isConnected ? (
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-blue-50 text-blue-700 border border-blue-200">
                 <Wifi className="h-3.5 w-3.5" /> Live Sync Active
               </span>
             ) : (
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-200">
-                <WifiOff className="h-3.5 w-3.5" /> Reconnecting...
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 border border-slate-200">
+                <WifiOff className="h-3.5 w-3.5" /> Syncing
               </span>
             )}
           </div>
 
-          <div className="flex items-center gap-2 sm:gap-3">
+          <div className="flex items-center gap-1.5 sm:gap-2.5">
             <button
               type="button"
               onClick={triggerTestAlarm}
@@ -181,15 +203,83 @@ export function AppLayout({ children }: { children: ReactNode }) {
               <ScanLine className="h-5 w-5" />
             </Link>
 
+            {/* Header Connection Requests Option (with People's ID) */}
             <div className="relative">
               <button
                 type="button"
-                onClick={() => setNotifOpen(!notifOpen)}
+                onClick={() => { setReqOpen(!reqOpen); setNotifOpen(false); }}
                 className="relative p-2 rounded-xl bg-slate-100 hover:bg-blue-50 text-slate-700 hover:text-blue-700 transition cursor-pointer"
+                title="Connection Requests"
+              >
+                <UserPlus className="h-5 w-5" />
+                {receivedRequests.length > 0 && (
+                  <span className="absolute -top-1 -right-1 h-5 min-w-5 px-1 rounded-full bg-red-600 text-white text-[10px] font-bold flex items-center justify-center">
+                    {receivedRequests.length}
+                  </span>
+                )}
+              </button>
+
+              {reqOpen && (
+                <div className="absolute right-0 mt-2 w-80 bg-white rounded-2xl shadow-xl border border-slate-200 p-3 z-40">
+                  <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+                    <span className="font-semibold text-sm">Connection Requests</span>
+                    <button
+                      type="button"
+                      onClick={() => { setReqOpen(false); navigate('/network?tab=search'); }}
+                      className="text-xs text-blue-700 font-semibold hover:underline cursor-pointer"
+                    >
+                      Find People
+                    </button>
+                  </div>
+                  <div className="max-h-72 overflow-y-auto divide-y divide-slate-100">
+                    {receivedRequests.length === 0 ? (
+                      <p className="py-6 text-center text-xs text-slate-500">No pending connection requests</p>
+                    ) : (
+                      receivedRequests.map((r) => (
+                        <div key={r.id} className="py-2.5 flex items-center justify-between gap-2">
+                          <div className="min-w-0">
+                            <p className="text-xs font-bold text-slate-900 truncate">{r.sender_name}</p>
+                            <p className="text-[11px] text-blue-700 font-semibold truncate">
+                              {r.sender_username ? `@${r.sender_username}` : ''} {r.sender_user_code ? `• ${r.sender_user_code}` : ''}
+                            </p>
+                          </div>
+                          <div className="flex items-center gap-1 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => respondReqMut.mutate({ id: r.id, decision: 'accept' })}
+                              className="p-1.5 rounded-lg bg-blue-700 text-white hover:bg-blue-800 cursor-pointer"
+                              title="Accept"
+                            >
+                              <Check className="h-3.5 w-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => respondReqMut.mutate({ id: r.id, decision: 'reject' })}
+                              className="p-1.5 rounded-lg bg-red-50 text-red-600 hover:bg-red-100 cursor-pointer"
+                              title="Reject"
+                            >
+                              <X className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Notifications Bell */}
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => { setNotifOpen(!notifOpen); setReqOpen(false); }}
+                className="relative p-2 rounded-xl bg-slate-100 hover:bg-blue-50 text-slate-700 hover:text-blue-700 transition cursor-pointer"
+                title="Notifications"
               >
                 <Bell className="h-5 w-5" />
                 {unreadCount > 0 && (
-                  <span className="absolute -top-1 -right-1 h-5 min-w-5 px-1 rounded-full bg-gradient-to-tr from-red-600 to-blue-700 text-white text-[10px] font-bold flex items-center justify-center">
+                  <span className="absolute -top-1 -right-1 h-5 min-w-5 px-1 rounded-full bg-blue-700 text-white text-[10px] font-bold flex items-center justify-center">
                     {unreadCount}
                   </span>
                 )}
@@ -238,15 +328,25 @@ export function AppLayout({ children }: { children: ReactNode }) {
 
             <Link
               to="/settings"
-              className="flex items-center gap-2 pl-1.5 pr-2.5 py-1 rounded-full bg-slate-100 hover:bg-slate-200 transition"
+              className="hidden sm:flex items-center gap-2 pl-1.5 pr-2.5 py-1 rounded-full bg-slate-100 hover:bg-slate-200 transition"
             >
-              <div className="h-7 w-7 rounded-full bg-gradient-to-tr from-red-600 to-blue-700 text-white text-xs font-bold flex items-center justify-center">
+              <div className="h-7 w-7 rounded-full bg-blue-700 text-white text-xs font-bold flex items-center justify-center">
                 {user?.full_name?.charAt(0)?.toUpperCase() || 'U'}
               </div>
               <span className="hidden md:inline text-xs font-semibold text-slate-800 max-w-[120px] truncate">
                 {user?.username ? `@${user.username}` : user?.full_name}
               </span>
             </Link>
+
+            {/* More Menu Swapped to Header */}
+            <button
+              type="button"
+              onClick={() => setMoreOpen(true)}
+              className="lg:hidden p-2 rounded-xl bg-slate-100 hover:bg-blue-50 text-slate-700 hover:text-blue-700 transition cursor-pointer"
+              title="More Modules"
+            >
+              <Menu className="h-5 w-5" />
+            </button>
           </div>
         </header>
 
@@ -254,7 +354,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
         <main className="flex-1 p-4 lg:p-8 max-w-7xl w-full mx-auto">{children}</main>
       </div>
 
-      {/* Mobile 5-Item Bottom Navigation */}
+      {/* Mobile 5-Item Bottom Navigation: Home, Connection, Add, Message, Profile */}
       <nav className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t border-slate-200 h-16 px-1 grid grid-cols-5 items-center">
         <NavLink
           to="/dashboard"
@@ -269,7 +369,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
         </NavLink>
 
         <NavLink
-          to="/network"
+          to="/network?tab=search"
           className={({ isActive }) =>
             `flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium py-1 rounded-xl ${
               isActive ? 'text-blue-700 font-semibold' : 'text-slate-500'
@@ -277,42 +377,45 @@ export function AppLayout({ children }: { children: ReactNode }) {
           }
         >
           <Network className="h-5 w-5 shrink-0" />
-          <span>Network</span>
+          <span>Connection</span>
         </NavLink>
 
         <NavLink
           to="/contacts?add=1"
           className="flex flex-col items-center justify-center -mt-4"
         >
-          <div className="h-12 w-12 rounded-2xl bg-gradient-to-tr from-red-600 to-blue-700 text-white shadow-lg flex items-center justify-center">
+          <div className="h-12 w-12 rounded-2xl bg-red-600 text-white shadow-lg flex items-center justify-center">
             <Plus className="h-6 w-6" />
           </div>
-          <span className="text-[10px] font-semibold text-blue-800 mt-0.5">Add</span>
+          <span className="text-[10px] font-semibold text-red-600 mt-0.5">Add</span>
         </NavLink>
 
         <NavLink
-          to="/leads"
+          to="/network?tab=messages"
           className={({ isActive }) =>
             `flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium py-1 rounded-xl ${
               isActive ? 'text-blue-700 font-semibold' : 'text-slate-500'
             }`
           }
         >
-          <TrendingUp className="h-5 w-5 shrink-0" />
-          <span>Leads</span>
+          <MessageSquare className="h-5 w-5 shrink-0" />
+          <span>Message</span>
         </NavLink>
 
-        <button
-          type="button"
-          onClick={() => setMoreOpen(true)}
-          className="flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium py-1 rounded-xl text-slate-500"
+        <NavLink
+          to="/network?tab=profile"
+          className={({ isActive }) =>
+            `flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium py-1 rounded-xl ${
+              isActive ? 'text-blue-700 font-semibold' : 'text-slate-500'
+            }`
+          }
         >
-          <Menu className="h-5 w-5 shrink-0" />
-          <span>More</span>
-        </button>
+          <User className="h-5 w-5 shrink-0" />
+          <span>Profile</span>
+        </NavLink>
       </nav>
 
-      {/* Mobile More Drawer */}
+      {/* More Modules Drawer (opened from Header) */}
       {moreOpen && (
         <div className="lg:hidden fixed inset-0 z-50 bg-slate-900/50 flex items-end">
           <div className="w-full bg-white rounded-t-3xl p-5 max-h-[85vh] overflow-y-auto">
@@ -345,7 +448,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
                 <Link
                   to="/admin"
                   onClick={() => setMoreOpen(false)}
-                  className="flex flex-col items-center gap-1.5 p-3 rounded-2xl bg-blue-50 text-blue-800 text-center"
+                  className="flex flex-col items-center gap-1.5 p-3 rounded-2xl bg-red-50 text-red-700 text-center"
                 >
                   <Shield className="h-5 w-5" />
                   <span className="text-xs font-medium">Admin</span>

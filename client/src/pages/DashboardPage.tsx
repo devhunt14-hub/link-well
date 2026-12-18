@@ -55,7 +55,7 @@ export function DashboardPage() {
   return (
     <div className="space-y-5">
       {/* Unique Red-Blue-White User Greeting Banner */}
-      <div className="rounded-2xl bg-gradient-to-r from-red-600 via-blue-700 to-blue-900 text-white p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-sm">
+      <div className="rounded-2xl bg-blue-700 text-white p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-sm">
         <div>
           <p className="text-[11px] font-bold uppercase tracking-wider text-blue-100">
             {user?.username ? `@${user.username}` : 'LinkWell Member'} {user?.user_code ? `• ${user.user_code}` : ''}

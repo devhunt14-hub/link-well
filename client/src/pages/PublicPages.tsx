@@ -113,7 +113,7 @@ export function PublicQrProfilePage() {
         ) : (
           <>
             <div className="text-center space-y-2">
-              <div className="h-20 w-20 rounded-2xl bg-gradient-to-tr from-red-600 to-blue-700 text-white text-3xl font-bold flex items-center justify-center mx-auto">
+              <div className="h-20 w-20 rounded-2xl bg-blue-700 text-white text-3xl font-bold flex items-center justify-center mx-auto">
                 {profile.name?.charAt(0)?.toUpperCase()}
               </div>
               <h1 className="text-2xl font-bold text-slate-900">{profile.name}</h1>

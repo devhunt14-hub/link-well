@@ -60,7 +60,8 @@ router.get('/', requireAuth, async (req: Request, res: Response) => {
       [userId]
     ),
     queryAll(
-      `SELECT cr.*, u.full_name as sender_name, bp.business_name as sender_business, up.designation as sender_designation
+      `SELECT cr.*, u.full_name as sender_name, u.username as sender_username, u.user_code as sender_user_code,
+              bp.business_name as sender_business, up.designation as sender_designation, up.avatar_url as sender_avatar
        FROM connection_requests cr
        JOIN users u ON u.id = cr.sender_id
        LEFT JOIN business_profiles bp ON bp.user_id = u.id
@@ -81,6 +82,93 @@ router.get('/', requireAuth, async (req: Request, res: Response) => {
   ]);
 
   res.json({ connections, sentRequests, receivedRequests, rejectedRequests });
+});
+
+router.get('/conversations', requireAuth, async (req: Request, res: Response) => {
+  const userId = req.user!.id;
+  const connections = await queryAll<any>(
+    `SELECT c.id, c.connected_user_id, u.full_name, u.username, u.user_code, up.avatar_url, up.designation, up.bio, bp.business_name
+     FROM connections c
+     JOIN users u ON u.id = c.connected_user_id
+     LEFT JOIN user_profiles up ON up.user_id = u.id
+     LEFT JOIN business_profiles bp ON bp.user_id = u.id
+     WHERE c.user_id = ?`,
+    [userId]
+  );
+
+  const allMsgs = await queryAll<any>(
+    `SELECT * FROM connection_messages
+     WHERE sender_id = ? OR recipient_id = ?
+     ORDER BY created_at DESC`,
+    [userId, userId]
+  );
+
+  const latestByUser = new Map<string, any>();
+  for (const m of allMsgs) {
+    const otherId = m.sender_id === userId ? m.recipient_id : m.sender_id;
+    if (!latestByUser.has(otherId)) {
+      latestByUser.set(otherId, m);
+    }
+  }
+
+  const recentConversations: any[] = [];
+  const suggestions: any[] = [];
+
+  for (const conn of connections) {
+    const lastMsg = latestByUser.get(conn.connected_user_id);
+    if (lastMsg) {
+      recentConversations.push({ ...conn, lastMessage: lastMsg });
+    } else {
+      suggestions.push(conn);
+    }
+  }
+
+  recentConversations.sort((a, b) =>
+    String(b.lastMessage.created_at).localeCompare(String(a.lastMessage.created_at))
+  );
+
+  res.json({
+    recentConversations,
+    suggestions: suggestions.length > 0 ? suggestions : connections.slice(0, 6),
+  });
+});
+
+router.get('/profile/:targetId', requireAuth, async (req: Request, res: Response) => {
+  const viewerId = req.user!.id;
+  const targetId = String(req.params.targetId) === 'me' ? viewerId : String(req.params.targetId);
+
+  const profile = await queryOne<any>(
+    `SELECT u.id, u.full_name, u.username, u.user_code,
+            up.designation, up.bio, up.avatar_url, up.city,
+            bp.business_name, bp.business_category, bp.website, bp.services_offered
+     FROM users u
+     LEFT JOIN user_profiles up ON up.user_id = u.id
+     LEFT JOIN business_profiles bp ON bp.user_id = u.id
+     WHERE u.id = ?`,
+    [targetId]
+  );
+  if (!profile) {
+    res.status(404).json({ error: 'Profile not found' });
+    return;
+  }
+
+  const [followersRow, followingRow, connRow, pendingRow] = await Promise.all([
+    queryOne<{ cnt: number }>(`SELECT COUNT(*) as cnt FROM connections WHERE connected_user_id = ?`, [targetId]),
+    queryOne<{ cnt: number }>(`SELECT COUNT(*) as cnt FROM connections WHERE user_id = ?`, [targetId]),
+    queryOne<{ id: string }>(`SELECT id FROM connections WHERE user_id = ? AND connected_user_id = ?`, [viewerId, targetId]),
+    queryOne<{ id: string }>(`SELECT id FROM connection_requests WHERE sender_id = ? AND recipient_id = ? AND status = 'pending'`, [viewerId, targetId]),
+  ]);
+
+  res.json({
+    profile: {
+      ...profile,
+      followersCount: Number(followersRow?.cnt ?? 0),
+      followingCount: Number(followingRow?.cnt ?? 0),
+      connectionId: connRow?.id || null,
+      isConnected: Boolean(connRow),
+      hasPendingRequest: Boolean(pendingRow),
+    },
+  });
 });
 
 // Instagram-style user search & related users discovery

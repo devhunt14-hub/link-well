@@ -26,7 +26,7 @@
   }
 
   .btn-primary {
-    background: linear-gradient(135deg, #dc2626 0%, #1d4ed8 100%);
+    background-color: #1d4ed8;
     color: #ffffff;
     border-radius: 10px;
     font-weight: 600;
@@ -34,11 +34,11 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    transition: opacity 0.15s ease, transform 0.1s ease;
+    transition: background-color 0.15s ease, transform 0.1s ease;
   }
 
   .btn-primary:hover {
-    opacity: 0.94;
+    background-color: #1e40af;
   }
 
   .btn-primary:active {
@@ -64,7 +64,7 @@
   }
 
   .ig-ring {
-    background: linear-gradient(45deg, #dc2626, #ef4444, #2563eb);
+    border: 2px solid #dc2626;
     padding: 2px;
     border-radius: 9999px;
   }
@@ -90,7 +90,7 @@
     transform: translateY(0px) scale(1);
   }
   50% {
-    transform: translateY(-14px) scale(1.04);
+    transform: translateY(-10px) scale(1.03);
   }
 }
 
@@ -126,4 +126,3 @@
 .animate-orbit {
   animation: orbitSpin 22s linear infinite;
 }
-

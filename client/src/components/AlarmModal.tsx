@@ -71,7 +71,7 @@ export function AlarmModal() {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/70 backdrop-blur-sm p-4">
       <div className="w-full max-w-md rounded-2xl bg-white shadow-2xl border-2 border-blue-600 overflow-hidden animate-in fade-in zoom-in-95 duration-200">
-        <div className="bg-gradient-to-tr from-red-600 to-blue-700 text-white px-6 py-5 flex items-center gap-3">
+        <div className="bg-blue-700 text-white px-6 py-5 flex items-center gap-3">
           <div className="h-12 w-12 rounded-2xl bg-white/15 flex items-center justify-center animate-bounce">
             <BellRing className="h-7 w-7 text-white" />
           </div>
@@ -127,7 +127,7 @@ export function AlarmModal() {
                   onClick={() => setSelectedSnooze(m)}
                   className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition ${
                     selectedSnooze === m
-                      ? 'bg-gradient-to-tr from-red-600 to-blue-700 text-white border-blue-700'
+                      ? 'bg-blue-700 text-white border-blue-700'
                       : 'bg-white text-slate-700 border-slate-200 hover:border-blue-300'
                   }`}
                 >

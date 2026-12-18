@@ -78,14 +78,32 @@ function AppRoutes() {
   if (showSplash || bootstrapping) {
     return (
       <div className="lw-boot-splash">
-        <div className="lw-boot-logo">L</div>
-        <div style={{ marginTop: 14, fontWeight: 800, fontSize: 20, color: '#0f172a', letterSpacing: '-0.02em' }}>
-          LinkWell
+        <div style={{ height: 24 }} />
+        <div className="lw-boot-center">
+          <div className="lw-boot-logo">L</div>
+          <div style={{ marginTop: 14, fontWeight: 800, fontSize: 20, color: '#0f172a', letterSpacing: '-0.02em' }}>
+            LinkWell
+          </div>
+          <p style={{ marginTop: 4, fontSize: 12, color: '#64748b', fontWeight: 500 }}>
+            Every Connection Counts.
+          </p>
+          <div className="lw-boot-bar"><div /></div>
         </div>
-        <p style={{ marginTop: 4, fontSize: 12, color: '#64748b', fontWeight: 500 }}>
-          Every Connection Counts.
-        </p>
-        <div className="lw-boot-bar"><div /></div>
+        <div className="lw-from-brand">
+          <span style={{ fontSize: 11, fontWeight: 600, color: '#64748b', letterSpacing: '0.06em', textTransform: 'uppercase' }}>
+            from
+          </span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <svg width="24" height="24" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <rect width="32" height="32" rx="8" fill="#DC2626" />
+              <path d="M8 10H24V13.5H17.8V23H14.2V13.5H8V10Z" fill="white" />
+              <circle cx="22.5" cy="21" r="2.5" fill="#1D4ED8" />
+            </svg>
+            <span style={{ fontSize: 15, fontWeight: 800, color: '#1d4ed8', letterSpacing: '-0.02em' }}>
+              Techkey Monk
+            </span>
+          </div>
+        </div>
       </div>
     );
   }

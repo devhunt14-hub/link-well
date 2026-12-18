@@ -19,7 +19,7 @@ export function LandingPage() {
       <header className="bg-white border-b border-slate-200 sticky top-0 z-30">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
           <Link to="/" className="flex items-center gap-2.5">
-            <div className="h-9 w-9 rounded-xl bg-gradient-to-tr from-red-600 to-blue-700 text-white flex items-center justify-center font-extrabold text-lg">
+            <div className="h-9 w-9 rounded-xl bg-blue-700 text-white flex items-center justify-center font-extrabold text-lg">
               L
             </div>
             <span className="font-bold text-xl tracking-tight">LinkWell</span>
@@ -101,7 +101,7 @@ export function LandingPage() {
       </section>
 
       {/* Mobile First Banner */}
-      <section className="bg-gradient-to-tr from-red-600 to-blue-700 text-white py-14">
+      <section className="bg-blue-700 text-white py-14">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 flex flex-col md:flex-row items-center justify-between gap-6">
           <div>
             <div className="inline-flex items-center gap-2 text-blue-200 text-xs font-semibold uppercase mb-2">

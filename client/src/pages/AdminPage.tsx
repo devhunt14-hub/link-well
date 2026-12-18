@@ -113,7 +113,7 @@ export function AdminPage() {
     <div className="space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <div className="h-10 w-10 rounded-xl bg-gradient-to-tr from-red-600 to-blue-700 text-white flex items-center justify-center shrink-0">
+          <div className="h-10 w-10 rounded-xl bg-blue-700 text-white flex items-center justify-center shrink-0">
             <Shield className="h-5 w-5" />
           </div>
           <div>
@@ -138,7 +138,7 @@ export function AdminPage() {
               type="button"
               onClick={() => { setTab(t.key as any); setError(''); }}
               className={`px-4 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition ${
-                tab === t.key ? 'bg-gradient-to-tr from-red-600 to-blue-700 text-white' : 'bg-white border border-slate-200 text-slate-700 hover:border-blue-300'
+                tab === t.key ? 'bg-blue-700 text-white' : 'bg-white border border-slate-200 text-slate-700 hover:border-blue-300'
               }`}
             >
               <Icon className="h-3.5 w-3.5" /> {t.label}
