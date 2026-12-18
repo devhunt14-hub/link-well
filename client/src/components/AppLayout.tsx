@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Html5Qrcode } from 'html5-qrcode';
 import {
   ArrowLeft,
+  ArrowRight,
   Camera,
   LayoutDashboard,
   Users,
@@ -340,6 +341,11 @@ export function AppLayout({ children }: { children: ReactNode }) {
     <div
       className="min-h-screen flex bg-slate-50 text-slate-900"
       onTouchStart={(e) => {
+        const target = e.target as HTMLElement | null;
+        if (target?.closest('input, textarea, select, [data-no-swipe], .overflow-x-auto')) {
+          swipeStartRef.current = null;
+          return;
+        }
         const t = e.touches[0];
         if (t) swipeStartRef.current = { x: t.clientX, y: t.clientY };
       }}
@@ -350,11 +356,12 @@ export function AppLayout({ children }: { children: ReactNode }) {
         if (!start || !t) return;
         const dx = t.clientX - start.x;
         const dy = t.clientY - start.y;
-        if (Math.abs(dy) > 65) return;
-        if (start.x <= 42 && dx > 75) {
-          navigate(-1);
-        } else if (start.x >= window.innerWidth - 42 && dx < -75) {
-          navigate(1);
+        if (Math.abs(dx) > 85 && Math.abs(dx) > Math.abs(dy) * 1.8) {
+          if (dx > 0) {
+            navigate(-1);
+          } else {
+            navigate(1);
+          }
         }
       }}
     >
@@ -432,18 +439,26 @@ export function AppLayout({ children }: { children: ReactNode }) {
       <div className="flex-1 lg:pl-60 flex flex-col min-w-0 pb-20 lg:pb-6">
         {/* Top Bar */}
         <header className="sticky top-0 z-20 h-14 bg-white/95 backdrop-blur border-b border-slate-200 px-3 sm:px-4 lg:px-7 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 lg:hidden">
-            {location.pathname !== '/dashboard' && (
-              <button
-                type="button"
-                onClick={() => navigate(-1)}
-                className="p-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer"
-                aria-label="Go back"
-              >
-                <ArrowLeft className="h-4 w-4" />
-              </button>
-            )}
-            <Link to="/dashboard" className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 lg:hidden">
+            <button
+              type="button"
+              onClick={() => navigate(-1)}
+              className="p-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer"
+              aria-label="Go back"
+              title="Back"
+            >
+              <ArrowLeft className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate(1)}
+              className="p-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer"
+              aria-label="Go forward"
+              title="Forward"
+            >
+              <ArrowRight className="h-4 w-4" />
+            </button>
+            <Link to="/dashboard" className="flex items-center gap-1.5 ml-0.5">
               <div className="h-7 w-7 rounded-lg bg-blue-700 border-2 border-red-600 text-white flex items-center justify-center font-bold text-xs">
                 L
               </div>
@@ -451,17 +466,25 @@ export function AppLayout({ children }: { children: ReactNode }) {
             </Link>
           </div>
 
-          <div className="hidden lg:flex items-center gap-2 text-xs font-medium">
-            {location.pathname !== '/dashboard' && (
-              <button
-                type="button"
-                onClick={() => navigate(-1)}
-                className="p-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer mr-1"
-                aria-label="Go back"
-              >
-                <ArrowLeft className="h-4 w-4" />
-              </button>
-            )}
+          <div className="hidden lg:flex items-center gap-1.5 text-xs font-medium">
+            <button
+              type="button"
+              onClick={() => navigate(-1)}
+              className="p-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer"
+              aria-label="Go back"
+              title="Back"
+            >
+              <ArrowLeft className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate(1)}
+              className="p-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer mr-1"
+              aria-label="Go forward"
+              title="Forward"
+            >
+              <ArrowRight className="h-4 w-4" />
+            </button>
             {isConnected ? (
               <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-blue-50 text-blue-700 border border-blue-200">
                 <Wifi className="h-3.5 w-3.5" /> Live Sync Active
