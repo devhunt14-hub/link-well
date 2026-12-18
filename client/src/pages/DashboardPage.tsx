@@ -17,8 +17,10 @@ import {
   BellRing,
 } from 'lucide-react';
 import { api } from '../lib/api';
+import { useAuthStore } from '../store/authStore';
 
 export function DashboardPage() {
+  const user = useAuthStore((s) => s.user);
   const { data, isLoading } = useQuery({
     queryKey: ['dashboard'],
     queryFn: () => api<{ stats: any; sections: any }>('/dashboard'),
@@ -52,10 +54,24 @@ export function DashboardPage() {
 
   return (
     <div className="space-y-5">
-      <div className="flex items-center justify-between gap-2">
+      {/* Unique Red-Blue-White User Greeting Banner */}
+      <div className="rounded-2xl bg-gradient-to-r from-red-600 via-blue-700 to-blue-900 text-white p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-sm">
         <div>
-          <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">Dashboard</h1>
-          <p className="text-xs text-slate-500">Every Connection Counts. Every Opportunity Matters.</p>
+          <p className="text-[11px] font-bold uppercase tracking-wider text-blue-100">
+            {user?.username ? `@${user.username}` : 'LinkWell Member'} {user?.user_code ? `• ${user.user_code}` : ''}
+          </p>
+          <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight mt-0.5">
+            Welcome back, {user?.full_name?.split(' ')[0] || 'Founder'}
+          </h1>
+          <p className="text-xs text-blue-100 mt-0.5">Every Connection Counts. Every Opportunity Matters.</p>
+        </div>
+        <div className="flex items-center gap-2 shrink-0">
+          <Link to="/contacts?add=1" className="px-4 py-2 rounded-xl bg-white text-blue-800 hover:bg-blue-50 text-xs font-bold inline-flex items-center gap-1.5">
+            <UserPlus className="h-3.5 w-3.5" /> Add Contact
+          </Link>
+          <Link to="/my-qr" className="px-4 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold inline-flex items-center gap-1.5">
+            <QrCode className="h-3.5 w-3.5" /> My QR
+          </Link>
         </div>
       </div>
 

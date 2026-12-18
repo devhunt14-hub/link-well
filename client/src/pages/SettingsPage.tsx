@@ -140,21 +140,29 @@ export function SettingsPage() {
       {errorMsg && <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm font-semibold">{errorMsg}</div>}
 
       {tab === 'account' && (
-        <form onSubmit={(e) => saveSection(e, 'account', account)} className="card p-6 space-y-5">
-          <div className="flex flex-col sm:flex-row sm:items-center gap-5 pb-5 border-b border-slate-100">
-            <div className="ig-ring self-start shrink-0">
-              <div className="relative h-20 w-20 rounded-full bg-blue-100 text-blue-800 flex items-center justify-center font-bold text-2xl overflow-hidden border-2 border-white">
-                {account.avatar_url ? (
-                  <img src={account.avatar_url} alt="Profile" className="h-full w-full object-cover" />
-                ) : (
-                  account.full_name?.charAt(0)?.toUpperCase() || 'U'
-                )}
+        <form onSubmit={(e) => saveSection(e, 'account', account)} className="card overflow-hidden">
+          {/* Unique Red-Blue-White Profile Cover Banner */}
+          <div className="h-24 bg-gradient-to-r from-red-600 via-blue-700 to-blue-900 relative" />
+          <div className="px-6 pb-6 space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 -mt-10 pb-4 border-b border-slate-100">
+              <div className="flex items-end gap-4">
+                <div className="ig-ring shrink-0 shadow-lg">
+                  <div className="relative h-20 w-20 rounded-full bg-white text-blue-800 flex items-center justify-center font-bold text-2xl overflow-hidden border-2 border-white">
+                    {account.avatar_url ? (
+                      <img src={account.avatar_url} alt="Profile" className="h-full w-full object-cover" />
+                    ) : (
+                      account.full_name?.charAt(0)?.toUpperCase() || 'U'
+                    )}
+                  </div>
+                </div>
+                <div className="pb-1">
+                  <h2 className="font-bold text-lg text-slate-900 leading-tight">{account.full_name || 'Your Profile'}</h2>
+                  <p className="text-xs font-semibold text-blue-700">@{account.username || 'username'}</p>
+                </div>
               </div>
-            </div>
-            <div className="space-y-1.5">
               <div className="flex flex-wrap items-center gap-2">
                 <label className="px-3.5 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-800 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer">
-                  <Camera className="h-3.5 w-3.5" /> Upload Profile Photo
+                  <Camera className="h-3.5 w-3.5" /> Change Photo
                   <input type="file" accept="image/*" className="hidden" onChange={(e) => e.target.files?.[0] && void handleAvatarUpload(e.target.files[0])} />
                 </label>
                 {account.user_code && (
@@ -170,9 +178,7 @@ export function SettingsPage() {
                   </button>
                 )}
               </div>
-              <p className="text-xs text-slate-500">Share your <strong>@{account.username || 'username'}</strong> or User ID so others can find and connect with you.</p>
             </div>
-          </div>
 
           <div className="grid sm:grid-cols-2 gap-4">
             <div>
@@ -209,6 +215,7 @@ export function SettingsPage() {
             </div>
           </div>
           <button type="submit" className="btn-primary px-5 py-2.5 text-sm inline-flex items-center gap-1.5 cursor-pointer"><Save className="h-4 w-4" /> Save Profile</button>
+          </div>
         </form>
       )}
 
