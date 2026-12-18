@@ -1,8 +1,94 @@
-import { FormEvent, useState } from 'react';
+import { FormEvent, ReactNode, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../lib/api';
 import { useAuthStore } from '../store/authStore';
-import { ArrowRight, Eye, EyeOff, Lock, Mail, Phone, Sparkles, User } from 'lucide-react';
+import { ArrowRight, BellRing, Eye, EyeOff, Lock, Mail, Phone, QrCode, Sparkles, TrendingUp, User } from 'lucide-react';
+
+function AuthSplitShell({ children }: { children: ReactNode }) {
+  return (
+    <div className="min-h-screen bg-white lg:grid lg:grid-cols-2">
+      {/* Left Desktop Showcase Panel (Instagram-inspired 50/50 split in Red-Blue-White) */}
+      <div className="hidden lg:flex flex-col justify-between p-10 xl:p-14 bg-slate-50 border-r border-slate-200 relative overflow-hidden">
+        <div className="pointer-events-none absolute -top-24 -left-24 h-80 w-80 rounded-full bg-red-500/10 blur-3xl animate-float-slow" />
+        <div className="pointer-events-none absolute -bottom-24 -right-24 h-96 w-96 rounded-full bg-blue-600/10 blur-3xl animate-float-slow" style={{ animationDelay: '2s' }} />
+
+        {/* Top-left Logo */}
+        <div className="relative z-10 flex items-center gap-2.5 animate-fade-up">
+          <div className="h-10 w-10 rounded-xl bg-gradient-to-tr from-red-600 to-blue-700 text-white flex items-center justify-center font-extrabold text-xl shadow-md shadow-blue-600/20">
+            L
+          </div>
+          <span className="font-bold text-xl text-slate-900 tracking-tight">LinkWell</span>
+        </div>
+
+        {/* Center Headline + Layered Fanned Cards */}
+        <div className="relative z-10 my-auto flex flex-col items-center text-center max-w-lg mx-auto space-y-8">
+          <h2 className="text-3xl xl:text-4xl font-extrabold text-slate-900 leading-tight tracking-tight animate-fade-up-d1">
+            Grow every connection into{' '}
+            <span className="bg-gradient-to-r from-red-600 to-blue-700 bg-clip-text text-transparent">
+              real business.
+            </span>
+          </h2>
+
+          {/* Fanned 3-Card Visual Collage */}
+          <div className="relative h-64 w-80 flex items-center justify-center animate-fade-up-d2">
+            {/* Left Tilted Card: Smart QR */}
+            <div className="absolute left-2 top-6 w-40 h-52 rounded-3xl bg-white border border-slate-200 shadow-lg p-4 -rotate-12 flex flex-col justify-between transition-transform hover:-rotate-6">
+              <div className="h-9 w-9 rounded-xl bg-red-50 text-red-600 flex items-center justify-center">
+                <QrCode className="h-5 w-5" />
+              </div>
+              <div className="text-left">
+                <p className="text-[10px] font-bold uppercase text-red-600">Smart QR</p>
+                <p className="text-xs font-bold text-slate-900 mt-0.5">Instant Connect</p>
+                <p className="text-[11px] text-slate-500">Scan & save in 1 tap</p>
+              </div>
+            </div>
+
+            {/* Right Tilted Card: Lead Pipeline */}
+            <div className="absolute right-2 top-6 w-40 h-52 rounded-3xl bg-white border border-slate-200 shadow-lg p-4 rotate-12 flex flex-col justify-between transition-transform hover:rotate-6">
+              <div className="h-9 w-9 rounded-xl bg-blue-50 text-blue-700 flex items-center justify-center ml-auto">
+                <TrendingUp className="h-5 w-5" />
+              </div>
+              <div className="text-left">
+                <p className="text-[10px] font-bold uppercase text-blue-700">CRM Pipeline</p>
+                <p className="text-xs font-bold text-slate-900 mt-0.5">Quote to Invoice</p>
+                <p className="text-[11px] text-slate-500">Convert deals faster</p>
+              </div>
+            </div>
+
+            {/* Center Front Card: Meeting Alarm */}
+            <div className="relative z-10 w-44 h-56 rounded-3xl bg-gradient-to-b from-blue-700 to-blue-900 text-white shadow-2xl shadow-blue-900/25 p-4 flex flex-col justify-between animate-float-slow">
+              <div className="flex items-center justify-between">
+                <span className="px-2 py-0.5 rounded-full bg-red-600 text-[10px] font-bold uppercase">Live</span>
+                <BellRing className="h-5 w-5 text-blue-100" />
+              </div>
+              <div className="text-left space-y-1">
+                <p className="text-[11px] text-blue-200 font-medium">10:00 AM Meeting</p>
+                <p className="text-sm font-extrabold leading-snug">Rajesh Textiles</p>
+                <p className="text-[11px] text-blue-100">Ecommerce Proposal</p>
+              </div>
+              <div className="py-1.5 rounded-xl bg-white/15 text-[11px] font-bold text-center">
+                Snooze • Dismiss
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <p className="relative z-10 text-xs text-slate-400 text-center">
+          Every Connection Counts. Every Opportunity Matters.
+        </p>
+      </div>
+
+      {/* Right Auth Column */}
+      <div className="relative flex flex-col justify-center items-center p-5 sm:p-10 bg-white overflow-hidden">
+        <div className="lg:hidden pointer-events-none absolute -top-20 -left-20 h-64 w-64 rounded-full bg-red-500/10 blur-3xl animate-float-slow" />
+        <div className="lg:hidden pointer-events-none absolute -bottom-20 -right-20 h-64 w-64 rounded-full bg-blue-600/10 blur-3xl animate-float-slow" />
+        <div className="relative z-10 w-full max-w-[380px] space-y-6 animate-fade-up">
+          {children}
+        </div>
+      </div>
+    </div>
+  );
+}
 
 export function LoginPage() {
   const [email, setEmail] = useState('');
@@ -36,112 +122,89 @@ export function LoginPage() {
   };
 
   return (
-    <div className="relative min-h-screen bg-slate-50 flex flex-col justify-center items-center p-4 overflow-hidden">
-      {/* Animated Door7-Inspired Geometric & Orbital Backdrop (Red / Blue / White) */}
-      <div className="pointer-events-none absolute inset-0 overflow-hidden">
-        <div className="animate-float-slow absolute -top-24 -left-24 h-80 w-80 rounded-full bg-red-500/15 blur-3xl" />
-        <div className="animate-float-slow absolute -bottom-28 -right-24 h-96 w-96 rounded-full bg-blue-600/15 blur-3xl" style={{ animationDelay: '2.5s' }} />
-        <div className="animate-orbit absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 h-[540px] w-[540px] rounded-full border border-dashed border-blue-200/70" />
-        <div className="animate-orbit absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 h-[400px] w-[400px] rounded-full border border-red-200/60" style={{ animationDirection: 'reverse', animationDuration: '30s' }} />
+    <AuthSplitShell>
+      {/* Mobile Brand Header */}
+      <div className="flex flex-col items-center text-center space-y-2.5 animate-fade-up-d1">
+        <div className="lg:hidden relative">
+          <div className="animate-orbit absolute -inset-1.5 rounded-2xl border border-dashed border-red-400/60" />
+          <div className="relative h-14 w-14 rounded-2xl bg-gradient-to-tr from-red-600 to-blue-700 text-white flex items-center justify-center font-extrabold text-2xl shadow-lg shadow-blue-600/20">
+            L
+          </div>
+        </div>
+        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 border border-blue-100 text-[11px] font-bold uppercase tracking-wider text-blue-700">
+          <Sparkles className="h-3 w-3 text-red-600" /> Log into LinkWell
+        </span>
+        <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight">Welcome Back</h1>
       </div>
 
-      {/* Main Auth Card */}
-      <div className="relative z-10 w-full max-w-[420px] bg-white/95 backdrop-blur-md border border-slate-200/90 rounded-[28px] shadow-[0_20px_60px_-15px_rgba(29,78,216,0.18)] p-7 sm:p-8 space-y-6 animate-fade-up">
-        {/* Top Brand Emblem */}
-        <div className="flex flex-col items-center text-center space-y-3 animate-fade-up-d1">
-          <div className="relative">
-            <div className="animate-orbit absolute -inset-1.5 rounded-2xl border border-dashed border-red-400/60" />
-            <div className="relative h-14 w-14 rounded-2xl bg-gradient-to-tr from-red-600 to-blue-700 text-white flex items-center justify-center font-extrabold text-2xl shadow-lg shadow-blue-600/25">
-              L
-            </div>
-          </div>
+      {error && (
+        <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs font-medium text-red-700 animate-fade-up">
+          {error}
+        </div>
+      )}
 
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 border border-blue-100 text-[11px] font-bold uppercase tracking-wider text-blue-700">
-            <Sparkles className="h-3 w-3 text-red-600" /> LinkWell Network
-          </span>
-
-          <div>
-            <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight">Welcome Back</h1>
-            <p className="text-xs text-slate-500 mt-1">Every Connection Counts. Every Opportunity Matters.</p>
+      <form onSubmit={handleSubmit} className="space-y-4 animate-fade-up-d2">
+        <div>
+          <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">
+            Username or Email
+          </label>
+          <div className="relative group">
+            <Mail className="h-4 w-4 text-slate-400 group-focus-within:text-blue-600 transition-colors absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="text"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              className="input-field pl-10 py-3 rounded-2xl bg-slate-50 focus:bg-white"
+              placeholder="admin or you@company.com"
+            />
           </div>
         </div>
 
-        {/* Sleek Pill Mode Switcher */}
-        <div className="grid grid-cols-2 p-1 rounded-2xl bg-slate-100 border border-slate-200/80 animate-fade-up-d1">
-          <span className="py-2 rounded-xl bg-white text-slate-900 shadow-xs text-xs font-bold text-center">
-            Sign In
-          </span>
-          <Link to="/register" className="py-2 rounded-xl text-slate-500 hover:text-slate-900 text-xs font-semibold text-center transition">
-            Create Account
-          </Link>
+        <div>
+          <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">
+            Password
+          </label>
+          <div className="relative group">
+            <Lock className="h-4 w-4 text-slate-400 group-focus-within:text-blue-600 transition-colors absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type={showPassword ? 'text' : 'password'}
+              required
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              className="input-field pl-10 pr-10 py-3 rounded-2xl bg-slate-50 focus:bg-white"
+              placeholder="••••••••"
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword(!showPassword)}
+              className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
+              aria-label="Toggle password visibility"
+            >
+              {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+            </button>
+          </div>
         </div>
 
-        {error && (
-          <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs font-medium text-red-700 animate-fade-up">
-            {error}
-          </div>
-        )}
+        <button
+          type="submit"
+          disabled={loading}
+          className="btn-primary w-full py-3.5 rounded-full text-sm font-bold shadow-md shadow-blue-600/20 flex items-center justify-center gap-2 cursor-pointer transition-transform hover:-translate-y-0.5"
+        >
+          {loading ? 'Signing in...' : <>Log in <ArrowRight className="h-4 w-4" /></>}
+        </button>
+      </form>
 
-        <form onSubmit={handleSubmit} className="space-y-4 animate-fade-up-d2">
-          <div>
-            <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">
-              Username or Email
-            </label>
-            <div className="relative group">
-              <Mail className="h-4 w-4 text-slate-400 group-focus-within:text-blue-600 transition-colors absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <input
-                type="text"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className="input-field pl-10 py-3 rounded-2xl bg-slate-50/70 focus:bg-white"
-                placeholder="admin or you@company.com"
-              />
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">
-              Password
-            </label>
-            <div className="relative group">
-              <Lock className="h-4 w-4 text-slate-400 group-focus-within:text-blue-600 transition-colors absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <input
-                type={showPassword ? 'text' : 'password'}
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="input-field pl-10 pr-10 py-3 rounded-2xl bg-slate-50/70 focus:bg-white"
-                placeholder="••••••••"
-              />
-              <button
-                type="button"
-                onClick={() => setShowPassword(!showPassword)}
-                className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
-                aria-label="Toggle password visibility"
-              >
-                {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-              </button>
-            </div>
-          </div>
-
-          <button
-            type="submit"
-            disabled={loading}
-            className="btn-primary w-full py-3.5 rounded-2xl text-sm font-bold shadow-lg shadow-blue-600/20 flex items-center justify-center gap-2 cursor-pointer transition-transform hover:-translate-y-0.5"
-          >
-            {loading ? 'Signing in...' : <>Sign In <ArrowRight className="h-4 w-4" /></>}
-          </button>
-        </form>
-
-        <p className="text-center text-xs text-slate-500 animate-fade-up-d3">
-          New to LinkWell?{' '}
-          <Link to="/register" className="text-blue-700 font-bold hover:underline">
-            Create an account
-          </Link>
-        </p>
+      <div className="pt-2 space-y-3 animate-fade-up-d3">
+        <div className="border-t border-slate-100" />
+        <Link
+          to="/register"
+          className="w-full py-3 rounded-full border border-blue-600 text-blue-700 hover:bg-blue-50 text-xs font-bold flex items-center justify-center transition"
+        >
+          Create new account
+        </Link>
       </div>
-    </div>
+    </AuthSplitShell>
   );
 }
 
@@ -181,79 +244,73 @@ export function RegisterPage() {
   };
 
   return (
-    <div className="relative min-h-screen bg-slate-50 flex flex-col justify-center items-center p-4 overflow-hidden">
-      <div className="pointer-events-none absolute inset-0 overflow-hidden">
-        <div className="animate-float-slow absolute -top-24 -right-24 h-80 w-80 rounded-full bg-blue-600/15 blur-3xl" />
-        <div className="animate-float-slow absolute -bottom-24 -left-24 h-80 w-80 rounded-full bg-red-500/15 blur-3xl" />
+    <AuthSplitShell>
+      <div className="text-center space-y-1.5">
+        <div className="lg:hidden inline-flex items-center gap-2 mb-1">
+          <div className="h-10 w-10 rounded-xl bg-gradient-to-tr from-red-600 to-blue-700 text-white flex items-center justify-center font-extrabold text-xl">L</div>
+          <span className="font-bold text-2xl text-slate-900">LinkWell</span>
+        </div>
+        <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight">Create new account</h1>
+        <p className="text-xs text-slate-500">Every Connection Counts. Every Opportunity Matters.</p>
       </div>
 
-      <div className="relative z-10 w-full max-w-[420px] bg-white/95 backdrop-blur-md border border-slate-200/90 rounded-[28px] shadow-[0_20px_60px_-15px_rgba(29,78,216,0.16)] p-7 space-y-5 animate-fade-up">
-        <div className="text-center">
-          <Link to="/" className="inline-flex items-center gap-2 mb-2">
-            <div className="h-10 w-10 rounded-xl bg-gradient-to-tr from-red-600 to-blue-700 text-white flex items-center justify-center font-extrabold text-xl">L</div>
-            <span className="font-bold text-2xl text-slate-900">LinkWell</span>
-          </Link>
-          <h1 className="text-xl font-bold text-slate-900">Create your account</h1>
-          <p className="text-xs text-slate-500 mt-1">Every Connection Counts. Every Opportunity Matters.</p>
+      {error && <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700">{error}</div>}
+
+      <form onSubmit={handleSubmit} className="space-y-3">
+        <div>
+          <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Full Name</label>
+          <div className="relative">
+            <User className="h-4 w-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input required value={form.fullName} onChange={(e) => setForm({ ...form, fullName: e.target.value })} className="input-field pl-10 rounded-2xl bg-slate-50 focus:bg-white" placeholder="Rajesh Kumar" />
+          </div>
         </div>
 
-        <div className="grid grid-cols-2 p-1 rounded-2xl bg-slate-100 border border-slate-200/80">
-          <Link to="/login" className="py-2 rounded-xl text-slate-500 hover:text-slate-900 text-xs font-semibold text-center transition">
-            Sign In
-          </Link>
-          <span className="py-2 rounded-xl bg-white text-slate-900 shadow-xs text-xs font-bold text-center">
-            Create Account
-          </span>
+        <div>
+          <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Email Address</label>
+          <div className="relative">
+            <Mail className="h-4 w-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input type="email" required value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} className="input-field pl-10 rounded-2xl bg-slate-50 focus:bg-white" placeholder="you@business.com" />
+          </div>
         </div>
 
-        {error && <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700">{error}</div>}
-
-        <form onSubmit={handleSubmit} className="space-y-3">
-          <div>
-            <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Full Name</label>
-            <div className="relative">
-              <User className="h-4 w-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <input required value={form.fullName} onChange={(e) => setForm({ ...form, fullName: e.target.value })} className="input-field pl-10 rounded-2xl" placeholder="Rajesh Kumar" />
-            </div>
+        <div>
+          <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Mobile Number</label>
+          <div className="relative">
+            <Phone className="h-4 w-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input required value={form.mobile} onChange={(e) => setForm({ ...form, mobile: e.target.value })} className="input-field pl-10 rounded-2xl bg-slate-50 focus:bg-white" placeholder="+91 98765 43210" />
           </div>
+        </div>
 
-          <div>
-            <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Email Address</label>
-            <div className="relative">
-              <Mail className="h-4 w-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <input type="email" required value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} className="input-field pl-10 rounded-2xl" placeholder="you@business.com" />
-            </div>
+        <div>
+          <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Password</label>
+          <div className="relative">
+            <Lock className="h-4 w-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input type="password" required minLength={8} value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} className="input-field pl-10 rounded-2xl bg-slate-50 focus:bg-white" placeholder="Min 8 characters" />
           </div>
+        </div>
 
-          <div>
-            <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Mobile Number</label>
-            <div className="relative">
-              <Phone className="h-4 w-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <input required value={form.mobile} onChange={(e) => setForm({ ...form, mobile: e.target.value })} className="input-field pl-10 rounded-2xl" placeholder="+91 98765 43210" />
-            </div>
+        <div>
+          <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Confirm Password</label>
+          <div className="relative">
+            <Lock className="h-4 w-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input type="password" required value={form.confirmPassword} onChange={(e) => setForm({ ...form, confirmPassword: e.target.value })} className="input-field pl-10 rounded-2xl bg-slate-50 focus:bg-white" placeholder="Re-enter password" />
           </div>
+        </div>
 
-          <div>
-            <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Password</label>
-            <div className="relative">
-              <Lock className="h-4 w-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <input type="password" required minLength={8} value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} className="input-field pl-10 rounded-2xl" placeholder="Min 8 characters" />
-            </div>
-          </div>
+        <button type="submit" disabled={loading} className="btn-primary w-full py-3.5 rounded-full text-sm font-bold cursor-pointer">
+          {loading ? 'Creating account...' : 'Create Account'}
+        </button>
+      </form>
 
-          <div>
-            <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Confirm Password</label>
-            <div className="relative">
-              <Lock className="h-4 w-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <input type="password" required value={form.confirmPassword} onChange={(e) => setForm({ ...form, confirmPassword: e.target.value })} className="input-field pl-10 rounded-2xl" placeholder="Re-enter password" />
-            </div>
-          </div>
-
-          <button type="submit" disabled={loading} className="btn-primary w-full py-3.5 rounded-2xl text-sm font-bold cursor-pointer">
-            {loading ? 'Creating account...' : 'Create Account'}
-          </button>
-        </form>
+      <div className="pt-1 space-y-3">
+        <div className="border-t border-slate-100" />
+        <Link
+          to="/login"
+          className="w-full py-3 rounded-full border border-slate-300 text-slate-700 hover:bg-slate-50 text-xs font-bold flex items-center justify-center transition"
+        >
+          Already have an account? Log in
+        </Link>
       </div>
-    </div>
+    </AuthSplitShell>
   );
 }
