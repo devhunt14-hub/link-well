@@ -101,21 +101,6 @@ function ShowcaseCollage({ compact = false }: { compact?: boolean }) {
           );
         })}
       </div>
-
-      {/* Interactive Carousel Dots */}
-      <div className="flex items-center gap-1.5">
-        {SHOWCASE_CARDS.map((card, idx) => (
-          <button
-            key={card.id}
-            type="button"
-            aria-label={`Show ${card.badge}`}
-            onClick={() => setActiveIndex(idx)}
-            className={`h-1.5 rounded-full transition-all duration-300 cursor-pointer ${
-              idx === activeIndex ? 'w-5 bg-gradient-to-r from-red-600 to-blue-700' : 'w-1.5 bg-slate-300 hover:bg-slate-400'
-            }`}
-          />
-        ))}
-      </div>
     </div>
   );
 }
@@ -331,13 +316,31 @@ export function RegisterPage() {
 
   return (
     <AuthSplitShell>
-      <div className="flex flex-col items-center text-center space-y-1.5">
-        <div className="lg:hidden inline-flex items-center justify-center gap-2 mb-1">
-          <div className="h-10 w-10 rounded-xl bg-gradient-to-tr from-red-600 to-blue-700 text-white flex items-center justify-center font-extrabold text-xl">L</div>
-          <span className="font-bold text-2xl text-slate-900">LinkWell</span>
+      {/* Mobile Animated Header + Centered Headline + Fanned Collage */}
+      <div className="lg:hidden flex flex-col items-center text-center space-y-3 animate-fade-up-d1">
+        <div className="inline-flex items-center justify-center gap-2">
+          <div className="h-9 w-9 rounded-xl bg-gradient-to-tr from-red-600 to-blue-700 text-white flex items-center justify-center font-extrabold text-lg shadow-md shadow-blue-600/20">
+            L
+          </div>
+          <span className="font-bold text-xl text-slate-900 tracking-tight">LinkWell</span>
         </div>
+
+        <h2 className="text-[22px] font-extrabold text-slate-900 leading-snug tracking-tight text-center">
+          Grow every connection <br />
+          into{' '}
+          <span className="bg-gradient-to-r from-red-600 to-blue-700 bg-clip-text text-transparent">
+            real business.
+          </span>
+        </h2>
+
+        <ShowcaseCollage compact />
+      </div>
+
+      <div className="flex flex-col items-center text-center space-y-1.5 animate-fade-up-d1">
+        <span className="inline-flex items-center justify-center px-3.5 py-1 rounded-full bg-blue-50 border border-blue-100 text-[10px] font-bold uppercase tracking-wider text-blue-700">
+          Join LinkWell
+        </span>
         <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight text-center">Create new account</h1>
-        <p className="text-xs text-slate-500 text-center">Every Connection Counts. Every Opportunity Matters.</p>
       </div>
 
       {error && <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 text-center">{error}</div>}
@@ -388,11 +391,11 @@ export function RegisterPage() {
         </button>
       </form>
 
-      <div className="pt-1 space-y-3">
+      <div className="pt-1 space-y-3 animate-fade-up-d3">
         <div className="border-t border-slate-100" />
         <Link
           to="/login"
-          className="w-full py-3 rounded-full border border-slate-300 text-slate-700 hover:bg-slate-50 text-xs font-bold flex items-center justify-center transition"
+          className="w-full py-3 rounded-full border border-blue-600 text-blue-700 hover:bg-blue-50 text-xs font-bold flex items-center justify-center transition"
         >
           Already have an account? Log in
         </Link>
