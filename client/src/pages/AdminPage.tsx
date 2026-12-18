@@ -1,13 +1,43 @@
-import { FormEvent, useState } from 'react';
+import { FormEvent, useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Database, Edit2, Plus, Search, Shield, Trash2, Users, CreditCard, X } from 'lucide-react';
+import { Database, Edit2, Globe, Image as ImageIcon, Plus, RotateCcw, Save, Search, Shield, Trash2, Upload, Users, CreditCard, X } from 'lucide-react';
 import { api } from '../lib/api';
+import { DEFAULT_SITE_CONFIG, SiteConfig } from '../lib/siteConfig';
+
+async function fileToLogoDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const maxDim = 400;
+        const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(img.width * scale));
+        canvas.height = Math.max(1, Math.round(img.height * scale));
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          resolve(String(reader.result));
+          return;
+        }
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL('image/png', 0.92));
+      };
+      img.onerror = () => resolve(String(reader.result));
+      img.src = String(reader.result);
+    };
+    reader.onerror = () => reject(new Error('Could not read image file'));
+    reader.readAsDataURL(file);
+  });
+}
 
 export function AdminPage() {
   const queryClient = useQueryClient();
-  const [tab, setTab] = useState<'overview' | 'users' | 'plans' | 'data'>('users');
+  const [tab, setTab] = useState<'overview' | 'content' | 'users' | 'plans' | 'data'>('users');
   const [userSearch, setUserSearch] = useState('');
   const [selectedEntity, setSelectedEntity] = useState('contacts');
+  const [siteForm, setSiteForm] = useState<SiteConfig>({ ...DEFAULT_SITE_CONFIG });
+  const [contentMsg, setContentMsg] = useState('');
 
   // Modals
   const [userModal, setUserModal] = useState<any>(null);
@@ -31,11 +61,49 @@ export function AdminPage() {
     enabled: tab === 'data',
   });
 
+  const { data: siteConfigData } = useQuery({
+    queryKey: ['admin-site-config'],
+    queryFn: () => api<{ config: SiteConfig }>('/admin/site-config'),
+  });
+
+  useEffect(() => {
+    if (siteConfigData?.config) {
+      setSiteForm({ ...DEFAULT_SITE_CONFIG, ...siteConfigData.config });
+    }
+  }, [siteConfigData]);
+
   const refreshAll = () => {
     queryClient.invalidateQueries({ queryKey: ['admin-overview'] });
     queryClient.invalidateQueries({ queryKey: ['admin-users'] });
     queryClient.invalidateQueries({ queryKey: ['admin-records'] });
+    queryClient.invalidateQueries({ queryKey: ['admin-site-config'] });
+    queryClient.invalidateQueries({ queryKey: ['site-config'] });
   };
+
+  const saveSiteConfigMut = useMutation({
+    mutationFn: (updates: Record<string, string>) =>
+      api<{ config: SiteConfig; message: string }>('/admin/site-config', {
+        method: 'PUT',
+        body: JSON.stringify({ updates }),
+      }),
+    onSuccess: (res) => {
+      refreshAll();
+      setContentMsg(res.message || 'Site content & logos saved!');
+      setError('');
+      setTimeout(() => setContentMsg(''), 4000);
+    },
+    onError: (err: any) => setError(err.message || 'Failed to save site content'),
+  });
+
+  const resetSiteConfigMut = useMutation({
+    mutationFn: () => api<{ config: SiteConfig; message: string }>('/admin/site-config/reset', { method: 'POST' }),
+    onSuccess: (res) => {
+      setSiteForm({ ...DEFAULT_SITE_CONFIG, ...res.config });
+      refreshAll();
+      setContentMsg(res.message || 'Site content reset to defaults');
+      setTimeout(() => setContentMsg(''), 4000);
+    },
+  });
 
   const saveUserMut = useMutation({
     mutationFn: (payload: any) =>
@@ -127,6 +195,7 @@ export function AdminPage() {
       <div className="flex flex-wrap gap-2">
         {[
           { key: 'overview', label: 'Overview', icon: Shield },
+          { key: 'content', label: 'Site Content & Logos', icon: Globe },
           { key: 'users', label: `Users (${usersData?.users?.length ?? 0})`, icon: Users },
           { key: 'plans', label: `Plans (${plans.length})`, icon: CreditCard },
           { key: 'data', label: 'Website Data (Full CRUD)', icon: Database },
@@ -168,6 +237,309 @@ export function AdminPage() {
             </div>
           ))}
         </div>
+      )}
+
+      {/* TAB: SITE CONTENT, BRANDING & LOGOS */}
+      {tab === 'content' && (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            saveSiteConfigMut.mutate(siteForm);
+          }}
+          className="space-y-5"
+        >
+          {contentMsg && (
+            <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold">
+              {contentMsg}
+            </div>
+          )}
+          {error && (
+            <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-semibold">
+              {error}
+            </div>
+          )}
+
+          {/* Section 1: Logos & Brand Identity */}
+          <div className="card p-5 space-y-4">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <ImageIcon className="h-4 w-4 text-blue-700" />
+                <h2 className="text-sm font-bold text-slate-900">Brand Identity & Logos</h2>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (window.confirm('Reset all site contents and logos back to defaults?')) {
+                      resetSiteConfigMut.mutate();
+                    }
+                  }}
+                  className="px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" /> Reset Defaults
+                </button>
+                <button
+                  type="submit"
+                  disabled={saveSiteConfigMut.isPending}
+                  className="btn-primary px-4 py-1.5 text-xs inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Save className="h-3.5 w-3.5" /> {saveSiteConfigMut.isPending ? 'Saving...' : 'Save Changes'}
+                </button>
+              </div>
+            </div>
+
+            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">App / Website Name</label>
+                <input
+                  value={siteForm.app_name}
+                  onChange={(e) => setSiteForm({ ...siteForm, app_name: e.target.value })}
+                  className="input-field"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">Sidebar Subtitle</label>
+                <input
+                  value={siteForm.app_subtitle}
+                  onChange={(e) => setSiteForm({ ...siteForm, app_subtitle: e.target.value })}
+                  className="input-field"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">Primary Brand Color</label>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="color"
+                    value={siteForm.primary_color || '#1d4ed8'}
+                    onChange={(e) => setSiteForm({ ...siteForm, primary_color: e.target.value })}
+                    className="h-10 w-12 rounded-lg border border-slate-200 cursor-pointer"
+                  />
+                  <input
+                    value={siteForm.primary_color}
+                    onChange={(e) => setSiteForm({ ...siteForm, primary_color: e.target.value })}
+                    className="input-field flex-1"
+                  />
+                </div>
+              </div>
+              <div className="sm:col-span-2">
+                <label className="block text-xs font-semibold text-slate-600 mb-1">Full Tagline</label>
+                <input
+                  value={siteForm.tagline}
+                  onChange={(e) => setSiteForm({ ...siteForm, tagline: e.target.value })}
+                  className="input-field"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">Short Tagline (Splash)</label>
+                <input
+                  value={siteForm.short_tagline}
+                  onChange={(e) => setSiteForm({ ...siteForm, short_tagline: e.target.value })}
+                  className="input-field"
+                />
+              </div>
+            </div>
+
+            <div className="grid sm:grid-cols-2 gap-4 pt-2 border-t border-slate-100">
+              {/* App Logo Upload / URL */}
+              <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-slate-800">Main App Logo</span>
+                  {siteForm.app_logo_url && (
+                    <button
+                      type="button"
+                      onClick={() => setSiteForm({ ...siteForm, app_logo_url: '' })}
+                      className="text-[11px] font-semibold text-red-600 hover:underline cursor-pointer"
+                    >
+                      Remove Logo
+                    </button>
+                  )}
+                </div>
+                <div className="flex items-center gap-3">
+                  {siteForm.app_logo_url ? (
+                    <img
+                      src={siteForm.app_logo_url}
+                      alt="App Logo Preview"
+                      className="h-14 w-14 rounded-xl object-cover border border-slate-200 bg-white shrink-0"
+                    />
+                  ) : (
+                    <div
+                      style={{ backgroundColor: siteForm.primary_color || '#1d4ed8' }}
+                      className="h-14 w-14 rounded-xl text-white flex items-center justify-center font-extrabold text-xl border-2 border-red-600 shrink-0"
+                    >
+                      {siteForm.app_name?.charAt(0)?.toUpperCase() || 'L'}
+                    </div>
+                  )}
+                  <div className="flex-1 space-y-2">
+                    <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-slate-300 text-xs font-semibold text-slate-700 hover:border-blue-400 cursor-pointer">
+                      <Upload className="h-3.5 w-3.5" /> Upload Logo Image
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={async (e) => {
+                          const file = e.target.files?.[0];
+                          if (!file) return;
+                          const dataUrl = await fileToLogoDataUrl(file);
+                          setSiteForm((prev) => ({ ...prev, app_logo_url: dataUrl }));
+                        }}
+                      />
+                    </label>
+                    <input
+                      value={siteForm.app_logo_url}
+                      onChange={(e) => setSiteForm({ ...siteForm, app_logo_url: e.target.value })}
+                      placeholder="Or paste logo image URL..."
+                      className="input-field text-xs"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Partner Logo Upload / URL */}
+              <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-slate-800">Partner / Splash Logo ("from ...")</span>
+                  <input
+                    value={siteForm.partner_name}
+                    onChange={(e) => setSiteForm({ ...siteForm, partner_name: e.target.value })}
+                    placeholder="Partner Name"
+                    className="px-2 py-1 rounded-lg border border-slate-200 bg-white text-xs w-36"
+                  />
+                </div>
+                <div className="flex items-center gap-3">
+                  {siteForm.partner_logo_url ? (
+                    <img
+                      src={siteForm.partner_logo_url}
+                      alt="Partner Logo Preview"
+                      className="h-14 w-20 rounded-xl object-contain border border-slate-200 bg-white p-1 shrink-0"
+                    />
+                  ) : (
+                    <div className="h-14 w-20 rounded-xl bg-slate-200 text-slate-500 flex items-center justify-center text-[10px] font-semibold shrink-0">
+                      No Logo
+                    </div>
+                  )}
+                  <div className="flex-1 space-y-2">
+                    <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-slate-300 text-xs font-semibold text-slate-700 hover:border-blue-400 cursor-pointer">
+                      <Upload className="h-3.5 w-3.5" /> Upload Partner Logo
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={async (e) => {
+                          const file = e.target.files?.[0];
+                          if (!file) return;
+                          const dataUrl = await fileToLogoDataUrl(file);
+                          setSiteForm((prev) => ({ ...prev, partner_logo_url: dataUrl }));
+                        }}
+                      />
+                    </label>
+                    <input
+                      value={siteForm.partner_logo_url}
+                      onChange={(e) => setSiteForm({ ...siteForm, partner_logo_url: e.target.value })}
+                      placeholder="Or paste partner logo URL..."
+                      className="input-field text-xs"
+                    />
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Section 2: Landing, Login & Register Content */}
+          <div className="card p-5 space-y-4">
+            <h2 className="text-sm font-bold text-slate-900">Landing, Login & Support Content</h2>
+            <div className="grid sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">Hero Badge</label>
+                <input value={siteForm.hero_badge} onChange={(e) => setSiteForm({ ...siteForm, hero_badge: e.target.value })} className="input-field" />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">Footer Text</label>
+                <input value={siteForm.footer_text} onChange={(e) => setSiteForm({ ...siteForm, footer_text: e.target.value })} className="input-field" />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">Hero Title Line 1</label>
+                <input value={siteForm.hero_title_line1} onChange={(e) => setSiteForm({ ...siteForm, hero_title_line1: e.target.value })} className="input-field" />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">Hero Title Line 2 (Highlighted)</label>
+                <input value={siteForm.hero_title_line2} onChange={(e) => setSiteForm({ ...siteForm, hero_title_line2: e.target.value })} className="input-field" />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="block text-xs font-semibold text-slate-600 mb-1">Hero Subtitle</label>
+                <textarea rows={2} value={siteForm.hero_subtitle} onChange={(e) => setSiteForm({ ...siteForm, hero_subtitle: e.target.value })} className="input-field" />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">Primary CTA Button</label>
+                <input value={siteForm.hero_cta_primary} onChange={(e) => setSiteForm({ ...siteForm, hero_cta_primary: e.target.value })} className="input-field" />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">Secondary CTA Button</label>
+                <input value={siteForm.hero_cta_secondary} onChange={(e) => setSiteForm({ ...siteForm, hero_cta_secondary: e.target.value })} className="input-field" />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">Login Badge</label>
+                <input value={siteForm.login_badge} onChange={(e) => setSiteForm({ ...siteForm, login_badge: e.target.value })} className="input-field" />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">Login Headline</label>
+                <input value={siteForm.login_headline} onChange={(e) => setSiteForm({ ...siteForm, login_headline: e.target.value })} className="input-field" />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">Register Headline</label>
+                <input value={siteForm.register_headline} onChange={(e) => setSiteForm({ ...siteForm, register_headline: e.target.value })} className="input-field" />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">Support Email</label>
+                <input value={siteForm.support_email} onChange={(e) => setSiteForm({ ...siteForm, support_email: e.target.value })} className="input-field" />
+              </div>
+            </div>
+          </div>
+
+          {/* Section 3: Public Pages Content */}
+          <div className="card p-5 space-y-4">
+            <h2 className="text-sm font-bold text-slate-900">Public Pages Content (About, Features, Privacy, Terms)</h2>
+            <div className="grid md:grid-cols-2 gap-4">
+              {[
+                { prefix: 'about', label: 'About Page' },
+                { prefix: 'features', label: 'Features Page' },
+                { prefix: 'privacy', label: 'Privacy Policy Page' },
+                { prefix: 'terms', label: 'Terms & Conditions Page' },
+              ].map((pg) => (
+                <div key={pg.prefix} className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
+                  <p className="text-xs font-bold text-slate-800">{pg.label}</p>
+                  <input
+                    value={siteForm[`${pg.prefix}_title`] || ''}
+                    onChange={(e) => setSiteForm({ ...siteForm, [`${pg.prefix}_title`]: e.target.value })}
+                    placeholder="Title"
+                    className="input-field text-xs"
+                  />
+                  <input
+                    value={siteForm[`${pg.prefix}_subtitle`] || ''}
+                    onChange={(e) => setSiteForm({ ...siteForm, [`${pg.prefix}_subtitle`]: e.target.value })}
+                    placeholder="Subtitle"
+                    className="input-field text-xs"
+                  />
+                  <textarea
+                    rows={3}
+                    value={siteForm[`${pg.prefix}_body`] || ''}
+                    onChange={(e) => setSiteForm({ ...siteForm, [`${pg.prefix}_body`]: e.target.value })}
+                    placeholder="Page body (one paragraph per line)"
+                    className="input-field text-xs"
+                  />
+                </div>
+              ))}
+            </div>
+            <div className="flex justify-end pt-2">
+              <button
+                type="submit"
+                disabled={saveSiteConfigMut.isPending}
+                className="btn-primary px-6 py-2.5 text-xs inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <Save className="h-4 w-4" /> {saveSiteConfigMut.isPending ? 'Saving...' : 'Save All Site Content & Logos'}
+              </button>
+            </div>
+          </div>
+        </form>
       )}
 
       {/* TAB 2: USERS CRUD */}

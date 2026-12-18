@@ -103,6 +103,7 @@ export function RealtimeBridge() {
     socket.on('notification:new', () => invalidateAndBroadcast(['notifications', 'dashboard']));
     socket.on('activity:new', () => invalidateAndBroadcast(['dashboard']));
     socket.on('chat:message', () => invalidateAndBroadcast(['chat-messages', 'notifications']));
+    socket.on('site-config:changed', () => invalidateAndBroadcast(['site-config']));
 
     socket.on('alarm:ring', (payload: AlarmPayload) => {
       pushAlarm(payload);

@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { BrandLogo, useSiteConfig } from '../lib/siteConfig';
 import {
   BellRing,
   QrCode,
@@ -13,16 +14,15 @@ import {
 } from 'lucide-react';
 
 export function LandingPage() {
+  const siteConfig = useSiteConfig();
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900">
       {/* Header */}
       <header className="bg-white border-b border-slate-200 sticky top-0 z-30">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
           <Link to="/" className="flex items-center gap-2.5">
-            <div className="h-9 w-9 rounded-xl bg-blue-700 text-white flex items-center justify-center font-extrabold text-lg">
-              L
-            </div>
-            <span className="font-bold text-xl tracking-tight">LinkWell</span>
+            <BrandLogo config={siteConfig} size="lg" />
+            <span className="font-bold text-xl tracking-tight">{siteConfig.app_name}</span>
           </Link>
 
           <nav className="hidden md:flex items-center gap-6 text-sm font-medium text-slate-600">
@@ -46,25 +46,25 @@ export function LandingPage() {
       {/* Hero */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 pt-14 pb-20 text-center">
         <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-blue-100 text-blue-800 text-xs font-semibold mb-6">
-          <Sparkles className="h-3.5 w-3.5" /> Smart Networking, CRM, Meeting Alarms & Billing
+          <Sparkles className="h-3.5 w-3.5" /> {siteConfig.hero_badge}
         </div>
         <h1 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight text-slate-900 max-w-4xl mx-auto leading-tight">
-          Every Connection Counts. <br className="hidden sm:block" />
-          <span className="text-blue-700">Every Opportunity Matters.</span>
+          {siteConfig.hero_title_line1} <br className="hidden sm:block" />
+          <span className="text-blue-700">{siteConfig.hero_title_line2}</span>
         </h1>
         <p className="mt-5 text-lg text-slate-600 max-w-2xl mx-auto">
-          Never lose a contact, forget a meeting, or miss a deal. Connect via QR codes, get clock-style ringing meeting alarms, manage leads, and send GST quotations & invoices from one mobile-first platform.
+          {siteConfig.hero_subtitle}
         </p>
 
         <div className="mt-8 flex flex-col sm:flex-row items-center justify-center gap-3">
           <Link to="/register" className="btn-primary border border-blue-700 px-7 py-3.5 text-base inline-flex items-center gap-2 w-full sm:w-auto justify-center whitespace-nowrap">
-            Start Networking Free <ArrowRight className="h-4 w-4 shrink-0" />
+            {siteConfig.hero_cta_primary} <ArrowRight className="h-4 w-4 shrink-0" />
           </Link>
           <Link
             to="/login"
             className="px-7 py-3.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 font-semibold text-base text-slate-800 w-full sm:w-auto text-center whitespace-nowrap"
           >
-            Sign In to Workspace
+            {siteConfig.hero_cta_secondary}
           </Link>
         </div>
 
@@ -121,7 +121,7 @@ export function LandingPage() {
       {/* Footer */}
       <footer className="bg-white border-t border-slate-200 py-8">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-sm text-slate-500">
-          <p>© {new Date().getFullYear()} LinkWell. Every Connection Counts.</p>
+          <p>{siteConfig.footer_text}</p>
           <div className="flex flex-wrap items-center justify-center sm:justify-end gap-x-5 gap-y-2">
             <Link to="/about" className="hover:text-blue-700">About</Link>
             <Link to="/features" className="hover:text-blue-700">Features</Link>

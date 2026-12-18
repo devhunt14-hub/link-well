@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../lib/api';
 import { useAuthStore } from '../store/authStore';
 import { COUNTRY_CODES } from '../lib/countryCodes';
+import { BrandLogo, useSiteConfig } from '../lib/siteConfig';
 import { ArrowRight, BellRing, Eye, EyeOff, Lock, Mail, Phone, QrCode, TrendingUp, User } from 'lucide-react';
 
 const SHOWCASE_CARDS = [
@@ -107,6 +108,7 @@ function ShowcaseCollage({ compact = false }: { compact?: boolean }) {
 }
 
 function AuthSplitShell({ children }: { children: ReactNode }) {
+  const siteConfig = useSiteConfig();
   return (
     <div className="min-h-screen bg-white lg:grid lg:grid-cols-2">
       {/* Left Desktop Showcase Panel (50/50 split in Red-Blue-White) */}
@@ -115,10 +117,8 @@ function AuthSplitShell({ children }: { children: ReactNode }) {
         <div className="pointer-events-none absolute -bottom-24 -right-24 h-96 w-96 rounded-full bg-blue-600/10 blur-3xl animate-float-slow" style={{ animationDelay: '2s' }} />
 
         <div className="relative z-10 flex items-center gap-2.5 animate-fade-up">
-          <div className="h-10 w-10 rounded-xl bg-blue-700 text-white flex items-center justify-center font-extrabold text-xl shadow-md shadow-blue-600/20">
-            L
-          </div>
-          <span className="font-bold text-xl text-slate-900 tracking-tight">LinkWell</span>
+          <BrandLogo config={siteConfig} size="lg" />
+          <span className="font-bold text-xl text-slate-900 tracking-tight">{siteConfig.app_name}</span>
         </div>
 
         <div className="relative z-10 my-auto flex flex-col items-center text-center max-w-lg mx-auto space-y-8">
@@ -132,7 +132,7 @@ function AuthSplitShell({ children }: { children: ReactNode }) {
         </div>
 
         <p className="relative z-10 text-xs text-slate-400 text-center">
-          Every Connection Counts. Every Opportunity Matters.
+          {siteConfig.tagline}
         </p>
       </div>
 
@@ -159,6 +159,7 @@ export function LoginPage() {
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
   const setAuth = useAuthStore((s) => s.setAuth);
+  const siteConfig = useSiteConfig();
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -187,10 +188,8 @@ export function LoginPage() {
       {/* Mobile Animated Header + Centered Headline + Fanned Collage */}
       <div className="lg:hidden flex flex-col items-center text-center space-y-3 animate-fade-up-d1">
         <div className="inline-flex items-center justify-center gap-2">
-          <div className="h-9 w-9 rounded-xl bg-blue-700 text-white flex items-center justify-center font-extrabold text-lg shadow-md shadow-blue-600/20">
-            L
-          </div>
-          <span className="font-bold text-xl text-slate-900 tracking-tight">LinkWell</span>
+          <BrandLogo config={siteConfig} size="lg" />
+          <span className="font-bold text-xl text-slate-900 tracking-tight">{siteConfig.app_name}</span>
         </div>
 
         <h2 className="text-[22px] font-extrabold text-slate-900 leading-snug tracking-tight text-center">
@@ -207,9 +206,9 @@ export function LoginPage() {
       {/* Centered Pill & Welcome Heading */}
       <div className="flex flex-col items-center text-center space-y-1.5 animate-fade-up-d1">
         <span className="inline-flex items-center justify-center px-3.5 py-1 rounded-full bg-blue-50 border border-blue-100 text-[10px] font-bold uppercase tracking-wider text-blue-700">
-          Log into LinkWell
+          {siteConfig.login_badge}
         </span>
-        <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight text-center">Welcome Back</h1>
+        <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight text-center">{siteConfig.login_headline}</h1>
       </div>
 
       {error && (
@@ -298,6 +297,7 @@ export function RegisterPage() {
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
   const setAuth = useAuthStore((s) => s.setAuth);
+  const siteConfig = useSiteConfig();
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -329,10 +329,8 @@ export function RegisterPage() {
       {/* Mobile Animated Header + Centered Headline + Fanned Collage */}
       <div className="lg:hidden flex flex-col items-center text-center space-y-3 animate-fade-up-d1">
         <div className="inline-flex items-center justify-center gap-2">
-          <div className="h-9 w-9 rounded-xl bg-blue-700 text-white flex items-center justify-center font-extrabold text-lg shadow-md shadow-blue-600/20">
-            L
-          </div>
-          <span className="font-bold text-xl text-slate-900 tracking-tight">LinkWell</span>
+          <BrandLogo config={siteConfig} size="lg" />
+          <span className="font-bold text-xl text-slate-900 tracking-tight">{siteConfig.app_name}</span>
         </div>
 
         <h2 className="text-[22px] font-extrabold text-slate-900 leading-snug tracking-tight text-center">
@@ -348,9 +346,9 @@ export function RegisterPage() {
 
       <div className="flex flex-col items-center text-center space-y-1.5 animate-fade-up-d1">
         <span className="inline-flex items-center justify-center px-3.5 py-1 rounded-full bg-blue-50 border border-blue-100 text-[10px] font-bold uppercase tracking-wider text-blue-700">
-          Join LinkWell
+          Join {siteConfig.app_name}
         </span>
-        <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight text-center">Create new account</h1>
+        <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight text-center">{siteConfig.register_headline}</h1>
       </div>
 
       {error && <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 text-center">{error}</div>}

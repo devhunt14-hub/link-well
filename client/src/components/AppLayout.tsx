@@ -36,6 +36,7 @@ import {
 } from 'lucide-react';
 import { useAuthStore } from '../store/authStore';
 import { api } from '../lib/api';
+import { BrandLogo, useSiteConfig } from '../lib/siteConfig';
 import { enableDevicePushNotifications, showOsNotification } from '../lib/pushNotifications';
 import { runHighAccuracyOcr } from '../lib/ocrParser';
 import { COUNTRY_CODES, getCurrentTimeStr, getTodayDateStr } from '../lib/countryCodes';
@@ -63,6 +64,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
   const user = useAuthStore((s) => s.user);
   const isConnected = useAuthStore((s) => s.isConnected);
   const logout = useAuthStore((s) => s.logout);
+  const siteConfig = useSiteConfig();
   const navigate = useNavigate();
   const location = useLocation();
   const queryClient = useQueryClient();
@@ -366,12 +368,10 @@ export function AppLayout({ children }: { children: ReactNode }) {
       {/* Desktop Sidebar */}
       <aside className="hidden lg:flex lg:flex-col lg:w-60 lg:fixed lg:inset-y-0 bg-white border-r border-slate-200 z-30">
         <div className="h-14 px-5 flex items-center gap-2.5 border-b border-slate-100">
-          <div className="h-8 w-8 rounded-xl bg-blue-700 border-2 border-red-600 text-white flex items-center justify-center font-extrabold text-sm">
-            L
-          </div>
+          <BrandLogo config={siteConfig} size="md" />
           <div>
-            <span className="font-bold text-slate-900 text-base tracking-tight">LinkWell</span>
-            <p className="text-[10px] text-red-600 font-bold leading-none tracking-wide">CRM & NETWORK</p>
+            <span className="font-bold text-slate-900 text-base tracking-tight">{siteConfig.app_name}</span>
+            <p className="text-[10px] text-red-600 font-bold leading-none tracking-wide">{siteConfig.app_subtitle}</p>
           </div>
         </div>
 
@@ -439,10 +439,8 @@ export function AppLayout({ children }: { children: ReactNode }) {
         <header className="sticky top-0 z-20 h-14 bg-white/95 backdrop-blur border-b border-slate-200 px-3 sm:px-4 lg:px-7 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 lg:hidden">
             <Link to="/dashboard" className="flex items-center gap-2">
-              <div className="h-7 w-7 rounded-lg bg-blue-700 border-2 border-red-600 text-white flex items-center justify-center font-bold text-xs">
-                L
-              </div>
-              <span className="font-bold text-base text-slate-900 tracking-tight">LinkWell</span>
+              <BrandLogo config={siteConfig} size="sm" />
+              <span className="font-bold text-base text-slate-900 tracking-tight">{siteConfig.app_name}</span>
             </Link>
           </div>
 

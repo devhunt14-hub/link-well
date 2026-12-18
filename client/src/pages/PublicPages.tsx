@@ -2,14 +2,19 @@ import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api } from '../lib/api';
 import { useAuthStore } from '../store/authStore';
+import { BrandLogo, useSiteConfig } from '../lib/siteConfig';
 import { Building2, CheckCircle2, Globe, Mail, Phone, UserPlus, XCircle } from 'lucide-react';
 
 export function StaticInfoPage({ title, subtitle, body }: { title: string; subtitle: string; body: string[] }) {
+  const siteConfig = useSiteConfig();
   return (
     <div className="min-h-screen bg-slate-50">
       <header className="bg-white border-b border-slate-200">
         <div className="max-w-5xl mx-auto px-4 h-16 flex items-center justify-between">
-          <Link to="/" className="font-bold text-xl text-blue-700">LinkWell</Link>
+          <Link to="/" className="flex items-center gap-2 font-bold text-xl text-blue-700">
+            <BrandLogo config={siteConfig} size="sm" />
+            <span>{siteConfig.app_name}</span>
+          </Link>
           <div className="flex gap-3">
             <Link to="/login" className="text-sm font-semibold text-slate-600 px-3 py-2">Sign In</Link>
             <Link to="/register" className="btn-primary text-sm px-4 py-2">Get Started</Link>
@@ -32,6 +37,7 @@ export function StaticInfoPage({ title, subtitle, body }: { title: string; subti
 }
 
 export function PricingPage() {
+  const siteConfig = useSiteConfig();
   const plans = [
     { name: 'Starter', price: '₹0', period: '/month', features: ['100 Contacts', 'Personal QR Business Card', 'Meeting Alarms & Snooze', '15 Quotations / month'] },
     { name: 'Growth Pro', price: '₹499', period: '/month', popular: true, features: ['5,000 Contacts', 'Unlimited Networking Events', 'GST Quotations & Revisions', 'Invoices & Payment Tracking', 'AI Assistant & Card OCR'] },
@@ -41,7 +47,10 @@ export function PricingPage() {
     <div className="min-h-screen bg-slate-50">
       <header className="bg-white border-b border-slate-200">
         <div className="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between">
-          <Link to="/" className="font-bold text-xl text-blue-700">LinkWell</Link>
+          <Link to="/" className="flex items-center gap-2 font-bold text-xl text-blue-700">
+            <BrandLogo config={siteConfig} size="sm" />
+            <span>{siteConfig.app_name}</span>
+          </Link>
           <Link to="/register" className="btn-primary text-sm px-4 py-2">Start Free</Link>
         </div>
       </header>

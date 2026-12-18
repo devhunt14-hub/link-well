@@ -4,6 +4,8 @@ import { execute, queryAll, queryOne } from '../db/client.js';
 import { requireAdmin, requireAuth } from '../middleware/auth.js';
 import { hashPassword } from '../utils/crypto.js';
 import { provisionUserDefaults } from './auth.js';
+import { ensureSiteSettingsTable, getSiteConfig } from './siteConfig.js';
+import { getSocketServer } from '../services/realtime.js';
 
 const router = Router();
 router.use(requireAuth, requireAdmin);
@@ -360,6 +362,43 @@ router.delete('/records/:entity/:id', async (req: Request, res: Response) => {
   }
   await execute(`DELETE FROM ${cfg.table} WHERE id = ?`, [String(req.params.id)]);
   res.json({ message: 'Record deleted' });
+});
+
+// Site Content, Branding & Logos CMS
+router.get('/site-config', async (_req: Request, res: Response) => {
+  const config = await getSiteConfig();
+  res.json({ config });
+});
+
+router.put('/site-config', async (req: Request, res: Response) => {
+  await ensureSiteSettingsTable();
+  const { updates } = (req.body || {}) as { updates?: Record<string, string> };
+  if (!updates || typeof updates !== 'object') {
+    res.status(400).json({ error: 'updates object is required' });
+    return;
+  }
+
+  for (const [key, val] of Object.entries(updates)) {
+    if (typeof val !== 'string') continue;
+    await execute(
+      `INSERT INTO site_settings (key, value, updated_at)
+       VALUES (?, ?, datetime('now'))
+       ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = datetime('now')`,
+      [key, val]
+    );
+  }
+
+  const config = await getSiteConfig();
+  getSocketServer()?.emit('site-config:changed', { config });
+  res.json({ config, message: 'Site content & branding updated' });
+});
+
+router.post('/site-config/reset', async (_req: Request, res: Response) => {
+  await ensureSiteSettingsTable();
+  await execute(`DELETE FROM site_settings`);
+  const config = await getSiteConfig();
+  getSocketServer()?.emit('site-config:changed', { config });
+  res.json({ config, message: 'Site content reset to defaults' });
 });
 
 export default router;

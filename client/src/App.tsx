@@ -7,6 +7,7 @@ import { RealtimeBridge } from './lib/realtime';
 import { AlarmModal } from './components/AlarmModal';
 import { CallOverlay } from './components/CallOverlay';
 import { AppLayout } from './components/AppLayout';
+import { BrandLogo, useSiteConfig } from './lib/siteConfig';
 
 import { LandingPage } from './pages/LandingPage';
 import { LoginPage, RegisterPage } from './pages/AuthPages';
@@ -59,6 +60,7 @@ function AppRoutes() {
   const user = useAuthStore((s) => s.user);
   const setUser = useAuthStore((s) => s.setUser);
   const logout = useAuthStore((s) => s.logout);
+  const siteConfig = useSiteConfig();
   const [bootstrapping, setBootstrapping] = useState(Boolean(token));
   const [showSplash, setShowSplash] = useState(true);
 
@@ -85,12 +87,12 @@ function AppRoutes() {
       <div className="lw-boot-splash">
         <div style={{ height: 24 }} />
         <div className="lw-boot-center">
-          <div className="lw-boot-logo">L</div>
+          <BrandLogo config={siteConfig} size="xl" />
           <div style={{ marginTop: 14, fontWeight: 800, fontSize: 20, color: '#0f172a', letterSpacing: '-0.02em' }}>
-            LinkWell
+            {siteConfig.app_name}
           </div>
           <p style={{ marginTop: 4, fontSize: 12, color: '#64748b', fontWeight: 500 }}>
-            Every Connection Counts.
+            {siteConfig.short_tagline}
           </p>
           <div className="lw-boot-bar"><div /></div>
         </div>
@@ -98,7 +100,11 @@ function AppRoutes() {
           <span style={{ fontSize: 11, fontWeight: 600, color: '#64748b', letterSpacing: '0.06em', textTransform: 'uppercase' }}>
             from
           </span>
-          <img src="/techkey-monk-logo.png" alt="Techkey Monk" style={{ height: 42, width: 'auto', objectFit: 'contain' }} />
+          {siteConfig.partner_logo_url ? (
+            <img src={siteConfig.partner_logo_url} alt={siteConfig.partner_name} style={{ height: 42, width: 'auto', objectFit: 'contain' }} />
+          ) : (
+            <span style={{ fontSize: 13, fontWeight: 700, color: '#0f172a' }}>{siteConfig.partner_name}</span>
+          )}
         </div>
       </div>
     );
@@ -114,12 +120,12 @@ function AppRoutes() {
           {/* Root opens Login (or Dashboard if signed in) */}
           <Route path="/" element={<Navigate to={user ? '/dashboard' : '/login'} replace />} />
           <Route path="/welcome" element={<LandingPage />} />
-          <Route path="/about" element={<StaticInfoPage title="About LinkWell" subtitle="Every Connection Counts. Every Opportunity Matters." body={['LinkWell unifies professional networking, QR digital cards, smart clock-style meeting alarms, CRM pipelines, GST quotations, and invoice management into one mobile-first SaaS platform.']} />} />
-          <Route path="/features" element={<StaticInfoPage title="Platform Features" subtitle="Built for Founders, Sales Teams & Networkers" body={['• Smart Contact Management with Duplicate Detection & OCR Card Scanner', '• QR Connect & Event Networking Analytics', '• Clock-Style Meeting Alarms with Snooze & Multi-Device Sync', '• Kanban Lead Pipeline, Quotations with Revisions, & Invoice Payment Tracking']} />} />
+          <Route path="/about" element={<StaticInfoPage title={siteConfig.about_title} subtitle={siteConfig.about_subtitle} body={siteConfig.about_body.split('\n').filter(Boolean)} />} />
+          <Route path="/features" element={<StaticInfoPage title={siteConfig.features_title} subtitle={siteConfig.features_subtitle} body={siteConfig.features_body.split('\n').filter(Boolean)} />} />
           <Route path="/pricing" element={<PricingPage />} />
-          <Route path="/contact" element={<StaticInfoPage title="Contact Support" subtitle="We're here to help your business grow" body={['Email: support@linkwell.app', 'Business Hours: Monday – Saturday, 9:00 AM – 7:00 PM IST']} />} />
-          <Route path="/privacy" element={<StaticInfoPage title="Privacy Policy" subtitle="Your networking records belong strictly to you" body={['LinkWell enforces strict multi-tenant user isolation. Private contact notes, leads, quotations, and invoices are never shared with other users. Public QR profiles only display fields you explicitly enable in Privacy Settings.']} />} />
-          <Route path="/terms" element={<StaticInfoPage title="Terms & Conditions" subtitle="LinkWell SaaS Terms of Service" body={['By using LinkWell, you agree to use the platform for legitimate business networking, CRM, and invoicing purposes.']} />} />
+          <Route path="/contact" element={<StaticInfoPage title="Contact Support" subtitle="We're here to help your business grow" body={[`Email: ${siteConfig.support_email}`, `Business Hours: ${siteConfig.support_hours}`]} />} />
+          <Route path="/privacy" element={<StaticInfoPage title={siteConfig.privacy_title} subtitle={siteConfig.privacy_subtitle} body={siteConfig.privacy_body.split('\n').filter(Boolean)} />} />
+          <Route path="/terms" element={<StaticInfoPage title={siteConfig.terms_title} subtitle={siteConfig.terms_subtitle} body={siteConfig.terms_body.split('\n').filter(Boolean)} />} />
 
           {/* Auth & Public Links */}
           <Route path="/login" element={<LoginPage />} />
