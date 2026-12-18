@@ -212,6 +212,21 @@ router.put('/:id', requireAuth, async (req: Request, res: Response) => {
       `UPDATE alarm_events SET status = 'dismissed', resolved_at = datetime('now') WHERE meeting_id = ? AND status = 'ringing'`,
       [String(req.params.id)]
     );
+  } else if (d.meeting_date || d.meeting_time || d.reminder_minutes) {
+    await execute(
+      `UPDATE meeting_reminders SET status = 'cancelled' WHERE meeting_id = ? AND status IN ('scheduled', 'snoozed')`,
+      [String(req.params.id)]
+    );
+    const intervals = d.reminder_minutes && d.reminder_minutes.length > 0 ? d.reminder_minutes : [60, 15];
+    const meetingMs = new Date(scheduledAt).getTime();
+    for (const mins of intervals) {
+      const triggerAt = new Date(meetingMs - mins * 60 * 1000).toISOString();
+      await execute(
+        `INSERT INTO meeting_reminders (id, user_id, meeting_id, minutes_before, label, trigger_at, status)
+         VALUES (?, ?, ?, ?, ?, ?, 'scheduled')`,
+        [uuidv4(), userId, String(req.params.id), mins, formatReminderLabel(mins), triggerAt]
+      );
+    }
   }
 
   const updated = await queryOne(`SELECT * FROM meetings WHERE id = ?`, [String(req.params.id)]);

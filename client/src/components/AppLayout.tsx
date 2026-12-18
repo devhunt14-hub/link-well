@@ -330,6 +330,10 @@ export function AppLayout({ children }: { children: ReactNode }) {
 
   const triggerTestAlarm = async () => {
     await api('/alarms/test', { method: 'POST' });
+    const active = await api<{ alarms: any[] }>('/alarms/active').catch(() => null);
+    if (active?.alarms) {
+      useAuthStore.getState().setAlarms(active.alarms);
+    }
   };
 
   return (

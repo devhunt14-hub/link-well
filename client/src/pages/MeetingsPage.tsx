@@ -1,6 +1,6 @@
 import { FormEvent, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { BellRing, Calendar, Clock, MapPin, Plus, Trash2, X } from 'lucide-react';
+import { BellRing, Calendar, Clock, MapPin, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { api } from '../lib/api';
 import { getCurrentTimeStr, getTodayDateStr } from '../lib/countryCodes';
 
@@ -20,6 +20,10 @@ export function MeetingsPage() {
   const queryClient = useQueryClient();
   const [view, setView] = useState<'list' | 'daily' | 'weekly' | 'monthly' | 'alarms'>('list');
   const [showModal, setShowModal] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [confirmDeleteAlarm, setConfirmDeleteAlarm] = useState<{ id: string; title: string } | null>(null);
+  const [alarmNotice, setAlarmNotice] = useState('');
+  const [formError, setFormError] = useState('');
   const [customMins, setCustomMins] = useState('');
   const [form, setForm] = useState({
     contact_id: '',
@@ -28,8 +32,8 @@ export function MeetingsPage() {
     contact_phone: '',
     purpose: '',
     meeting_type: 'Business Discussion',
-    meeting_date: new Date().toISOString().slice(0, 10),
-    meeting_time: '10:00',
+    meeting_date: getTodayDateStr(),
+    meeting_time: '',
     duration_minutes: 30,
     location: '',
     notes: '',
@@ -58,6 +62,22 @@ export function MeetingsPage() {
       queryClient.invalidateQueries({ queryKey: ['meetings'] });
       queryClient.invalidateQueries({ queryKey: ['dashboard'] });
       setShowModal(false);
+      setEditingId(null);
+      setFormError('');
+    },
+  });
+
+  const updateMut = useMutation({
+    mutationFn: ({ id, payload }: { id: string; payload: any }) =>
+      api(`/meetings/${id}`, { method: 'PUT', body: JSON.stringify(payload) }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['meetings'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+      setShowModal(false);
+      setEditingId(null);
+      setFormError('');
+      setAlarmNotice('Alarm updated');
+      window.setTimeout(() => setAlarmNotice(''), 3500);
     },
   });
 
@@ -72,7 +92,13 @@ export function MeetingsPage() {
 
   const deleteMut = useMutation({
     mutationFn: (id: string) => api(`/meetings/${id}`, { method: 'DELETE' }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['meetings'] }),
+    onSuccess: () => {
+      setConfirmDeleteAlarm(null);
+      queryClient.invalidateQueries({ queryKey: ['meetings'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+      setAlarmNotice('Alarm deleted');
+      window.setTimeout(() => setAlarmNotice(''), 3500);
+    },
   });
 
   const toggleReminder = (mins: number) => {
@@ -94,7 +120,38 @@ export function MeetingsPage() {
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
-    createMut.mutate(form);
+    setFormError('');
+    const todayStr = getTodayDateStr();
+    const nowTimeStr = getCurrentTimeStr();
+    if (!form.meeting_date || form.meeting_date < todayStr || (form.meeting_date === todayStr && (!form.meeting_time || form.meeting_time <= nowTimeStr))) {
+      setFormError('Please select a future date and time (past dates and times are disabled).');
+      return;
+    }
+    if (editingId) {
+      updateMut.mutate({ id: editingId, payload: form });
+    } else {
+      createMut.mutate(form);
+    }
+  };
+
+  const openEditModal = (m: any) => {
+    setFormError('');
+    setEditingId(m.id);
+    setForm({
+      contact_id: m.contact_id || '',
+      contact_name: m.contact_name || '',
+      business_name: m.business_name || '',
+      contact_phone: m.contact_phone || '',
+      purpose: m.purpose || '',
+      meeting_type: m.meeting_type || 'Business Discussion',
+      meeting_date: m.meeting_date || getTodayDateStr(),
+      meeting_time: m.meeting_time || '',
+      duration_minutes: Number(m.duration_minutes || 30),
+      location: m.location || '',
+      notes: m.notes || '',
+      reminder_minutes: (m.reminders || []).map((r: any) => Number(r.minutes_before)).filter((n: number) => !Number.isNaN(n)) || [60, 15],
+    });
+    setShowModal(true);
   };
 
   const meetings = meetingsData?.meetings || [];
@@ -121,16 +178,37 @@ export function MeetingsPage() {
         <div className="flex gap-2">
           <button
             type="button"
-            onClick={() => api('/alarms/test', { method: 'POST' })}
+            onClick={async () => {
+              await api('/alarms/test', { method: 'POST' });
+              const active = await api<{ alarms: any[] }>('/alarms/active').catch(() => null);
+              if (active?.alarms) {
+                const { useAuthStore } = await import('../store/authStore');
+                useAuthStore.getState().setAlarms(active.alarms);
+              }
+            }}
             className="px-3.5 py-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
           >
             <BellRing className="h-4 w-4" /> Ring Test Alarm
           </button>
-          <button type="button" onClick={() => setShowModal(true)} className="btn-primary px-4 py-2.5 text-xs inline-flex items-center gap-1.5 cursor-pointer">
+          <button
+            type="button"
+            onClick={() => {
+              setEditingId(null);
+              setFormError('');
+              setShowModal(true);
+            }}
+            className="btn-primary px-4 py-2.5 text-xs inline-flex items-center gap-1.5 cursor-pointer"
+          >
             <Plus className="h-4 w-4" /> Schedule Meeting
           </button>
         </div>
       </div>
+
+      {alarmNotice && (
+        <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold animate-fade-up">
+          {alarmNotice}
+        </div>
+      )}
 
       <div className="flex flex-wrap gap-2">
         {[
@@ -199,9 +277,24 @@ export function MeetingsPage() {
                   <h3 className="font-bold text-base text-slate-900 mt-2">{m.contact_name}</h3>
                   {m.business_name && <p className="text-xs text-slate-500">{m.business_name}</p>}
                 </div>
-                <button type="button" onClick={() => deleteMut.mutate(m.id)} className="p-1 text-slate-400 hover:text-red-600">
-                  <Trash2 className="h-4 w-4" />
-                </button>
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => openEditModal(m)}
+                    className="p-1.5 rounded-lg text-slate-400 hover:text-blue-700 hover:bg-blue-50 cursor-pointer"
+                    title="Edit Alarm"
+                  >
+                    <Pencil className="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmDeleteAlarm({ id: m.id, title: `${m.contact_name} — ${m.purpose}` })}
+                    className="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 cursor-pointer"
+                    title="Delete Alarm"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </div>
               </div>
               <p className="text-sm text-slate-700 font-medium">{m.purpose}</p>
               <div className="space-y-1 text-xs text-slate-600">
@@ -228,13 +321,44 @@ export function MeetingsPage() {
         </div>
       )}
 
+      {confirmDeleteAlarm && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
+          <div className="card w-full max-w-sm p-6 space-y-4 animate-fade-up">
+            <div className="space-y-1.5">
+              <h3 className="text-base font-bold text-slate-900">Confirm Delete Alarm</h3>
+              <p className="text-sm text-slate-600">
+                Are you sure you want to delete <strong className="text-slate-900">{confirmDeleteAlarm.title}</strong>?
+              </p>
+            </div>
+            <div className="flex gap-2.5">
+              <button
+                type="button"
+                onClick={() => setConfirmDeleteAlarm(null)}
+                className="flex-1 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => deleteMut.mutate(confirmDeleteAlarm.id)}
+                disabled={deleteMut.isPending}
+                className="flex-1 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
+              >
+                {deleteMut.isPending ? 'Deleting...' : 'Delete'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {showModal && (
         <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4 overflow-y-auto">
           <div className="w-full max-w-2xl bg-white rounded-2xl p-6 max-h-[90vh] overflow-y-auto space-y-4">
             <div className="flex items-center justify-between pb-2 border-b border-slate-100">
-              <h2 className="font-bold text-lg">Schedule Meeting & Alarms</h2>
-              <button type="button" onClick={() => setShowModal(false)} className="p-1.5 rounded-lg bg-slate-100"><X className="h-4 w-4" /></button>
+              <h2 className="font-bold text-lg">{editingId ? 'Edit Meeting & Alarm' : 'Schedule Meeting & Alarms'}</h2>
+              <button type="button" onClick={() => { setShowModal(false); setEditingId(null); }} className="p-1.5 rounded-lg bg-slate-100"><X className="h-4 w-4" /></button>
             </div>
+            {formError && <p className="text-xs text-red-600 bg-red-50 p-2.5 rounded-xl font-semibold">{formError}</p>}
 
             <form onSubmit={handleSubmit} className="grid sm:grid-cols-2 gap-3.5">
               <div className="sm:col-span-2">
@@ -298,7 +422,13 @@ export function MeetingsPage() {
 
               <div className="sm:col-span-2 space-y-2">
                 <label className="block text-xs font-semibold">Alarm Reminder Intervals (Select multiple)</label>
-                <div className="flex flex-wrap gap-2">
+                {alarmNotice && (
+        <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold animate-fade-up">
+          {alarmNotice}
+        </div>
+      )}
+
+      <div className="flex flex-wrap gap-2">
                   {REMINDER_PRESETS.map((p) => (
                     <button
                       key={p.minutes}

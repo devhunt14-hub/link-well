@@ -16,10 +16,14 @@ export function RealtimeBridge() {
   useEffect(() => {
     if (!token || !user) return;
 
-    // Fetch any active ringing alarms on mount / reconnect
-    api<{ alarms: AlarmPayload[] }>('/alarms/active')
-      .then((res) => setAlarms(res.alarms || []))
-      .catch(() => {});
+    // Fetch & poll active ringing alarms so due alarms ring reliably on serverless too
+    const fetchActiveAlarms = () => {
+      api<{ alarms: AlarmPayload[] }>('/alarms/active')
+        .then((res) => setAlarms(res.alarms || []))
+        .catch(() => {});
+    };
+    fetchActiveAlarms();
+    const alarmPollId = window.setInterval(fetchActiveAlarms, 4000);
 
     const socket: Socket = io('/', {
       auth: { token },
@@ -94,6 +98,7 @@ export function RealtimeBridge() {
     });
 
     return () => {
+      window.clearInterval(alarmPollId);
       socket.disconnect();
       bc?.close();
     };

@@ -3,10 +3,12 @@ import { v4 as uuidv4 } from 'uuid';
 import { execute, queryAll, queryOne } from '../db/client.js';
 import { requireAuth } from '../middleware/auth.js';
 import { emitToUser } from '../services/realtime.js';
+import { processDueReminders } from '../services/alarmScheduler.js';
 
 const router = Router();
 
 router.get('/active', requireAuth, async (req: Request, res: Response) => {
+  await processDueReminders().catch(() => {});
   const rows = await queryAll<{ id: string; payload: string; triggered_at: string }>(
     `SELECT id, payload, triggered_at FROM alarm_events WHERE user_id = ? AND status = 'ringing' ORDER BY triggered_at DESC`,
     [req.user!.id]
