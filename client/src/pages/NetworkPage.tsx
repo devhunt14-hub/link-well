@@ -41,16 +41,41 @@ import { startInAppCall } from '../components/CallOverlay';
 
 type NetworkTab = 'search' | 'messages' | 'profile' | 'invites';
 
+function formatLastSeen(isOnline?: boolean, lastSeenAt?: string | null): string {
+  if (isOnline) return 'online';
+  if (!lastSeenAt) return 'offline';
+  const normalized = lastSeenAt.includes('T')
+    ? lastSeenAt.endsWith('Z') || /[+-]\d{2}:?\d{2}$/.test(lastSeenAt)
+      ? lastSeenAt
+      : `${lastSeenAt}Z`
+    : `${lastSeenAt.replace(' ', 'T')}Z`;
+  const date = new Date(normalized);
+  if (Number.isNaN(date.getTime())) return 'offline';
+
+  const now = new Date();
+  const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const yesterdayStart = todayStart - 86_400_000;
+  const targetDayStart = new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
+  const timeStr = date.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+
+  if (targetDayStart === todayStart) return `last seen today at ${timeStr}`;
+  if (targetDayStart === yesterdayStart) return `last seen yesterday at ${timeStr}`;
+  const dateStr = date.toLocaleDateString([], { day: 'numeric', month: 'short' });
+  return `last seen ${dateStr} at ${timeStr}`;
+}
+
 function Avatar({
   name,
   url,
   ring = false,
   size = 'md',
+  online = false,
 }: {
   name?: string;
   url?: string | null;
   ring?: boolean;
   size?: 'sm' | 'md' | 'lg';
+  online?: boolean;
 }) {
   const sizeClass =
     size === 'lg' ? 'h-20 w-20 text-2xl' : size === 'sm' ? 'h-9 w-9 text-xs' : 'h-11 w-11 text-sm';
@@ -65,7 +90,17 @@ function Avatar({
       )}
     </div>
   );
-  return ring ? <div className="ig-ring shrink-0">{inner}</div> : inner;
+  const avatarNode = ring ? <div className="ig-ring shrink-0">{inner}</div> : inner;
+  if (!online) return avatarNode;
+  return (
+    <div className="relative shrink-0">
+      {avatarNode}
+      <span
+        className="absolute bottom-0 right-0 h-3 w-3 rounded-full bg-emerald-500 border-2 border-white"
+        title="Online"
+      />
+    </div>
+  );
 }
 
 export function NetworkPage() {
@@ -279,7 +314,10 @@ export function NetworkPage() {
 
   const { data: chatData } = useQuery({
     queryKey: ['chat-messages', activeChat?.connected_user_id],
-    queryFn: () => api<{ messages: any[] }>(`/network/messages/${activeChat.connected_user_id}`),
+    queryFn: () =>
+      api<{ messages: any[]; peerPresence?: { isOnline: boolean; lastSeenAt: string | null } }>(
+        `/network/messages/${activeChat.connected_user_id}`
+      ),
     enabled: Boolean(activeChat?.connected_user_id),
     refetchInterval: activeChat?.connected_user_id ? 1500 : false,
   });
@@ -919,7 +957,7 @@ export function NetworkPage() {
                         onClick={() => openChatWith(c)}
                         className="flex items-center gap-3 min-w-0 flex-1 text-left cursor-pointer"
                       >
-                        <Avatar name={c.full_name} url={c.avatar_url} ring />
+                        <Avatar name={c.full_name} url={c.avatar_url} ring online={Boolean(c.is_online)} />
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center justify-between gap-2">
                             <p className="text-sm font-bold text-slate-900 truncate flex items-center gap-2">
@@ -975,7 +1013,7 @@ export function NetworkPage() {
                       onClick={() => setViewingProfileId(c.connected_user_id)}
                       className="flex items-center gap-3 min-w-0 flex-1 text-left cursor-pointer"
                     >
-                      <Avatar name={c.full_name} url={c.avatar_url} />
+                      <Avatar name={c.full_name} url={c.avatar_url} online={Boolean(c.is_online)} />
                       <div className="min-w-0">
                         <p className="text-sm font-bold text-slate-900 truncate">{c.full_name}</p>
                         <p className="text-xs text-blue-700 font-semibold truncate">
@@ -2025,16 +2063,24 @@ export function NetworkPage() {
       )}
 
       {/* INSTAGRAM-STYLE DM CHAT DRAWER (Text + Voice + Photo) */}
-      {activeChat && (
+      {activeChat && (() => {
+        const isPeerOnline = chatData?.peerPresence
+          ? chatData.peerPresence.isOnline
+          : Boolean(activeChat.is_online);
+        const peerLastSeen = chatData?.peerPresence
+          ? chatData.peerPresence.lastSeenAt
+          : activeChat.last_seen_at;
+        const presenceLabel = formatLastSeen(isPeerOnline, peerLastSeen);
+        return (
         <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-end sm:items-center justify-center sm:p-4">
           <div className="bg-white w-full sm:max-w-lg h-[85vh] sm:h-[620px] sm:rounded-3xl rounded-t-3xl flex flex-col overflow-hidden shadow-2xl border border-slate-200">
             <div className="px-4 py-3 border-b border-slate-200 flex items-center justify-between bg-white">
               <div className="flex items-center gap-3 min-w-0">
-                <Avatar name={activeChat.full_name} url={activeChat.avatar_url} ring />
+                <Avatar name={activeChat.full_name} url={activeChat.avatar_url} ring online={isPeerOnline} />
                 <div className="min-w-0">
                   <p className="font-bold text-sm text-slate-900 truncate">{activeChat.full_name}</p>
-                  <p className="text-xs text-blue-700 font-semibold truncate">
-                    @{activeChat.username || 'member'}
+                  <p className={`text-xs truncate ${isPeerOnline ? 'text-emerald-600 font-semibold' : 'text-slate-500'}`}>
+                    {presenceLabel}
                   </p>
                 </div>
               </div>
@@ -2207,7 +2253,8 @@ export function NetworkPage() {
             </form>
           </div>
         </div>
-      )}
+        );
+      })()}
       {/* PHOTO VIEWER + SAVE IMAGE MODAL */}
       {viewerPhotoUrl && (
         <div className="fixed inset-0 z-[60] bg-slate-900/90 flex flex-col items-center justify-center p-4" onClick={() => setViewerPhotoUrl(null)}>

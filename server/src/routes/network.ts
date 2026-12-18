@@ -11,6 +11,38 @@ import { emitToUser } from '../services/realtime.js';
 
 const router = Router();
 let checkedMessageCols = false;
+let checkedPresenceCols = false;
+
+async function ensurePresenceColumns() {
+  if (checkedPresenceCols) return;
+  for (const col of [
+    `ALTER TABLE users ADD COLUMN is_online INTEGER NOT NULL DEFAULT 0`,
+    `ALTER TABLE users ADD COLUMN last_seen_at TEXT`,
+  ]) {
+    try {
+      await execute(col);
+    } catch {
+      // Column already exists
+    }
+  }
+  checkedPresenceCols = true;
+}
+
+function parseUtcMs(ts?: string | null): number {
+  if (!ts) return 0;
+  const normalized = ts.includes('T')
+    ? (ts.endsWith('Z') || /[+-]\d{2}:?\d{2}$/.test(ts) ? ts : `${ts}Z`)
+    : `${ts.replace(' ', 'T')}Z`;
+  const ms = Date.parse(normalized);
+  return Number.isNaN(ms) ? 0 : ms;
+}
+
+function computeIsOnline(isOnlineFlag: unknown, lastSeenAt?: string | null): boolean {
+  if (Number(isOnlineFlag) !== 1) return false;
+  const ms = parseUtcMs(lastSeenAt);
+  if (!ms) return false;
+  return Date.now() - ms < 60_000;
+}
 
 async function ensureMessageReadColumn() {
   if (checkedMessageCols) return;
@@ -111,11 +143,25 @@ router.get('/', requireAuth, async (req: Request, res: Response) => {
   });
 });
 
+router.post('/presence/ping', requireAuth, async (req: Request, res: Response) => {
+  await ensurePresenceColumns();
+  await execute(`UPDATE users SET is_online = 1, last_seen_at = datetime('now') WHERE id = ?`, [req.user!.id]);
+  res.json({ ok: true });
+});
+
+router.post('/presence/offline', requireAuth, async (req: Request, res: Response) => {
+  await ensurePresenceColumns();
+  await execute(`UPDATE users SET is_online = 0, last_seen_at = datetime('now') WHERE id = ?`, [req.user!.id]);
+  res.json({ ok: true });
+});
+
 router.get('/conversations', requireAuth, async (req: Request, res: Response) => {
   const userId = req.user!.id;
   await ensureMessageReadColumn();
+  await ensurePresenceColumns();
   const connections = await queryAll<any>(
-    `SELECT c.id, c.connected_user_id, u.full_name, u.username, u.user_code, up.avatar_url, up.designation, up.bio, bp.business_name
+    `SELECT c.id, c.connected_user_id, u.full_name, u.username, u.user_code, u.is_online, u.last_seen_at,
+            up.avatar_url, up.designation, up.bio, bp.business_name
      FROM connections c
      JOIN users u ON u.id = c.connected_user_id
      LEFT JOIN user_profiles up ON up.user_id = u.id
@@ -147,15 +193,20 @@ router.get('/conversations', requireAuth, async (req: Request, res: Response) =>
   const suggestions: any[] = [];
 
   for (const conn of connections) {
+    const withPresence = {
+      ...conn,
+      is_online: computeIsOnline(conn.is_online, conn.last_seen_at),
+      last_seen_at: conn.last_seen_at || null,
+    };
     const lastMsg = latestByUser.get(conn.connected_user_id);
     if (lastMsg) {
       recentConversations.push({
-        ...conn,
+        ...withPresence,
         lastMessage: lastMsg,
         unreadCount: unreadByUser.get(conn.connected_user_id) || 0,
       });
     } else {
-      suggestions.push(conn);
+      suggestions.push(withPresence);
     }
   }
 
@@ -165,7 +216,14 @@ router.get('/conversations', requireAuth, async (req: Request, res: Response) =>
 
   res.json({
     recentConversations,
-    suggestions: suggestions.length > 0 ? suggestions : connections.slice(0, 6),
+    suggestions:
+      suggestions.length > 0
+        ? suggestions
+        : connections.slice(0, 6).map((conn) => ({
+            ...conn,
+            is_online: computeIsOnline(conn.is_online, conn.last_seen_at),
+            last_seen_at: conn.last_seen_at || null,
+          })),
   });
 });
 
@@ -524,6 +582,7 @@ router.get('/messages/:otherUserId', requireAuth, async (req: Request, res: Resp
   const userId = req.user!.id;
   const otherId = String(req.params.otherUserId);
   await ensureMessageReadColumn();
+  await ensurePresenceColumns();
 
   const conn = await queryOne(
     `SELECT id FROM connections WHERE user_id = ? AND connected_user_id = ?`,
@@ -548,20 +607,32 @@ router.get('/messages/:otherUserId', requireAuth, async (req: Request, res: Resp
     emitToUser(userId, 'network:changed', { action: 'messages_seen', otherId });
   }
 
-  const rawMessages = await queryAll<any>(
-    `SELECT * FROM connection_messages
-     WHERE ((sender_id = ? AND recipient_id = ?) OR (sender_id = ? AND recipient_id = ?))
-       AND NOT (sender_id = ? AND COALESCE(deleted_for_sender, 0) = 1)
-     ORDER BY created_at ASC`,
-    [userId, otherId, otherId, userId, userId]
-  );
+  const [rawMessages, peerRow] = await Promise.all([
+    queryAll<any>(
+      `SELECT * FROM connection_messages
+       WHERE ((sender_id = ? AND recipient_id = ?) OR (sender_id = ? AND recipient_id = ?))
+         AND NOT (sender_id = ? AND COALESCE(deleted_for_sender, 0) = 1)
+       ORDER BY created_at ASC`,
+      [userId, otherId, otherId, userId, userId]
+    ),
+    queryOne<{ is_online: number; last_seen_at: string | null }>(
+      `SELECT is_online, last_seen_at FROM users WHERE id = ?`,
+      [otherId]
+    ),
+  ]);
 
   const messages = rawMessages.map((m) =>
     m.deleted_for_everyone
       ? { ...m, message_type: 'deleted', text_content: 'This message was deleted', media_url: null }
       : m
   );
-  res.json({ messages });
+  res.json({
+    messages,
+    peerPresence: {
+      isOnline: computeIsOnline(peerRow?.is_online, peerRow?.last_seen_at),
+      lastSeenAt: peerRow?.last_seen_at || null,
+    },
+  });
 });
 
 router.post('/messages/:otherUserId', requireAuth, chatUpload.single('media'), async (req: Request, res: Response) => {

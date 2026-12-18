@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Mic, MicOff, Phone, PhoneOff, Volume1, Volume2 } from 'lucide-react';
 import { api } from '../lib/api';
 import { useAuthStore } from '../store/authStore';
-import { startAlarmSound, startRingbackSound, stopAlarmSound, stopRingbackSound } from '../lib/alarmAudio';
+import { startCallRingtone, startRingbackSound, stopCallRingtone, stopRingbackSound } from '../lib/alarmAudio';
 import { showOsNotification } from '../lib/pushNotifications';
 
 interface CallTarget {
@@ -63,7 +63,7 @@ export function CallOverlay() {
   const vibrateIntervalRef = useRef<number | null>(null);
 
   const stopRingAndVibrate = () => {
-    stopAlarmSound();
+    stopCallRingtone();
     stopRingbackSound();
     if (vibrateIntervalRef.current !== null) {
       window.clearInterval(vibrateIntervalRef.current);
@@ -164,7 +164,7 @@ export function CallOverlay() {
     if (callState === 'calling') {
       startRingbackSound();
     } else if (callState === 'incoming') {
-      startAlarmSound();
+      startCallRingtone();
       if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
         navigator.vibrate([500, 300, 500, 300, 500]);
         vibrateIntervalRef.current = window.setInterval(() => {

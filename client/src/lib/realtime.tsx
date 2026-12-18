@@ -25,6 +25,35 @@ export function RealtimeBridge() {
     fetchActiveAlarms();
     const alarmPollId = window.setInterval(fetchActiveAlarms, 4000);
 
+    // Presence heartbeat (WhatsApp-style online / last seen across serverless & Socket.IO)
+    const pingOnline = () => {
+      if (document.visibilityState === 'hidden') return;
+      api('/network/presence/ping', { method: 'POST' }).catch(() => {});
+    };
+    const markOffline = () => {
+      try {
+        void fetch('/api/network/presence/offline', {
+          method: 'POST',
+          keepalive: true,
+          headers: { Authorization: `Bearer ${token}` },
+        });
+      } catch {
+        // ignore
+      }
+    };
+    pingOnline();
+    const presencePollId = window.setInterval(pingOnline, 25000);
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        pingOnline();
+        queryClient.invalidateQueries({ queryKey: ['network-conversations'] });
+      } else {
+        markOffline();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    window.addEventListener('pagehide', markOffline);
+
     const socket: Socket = io('/', {
       auth: { token },
       reconnection: true,
@@ -99,6 +128,10 @@ export function RealtimeBridge() {
 
     return () => {
       window.clearInterval(alarmPollId);
+      window.clearInterval(presencePollId);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      window.removeEventListener('pagehide', markOffline);
+      markOffline();
       socket.disconnect();
       bc?.close();
     };

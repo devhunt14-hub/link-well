@@ -52,10 +52,20 @@ if (!process.env.VERCEL) {
         }
       });
 
-      io.on('connection', (socket) => {
+      io.on('connection', async (socket) => {
         const userId = socket.data.userId as string;
         if (userId) {
           socket.join(`user:${userId}`);
+          try {
+            const { execute } = await import('./db/client.js');
+            await execute(`UPDATE users SET is_online = 1, last_seen_at = datetime('now') WHERE id = ?`, [userId]);
+          } catch {}
+          socket.on('disconnect', async () => {
+            try {
+              const { execute } = await import('./db/client.js');
+              await execute(`UPDATE users SET is_online = 0, last_seen_at = datetime('now') WHERE id = ?`, [userId]);
+            } catch {}
+          });
         }
       });
 

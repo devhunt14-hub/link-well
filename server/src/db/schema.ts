@@ -19,6 +19,8 @@ const SCHEMA_STATEMENTS = [
     is_active INTEGER NOT NULL DEFAULT 1,
     is_suspended INTEGER NOT NULL DEFAULT 0,
     onboarding_completed INTEGER NOT NULL DEFAULT 0,
+    is_online INTEGER NOT NULL DEFAULT 0,
+    last_seen_at TEXT,
     last_login_at TEXT,
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     updated_at TEXT NOT NULL DEFAULT (datetime('now'))
@@ -746,6 +748,8 @@ export async function initializeDatabase(): Promise<void> {
   // Safe migrations for existing databases
   try { await db.execute(`ALTER TABLE users ADD COLUMN username TEXT`); } catch {}
   try { await db.execute(`ALTER TABLE users ADD COLUMN user_code TEXT`); } catch {}
+  try { await db.execute(`ALTER TABLE users ADD COLUMN is_online INTEGER NOT NULL DEFAULT 0`); } catch {}
+  try { await db.execute(`ALTER TABLE users ADD COLUMN last_seen_at TEXT`); } catch {}
   try { await db.execute(`CREATE UNIQUE INDEX IF NOT EXISTS idx_users_username ON users(username)`); } catch {}
   try { await db.execute(`CREATE UNIQUE INDEX IF NOT EXISTS idx_users_user_code ON users(user_code)`); } catch {}
 

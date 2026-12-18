@@ -1,6 +1,8 @@
 import { Request, Response, NextFunction } from 'express';
 import { verifyJwt } from '../utils/crypto.js';
-import { queryOne } from '../db/client.js';
+import { queryOne, execute } from '../db/client.js';
+
+const lastPresenceUpdate = new Map<string, number>();
 
 export interface AuthUser {
   id: string;
@@ -55,6 +57,15 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
     }
 
     req.user = user;
+    const nowMs = Date.now();
+    const prevMs = lastPresenceUpdate.get(user.id) || 0;
+    if (nowMs - prevMs > 15_000) {
+      lastPresenceUpdate.set(user.id, nowMs);
+      void execute(
+        `UPDATE users SET is_online = 1, last_seen_at = datetime('now') WHERE id = ?`,
+        [user.id]
+      ).catch(() => {});
+    }
     next();
   } catch {
     res.status(401).json({ error: 'Invalid or expired session token' });
