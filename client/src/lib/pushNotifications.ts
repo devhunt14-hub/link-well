@@ -41,7 +41,7 @@ export async function showOsNotification(
   title: string,
   body: string,
   url = '/dashboard',
-  extra?: { requireInteraction?: boolean; vibrate?: number[]; tag?: string }
+  extra?: { requireInteraction?: boolean; vibrate?: number[]; tag?: string; renotify?: boolean }
 ) {
   if (typeof window === 'undefined' || !('Notification' in window)) return;
   if (Notification.permission !== 'granted') return;
@@ -55,7 +55,9 @@ export async function showOsNotification(
           icon: '/icon.svg',
           badge: '/icon.svg',
           data: { url },
-          requireInteraction: extra?.requireInteraction ?? false,
+          requireInteraction: extra?.requireInteraction ?? true,
+          renotify: extra?.renotify ?? true,
+          silent: false,
           tag: extra?.tag,
           ...(extra?.vibrate ? { vibrate: extra.vibrate } : {}),
         } as NotificationOptions);
@@ -67,7 +69,17 @@ export async function showOsNotification(
   }
 
   try {
-    new Notification(title, { body, icon: '/icon.svg' });
+    const n = new Notification(title, {
+      body,
+      icon: '/icon.svg',
+      requireInteraction: extra?.requireInteraction ?? true,
+      tag: extra?.tag,
+    });
+    n.onclick = () => {
+      window.focus();
+      if (url) window.location.href = url;
+      n.close();
+    };
   } catch {
     // Ignore on browsers that require ServiceWorkerRegistration.showNotification
   }

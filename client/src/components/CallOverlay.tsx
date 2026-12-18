@@ -136,6 +136,7 @@ export function CallOverlay() {
         '/network?tab=messages',
         {
           requireInteraction: true,
+          renotify: true,
           vibrate: [500, 300, 500, 300, 500],
           tag: `linkwell-call-${callId}`,
         }

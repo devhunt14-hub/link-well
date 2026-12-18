@@ -37,7 +37,7 @@ import {
 } from 'lucide-react';
 import { useAuthStore } from '../store/authStore';
 import { api } from '../lib/api';
-import { showOsNotification } from '../lib/pushNotifications';
+import { enableDevicePushNotifications, showOsNotification } from '../lib/pushNotifications';
 import { runHighAccuracyOcr } from '../lib/ocrParser';
 import { CameraOcrModal } from './CameraOcrModal';
 
@@ -106,6 +106,11 @@ export function AppLayout({ children }: { children: ReactNode }) {
   const [qcOcrPreview, setQcOcrPreview] = useState<string | null>(null);
   const [qcOcrCamOpen, setQcOcrCamOpen] = useState(false);
   const lastNotifIdRef = useRef<string | null>(null);
+  const lastUnreadMsgCountRef = useRef<number | null>(null);
+  const [notifBannerDismissed, setNotifBannerDismissed] = useState(false);
+  const [notifPerm, setNotifPerm] = useState<string>(() =>
+    typeof window !== 'undefined' && 'Notification' in window ? Notification.permission : 'granted'
+  );
 
   const handleQuickContactOcr = async (file: File) => {
     setQuickErr('');
@@ -159,7 +164,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
   const receivedRequests = netData?.receivedRequests || [];
   const unreadMessagesCount = Number(netData?.unreadMessagesCount ?? 0);
 
-  // Trigger OS-level push notification when a new unread notification arrives
+  // Trigger OS-level push popup when a new unread notification or message arrives
   useEffect(() => {
     const latest = notifications[0];
     if (!latest) return;
@@ -170,10 +175,35 @@ export function AppLayout({ children }: { children: ReactNode }) {
     if (latest.id !== lastNotifIdRef.current) {
       lastNotifIdRef.current = latest.id;
       if (!latest.is_read) {
-        void showOsNotification(latest.title || 'LinkWell', latest.message || '', latest.link || '/dashboard');
+        void showOsNotification(latest.title || 'LinkWell', latest.message || '', latest.link || '/dashboard', {
+          requireInteraction: true,
+          renotify: true,
+          vibrate: [200, 100, 200],
+        });
       }
     }
   }, [notifications]);
+
+  useEffect(() => {
+    if (lastUnreadMsgCountRef.current === null) {
+      lastUnreadMsgCountRef.current = unreadMessagesCount;
+      return;
+    }
+    if (unreadMessagesCount > lastUnreadMsgCountRef.current) {
+      void showOsNotification(
+        'New Message on LinkWell',
+        `You have ${unreadMessagesCount} unread message${unreadMessagesCount > 1 ? 's' : ''}.`,
+        '/network?tab=messages',
+        {
+          requireInteraction: true,
+          renotify: true,
+          vibrate: [200, 100, 200],
+          tag: 'linkwell-new-message',
+        }
+      );
+    }
+    lastUnreadMsgCountRef.current = unreadMessagesCount;
+  }, [unreadMessagesCount]);
 
   // Auto-start rear camera when Quick QR modal is opened
   useEffect(() => {
@@ -587,6 +617,36 @@ export function AppLayout({ children }: { children: ReactNode }) {
 
         {/* Page Body */}
         <main className="flex-1 p-4 lg:p-8 max-w-7xl w-full mx-auto">
+          {notifPerm === 'default' && !notifBannerDismissed && (
+            <div className="mb-4 p-3 rounded-xl bg-blue-50 border border-blue-200 flex items-center justify-between gap-3 animate-fade-up">
+              <div className="flex items-center gap-2 text-xs text-blue-900 font-medium">
+                <Bell className="h-4 w-4 text-blue-700 shrink-0" />
+                <span>Enable popup notifications for background calls & messages.</span>
+              </div>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const res = await enableDevicePushNotifications();
+                    if (typeof window !== 'undefined' && 'Notification' in window) {
+                      setNotifPerm(Notification.permission);
+                    }
+                    if (res.ok) setNotifBannerDismissed(true);
+                  }}
+                  className="px-3 py-1.5 rounded-lg bg-blue-700 text-white text-xs font-bold cursor-pointer"
+                >
+                  Enable
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setNotifBannerDismissed(true)}
+                  className="p-1 text-slate-400 hover:text-slate-600 cursor-pointer"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+          )}
           {quickMsg && (
             <div className="mb-4 p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold flex items-center gap-2 animate-fade-up">
               <CheckCircle2 className="h-4 w-4 shrink-0" /> {quickMsg}
