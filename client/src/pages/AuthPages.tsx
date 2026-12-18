@@ -2,17 +2,66 @@ import { FormEvent, ReactNode, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../lib/api';
 import { useAuthStore } from '../store/authStore';
-import { ArrowRight, BellRing, Eye, EyeOff, Lock, Mail, Phone, QrCode, Sparkles, TrendingUp, User } from 'lucide-react';
+import { ArrowRight, BellRing, Eye, EyeOff, Lock, Mail, Phone, QrCode, TrendingUp, User } from 'lucide-react';
+
+function ShowcaseCollage({ compact = false }: { compact?: boolean }) {
+  return (
+    <div
+      className={`relative flex items-center justify-center mx-auto animate-fade-up-d2 ${
+        compact ? 'h-48 w-64 scale-90' : 'h-64 w-80'
+      }`}
+    >
+      {/* Left Tilted Card: Smart QR */}
+      <div className="absolute left-1 top-5 w-36 h-48 sm:w-40 sm:h-52 rounded-3xl bg-white border border-slate-200 shadow-lg p-3.5 -rotate-12 flex flex-col justify-between transition-transform hover:-rotate-6">
+        <div className="h-8 w-8 rounded-xl bg-red-50 text-red-600 flex items-center justify-center">
+          <QrCode className="h-4 w-4" />
+        </div>
+        <div className="text-left">
+          <p className="text-[10px] font-bold uppercase text-red-600">Smart QR</p>
+          <p className="text-xs font-bold text-slate-900 mt-0.5">Instant Connect</p>
+          <p className="text-[10px] text-slate-500">Scan & save in 1 tap</p>
+        </div>
+      </div>
+
+      {/* Right Tilted Card: Lead Pipeline */}
+      <div className="absolute right-1 top-5 w-36 h-48 sm:w-40 sm:h-52 rounded-3xl bg-white border border-slate-200 shadow-lg p-3.5 rotate-12 flex flex-col justify-between transition-transform hover:rotate-6">
+        <div className="h-8 w-8 rounded-xl bg-blue-50 text-blue-700 flex items-center justify-center ml-auto">
+          <TrendingUp className="h-4 w-4" />
+        </div>
+        <div className="text-left">
+          <p className="text-[10px] font-bold uppercase text-blue-700">CRM Pipeline</p>
+          <p className="text-xs font-bold text-slate-900 mt-0.5">Quote to Invoice</p>
+          <p className="text-[10px] text-slate-500">Convert deals faster</p>
+        </div>
+      </div>
+
+      {/* Center Front Card: Meeting Alarm */}
+      <div className="relative z-10 w-40 h-52 sm:w-44 sm:h-56 rounded-3xl bg-gradient-to-b from-blue-700 to-blue-900 text-white shadow-2xl shadow-blue-900/25 p-4 flex flex-col justify-between animate-float-slow">
+        <div className="flex items-center justify-between">
+          <span className="px-2 py-0.5 rounded-full bg-red-600 text-[10px] font-bold uppercase">Live</span>
+          <BellRing className="h-4 w-4 text-blue-100" />
+        </div>
+        <div className="text-left space-y-0.5">
+          <p className="text-[10px] text-blue-200 font-medium">10:00 AM Meeting</p>
+          <p className="text-sm font-extrabold leading-snug">Rajesh Textiles</p>
+          <p className="text-[10px] text-blue-100">Ecommerce Proposal</p>
+        </div>
+        <div className="py-1.5 rounded-xl bg-white/15 text-[10px] font-bold text-center">
+          Snooze • Dismiss
+        </div>
+      </div>
+    </div>
+  );
+}
 
 function AuthSplitShell({ children }: { children: ReactNode }) {
   return (
     <div className="min-h-screen bg-white lg:grid lg:grid-cols-2">
-      {/* Left Desktop Showcase Panel (Instagram-inspired 50/50 split in Red-Blue-White) */}
+      {/* Left Desktop Showcase Panel (50/50 split in Red-Blue-White) */}
       <div className="hidden lg:flex flex-col justify-between p-10 xl:p-14 bg-slate-50 border-r border-slate-200 relative overflow-hidden">
         <div className="pointer-events-none absolute -top-24 -left-24 h-80 w-80 rounded-full bg-red-500/10 blur-3xl animate-float-slow" />
         <div className="pointer-events-none absolute -bottom-24 -right-24 h-96 w-96 rounded-full bg-blue-600/10 blur-3xl animate-float-slow" style={{ animationDelay: '2s' }} />
 
-        {/* Top-left Logo */}
         <div className="relative z-10 flex items-center gap-2.5 animate-fade-up">
           <div className="h-10 w-10 rounded-xl bg-gradient-to-tr from-red-600 to-blue-700 text-white flex items-center justify-center font-extrabold text-xl shadow-md shadow-blue-600/20">
             L
@@ -20,7 +69,6 @@ function AuthSplitShell({ children }: { children: ReactNode }) {
           <span className="font-bold text-xl text-slate-900 tracking-tight">LinkWell</span>
         </div>
 
-        {/* Center Headline + Layered Fanned Cards */}
         <div className="relative z-10 my-auto flex flex-col items-center text-center max-w-lg mx-auto space-y-8">
           <h2 className="text-3xl xl:text-4xl font-extrabold text-slate-900 leading-tight tracking-tight animate-fade-up-d1">
             Grow every connection into{' '}
@@ -28,49 +76,7 @@ function AuthSplitShell({ children }: { children: ReactNode }) {
               real business.
             </span>
           </h2>
-
-          {/* Fanned 3-Card Visual Collage */}
-          <div className="relative h-64 w-80 flex items-center justify-center animate-fade-up-d2">
-            {/* Left Tilted Card: Smart QR */}
-            <div className="absolute left-2 top-6 w-40 h-52 rounded-3xl bg-white border border-slate-200 shadow-lg p-4 -rotate-12 flex flex-col justify-between transition-transform hover:-rotate-6">
-              <div className="h-9 w-9 rounded-xl bg-red-50 text-red-600 flex items-center justify-center">
-                <QrCode className="h-5 w-5" />
-              </div>
-              <div className="text-left">
-                <p className="text-[10px] font-bold uppercase text-red-600">Smart QR</p>
-                <p className="text-xs font-bold text-slate-900 mt-0.5">Instant Connect</p>
-                <p className="text-[11px] text-slate-500">Scan & save in 1 tap</p>
-              </div>
-            </div>
-
-            {/* Right Tilted Card: Lead Pipeline */}
-            <div className="absolute right-2 top-6 w-40 h-52 rounded-3xl bg-white border border-slate-200 shadow-lg p-4 rotate-12 flex flex-col justify-between transition-transform hover:rotate-6">
-              <div className="h-9 w-9 rounded-xl bg-blue-50 text-blue-700 flex items-center justify-center ml-auto">
-                <TrendingUp className="h-5 w-5" />
-              </div>
-              <div className="text-left">
-                <p className="text-[10px] font-bold uppercase text-blue-700">CRM Pipeline</p>
-                <p className="text-xs font-bold text-slate-900 mt-0.5">Quote to Invoice</p>
-                <p className="text-[11px] text-slate-500">Convert deals faster</p>
-              </div>
-            </div>
-
-            {/* Center Front Card: Meeting Alarm */}
-            <div className="relative z-10 w-44 h-56 rounded-3xl bg-gradient-to-b from-blue-700 to-blue-900 text-white shadow-2xl shadow-blue-900/25 p-4 flex flex-col justify-between animate-float-slow">
-              <div className="flex items-center justify-between">
-                <span className="px-2 py-0.5 rounded-full bg-red-600 text-[10px] font-bold uppercase">Live</span>
-                <BellRing className="h-5 w-5 text-blue-100" />
-              </div>
-              <div className="text-left space-y-1">
-                <p className="text-[11px] text-blue-200 font-medium">10:00 AM Meeting</p>
-                <p className="text-sm font-extrabold leading-snug">Rajesh Textiles</p>
-                <p className="text-[11px] text-blue-100">Ecommerce Proposal</p>
-              </div>
-              <div className="py-1.5 rounded-xl bg-white/15 text-[11px] font-bold text-center">
-                Snooze • Dismiss
-              </div>
-            </div>
-          </div>
+          <ShowcaseCollage />
         </div>
 
         <p className="relative z-10 text-xs text-slate-400 text-center">
@@ -79,10 +85,10 @@ function AuthSplitShell({ children }: { children: ReactNode }) {
       </div>
 
       {/* Right Auth Column */}
-      <div className="relative flex flex-col justify-center items-center p-5 sm:p-10 bg-white overflow-hidden">
+      <div className="relative flex flex-col justify-center items-center px-5 py-7 sm:p-10 bg-white overflow-hidden">
         <div className="lg:hidden pointer-events-none absolute -top-20 -left-20 h-64 w-64 rounded-full bg-red-500/10 blur-3xl animate-float-slow" />
         <div className="lg:hidden pointer-events-none absolute -bottom-20 -right-20 h-64 w-64 rounded-full bg-blue-600/10 blur-3xl animate-float-slow" />
-        <div className="relative z-10 w-full max-w-[380px] space-y-6 animate-fade-up">
+        <div className="relative z-10 w-full max-w-[380px] space-y-5 animate-fade-up">
           {children}
         </div>
       </div>
@@ -123,27 +129,41 @@ export function LoginPage() {
 
   return (
     <AuthSplitShell>
-      {/* Mobile Brand Header */}
-      <div className="flex flex-col items-center text-center space-y-2.5 animate-fade-up-d1">
-        <div className="lg:hidden relative">
-          <div className="animate-orbit absolute -inset-1.5 rounded-2xl border border-dashed border-red-400/60" />
-          <div className="relative h-14 w-14 rounded-2xl bg-gradient-to-tr from-red-600 to-blue-700 text-white flex items-center justify-center font-extrabold text-2xl shadow-lg shadow-blue-600/20">
+      {/* Mobile Animated Header + Centered Headline + Fanned Collage */}
+      <div className="lg:hidden flex flex-col items-center text-center space-y-3 animate-fade-up-d1">
+        <div className="inline-flex items-center justify-center gap-2">
+          <div className="h-9 w-9 rounded-xl bg-gradient-to-tr from-red-600 to-blue-700 text-white flex items-center justify-center font-extrabold text-lg shadow-md shadow-blue-600/20">
             L
           </div>
+          <span className="font-bold text-xl text-slate-900 tracking-tight">LinkWell</span>
         </div>
-        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 border border-blue-100 text-[11px] font-bold uppercase tracking-wider text-blue-700">
-          <Sparkles className="h-3 w-3 text-red-600" /> Log into LinkWell
+
+        <h2 className="text-[22px] font-extrabold text-slate-900 leading-snug tracking-tight text-center">
+          Grow every connection <br />
+          into{' '}
+          <span className="bg-gradient-to-r from-red-600 to-blue-700 bg-clip-text text-transparent">
+            real business.
+          </span>
+        </h2>
+
+        <ShowcaseCollage compact />
+      </div>
+
+      {/* Centered Pill & Welcome Heading */}
+      <div className="flex flex-col items-center text-center space-y-1.5 animate-fade-up-d1">
+        <span className="inline-flex items-center justify-center px-3.5 py-1 rounded-full bg-blue-50 border border-blue-100 text-[10px] font-bold uppercase tracking-wider text-blue-700">
+          Log into LinkWell
         </span>
-        <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight">Welcome Back</h1>
+        <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight text-center">Welcome Back</h1>
       </div>
 
       {error && (
-        <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs font-medium text-red-700 animate-fade-up">
+        <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs font-medium text-red-700 text-center animate-fade-up">
           {error}
         </div>
       )}
 
-      <form onSubmit={handleSubmit} className="space-y-4 animate-fade-up-d2">
+      <form onSubmit={handleSubmit} className="space-y-3.5 animate-fade-up-d2">
         <div>
           <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">
             Username or Email
@@ -195,7 +215,7 @@ export function LoginPage() {
         </button>
       </form>
 
-      <div className="pt-2 space-y-3 animate-fade-up-d3">
+      <div className="pt-1 space-y-3 animate-fade-up-d3">
         <div className="border-t border-slate-100" />
         <Link
           to="/register"
@@ -245,16 +265,16 @@ export function RegisterPage() {
 
   return (
     <AuthSplitShell>
-      <div className="text-center space-y-1.5">
-        <div className="lg:hidden inline-flex items-center gap-2 mb-1">
+      <div className="flex flex-col items-center text-center space-y-1.5">
+        <div className="lg:hidden inline-flex items-center justify-center gap-2 mb-1">
           <div className="h-10 w-10 rounded-xl bg-gradient-to-tr from-red-600 to-blue-700 text-white flex items-center justify-center font-extrabold text-xl">L</div>
           <span className="font-bold text-2xl text-slate-900">LinkWell</span>
         </div>
-        <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight">Create new account</h1>
-        <p className="text-xs text-slate-500">Every Connection Counts. Every Opportunity Matters.</p>
+        <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight text-center">Create new account</h1>
+        <p className="text-xs text-slate-500 text-center">Every Connection Counts. Every Opportunity Matters.</p>
       </div>
 
-      {error && <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700">{error}</div>}
+      {error && <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 text-center">{error}</div>}
 
       <form onSubmit={handleSubmit} className="space-y-3">
         <div>
