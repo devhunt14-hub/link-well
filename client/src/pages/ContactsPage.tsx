@@ -18,6 +18,7 @@ import {
   AlertTriangle,
 } from 'lucide-react';
 import { api, ApiError } from '../lib/api';
+import { CameraOcrModal } from '../components/CameraOcrModal';
 
 function parseBusinessCardText(text: string) {
   const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
@@ -42,6 +43,7 @@ export function ContactsPage() {
   const [showModal, setShowModal] = useState(searchParams.get('add') === '1');
   const [duplicates, setDuplicates] = useState<any[]>([]);
   const [ocrLoading, setOcrLoading] = useState(false);
+  const [ocrCameraOpen, setOcrCameraOpen] = useState(false);
   const [ocrPreviewUrl, setOcrPreviewUrl] = useState<string | null>(null);
   const [actionMsg, setActionMsg] = useState('');
   const [error, setError] = useState('');
@@ -195,11 +197,14 @@ export function ContactsPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <label className="px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 inline-flex items-center gap-1.5 cursor-pointer">
+          <button
+            type="button"
+            onClick={() => setOcrCameraOpen(true)}
+            className="px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 inline-flex items-center gap-1.5 cursor-pointer"
+          >
             <Camera className="h-4 w-4 text-blue-700" />
             {ocrLoading ? 'Scanning Card...' : 'OCR Card'}
-            <input type="file" accept="image/*" className="hidden" onChange={(e) => e.target.files?.[0] && handleOcrUpload(e.target.files[0])} />
-          </label>
+          </button>
 
           <label className="px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 inline-flex items-center gap-1.5 cursor-pointer">
             <Upload className="h-4 w-4 text-blue-700" /> Import CSV/XLSX
@@ -407,6 +412,11 @@ export function ContactsPage() {
           </div>
         </div>
       )}
+      <CameraOcrModal
+        open={ocrCameraOpen}
+        onClose={() => setOcrCameraOpen(false)}
+        onCaptureFile={(file) => void handleOcrUpload(file)}
+      />
     </div>
   );
 }

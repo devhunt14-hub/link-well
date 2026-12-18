@@ -116,6 +116,36 @@ export function NetworkPage() {
   const [movedLeadIds, setMovedLeadIds] = useState<string[]>([]);
   const [viewerPhotoUrl, setViewerPhotoUrl] = useState<string | null>(null);
   const [deleteMsgModal, setDeleteMsgModal] = useState<{ id: string } | null>(null);
+  const [recentMsgActionUser, setRecentMsgActionUser] = useState<any>(null);
+  const [longPressUser, setLongPressUser] = useState<any>(null);
+  const longPressTimerRef = useRef<number | null>(null);
+
+  const longPressProps = (onTrigger: () => void) => ({
+    onTouchStart: () => {
+      if (longPressTimerRef.current) window.clearTimeout(longPressTimerRef.current);
+      longPressTimerRef.current = window.setTimeout(() => onTrigger(), 450);
+    },
+    onTouchEnd: () => {
+      if (longPressTimerRef.current) window.clearTimeout(longPressTimerRef.current);
+    },
+    onTouchMove: () => {
+      if (longPressTimerRef.current) window.clearTimeout(longPressTimerRef.current);
+    },
+    onMouseDown: () => {
+      if (longPressTimerRef.current) window.clearTimeout(longPressTimerRef.current);
+      longPressTimerRef.current = window.setTimeout(() => onTrigger(), 450);
+    },
+    onMouseUp: () => {
+      if (longPressTimerRef.current) window.clearTimeout(longPressTimerRef.current);
+    },
+    onMouseLeave: () => {
+      if (longPressTimerRef.current) window.clearTimeout(longPressTimerRef.current);
+    },
+    onContextMenu: (e: React.MouseEvent) => {
+      e.preventDefault();
+      onTrigger();
+    },
+  });
 
   const showToast = (message: string) => {
     setInlineToast(message);
@@ -294,6 +324,18 @@ export function NetworkPage() {
       queryClient.invalidateQueries({ queryKey: ['network-conversations'] });
       queryClient.invalidateQueries({ queryKey: ['network-profile'] });
       queryClient.invalidateQueries({ queryKey: ['network-follows'] });
+    },
+  });
+
+  const deleteConversationMut = useMutation({
+    mutationFn: (otherUserId: string) =>
+      api(`/network/conversations/${otherUserId}`, { method: 'DELETE' }),
+    onSuccess: () => {
+      setRecentMsgActionUser(null);
+      queryClient.invalidateQueries({ queryKey: ['network-conversations'] });
+      queryClient.invalidateQueries({ queryKey: ['chat-messages'] });
+      queryClient.invalidateQueries({ queryKey: ['network'] });
+      showToast('Messages deleted');
     },
   });
 
@@ -662,7 +704,17 @@ export function NetworkPage() {
                   {recentSearches.map((u) => {
                     const existingConn = getConnectionForUser(u.id);
                     return (
-                      <div key={u.id} className="py-3 flex items-center justify-between gap-3">
+                      <div
+                        key={u.id}
+                        {...longPressProps(() =>
+                          setLongPressUser({
+                            ...u,
+                            isConnected: Boolean(existingConn || u.isConnected),
+                            connectionId: existingConn?.id || u.connectionId,
+                          })
+                        )}
+                        className="py-3 flex items-center justify-between gap-3 select-none"
+                      >
                         <button
                           type="button"
                           onClick={() => setViewingProfileId(u.id)}
@@ -736,7 +788,17 @@ export function NetworkPage() {
                   {(searchData?.results || []).map((u) => {
                     const existingConn = getConnectionForUser(u.id);
                     return (
-                      <div key={u.id} className="py-3 flex items-center justify-between gap-3">
+                      <div
+                        key={u.id}
+                        {...longPressProps(() =>
+                          setLongPressUser({
+                            ...u,
+                            isConnected: Boolean(existingConn || u.isConnected),
+                            connectionId: existingConn?.id || u.connectionId,
+                          })
+                        )}
+                        className="py-3 flex items-center justify-between gap-3 select-none"
+                      >
                         <button
                           type="button"
                           onClick={() => {
@@ -831,7 +893,11 @@ export function NetworkPage() {
                       ? 'Sent a voice message'
                       : last?.text_content || '';
                   return (
-                    <div key={c.connected_user_id} className="py-3 flex items-center justify-between gap-3">
+                    <div
+                      key={c.connected_user_id}
+                      {...longPressProps(() => setRecentMsgActionUser(c))}
+                      className="py-3 flex items-center justify-between gap-3 select-none"
+                    >
                       <button
                         type="button"
                         onClick={() => openChatWith(c)}
@@ -1145,7 +1211,21 @@ export function NetworkPage() {
                       ) : (
                         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
                           {connections.map((c) => (
-                            <div key={c.id} className="p-3.5 rounded-2xl border border-slate-200 bg-white space-y-3">
+                            <div
+                              key={c.id}
+                              {...longPressProps(() =>
+                                setLongPressUser({
+                                  id: c.connected_user_id,
+                                  full_name: c.full_name,
+                                  username: c.username,
+                                  user_code: c.user_code,
+                                  avatar_url: c.avatar_url,
+                                  isConnected: true,
+                                  connectionId: c.id,
+                                })
+                              )}
+                              className="p-3.5 rounded-2xl border border-slate-200 bg-white space-y-3 select-none"
+                            >
                               <div className="flex items-start justify-between gap-2">
                                 <button
                                   type="button"
@@ -1218,7 +1298,11 @@ export function NetworkPage() {
                       ) : (
                         <div className="bg-white rounded-2xl border border-slate-200 divide-y divide-slate-100">
                           {followingList.map((f) => (
-                            <div key={f.id} className="p-3 flex items-center justify-between gap-3">
+                            <div
+                              key={f.id}
+                              {...longPressProps(() => setLongPressUser(f))}
+                              className="p-3 flex items-center justify-between gap-3 select-none"
+                            >
                               <button
                                 type="button"
                                 onClick={() => setViewingProfileId(f.id)}
@@ -2170,6 +2254,123 @@ export function NetworkPage() {
             className="max-h-[80vh] max-w-full rounded-2xl object-contain shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           />
+        </div>
+      )}
+
+      {/* LONG-PRESS RECENT MESSAGE OPTIONS MODAL */}
+      {recentMsgActionUser && (
+        <div className="fixed inset-0 z-[60] bg-slate-900/50 flex items-center justify-center p-4" onClick={() => setRecentMsgActionUser(null)}>
+          <div className="card w-full max-w-xs p-5 space-y-2.5 animate-fade-up" onClick={(e) => e.stopPropagation()}>
+            <h3 className="font-bold text-sm text-slate-900 pb-1 truncate">{recentMsgActionUser.full_name}</h3>
+            <button
+              type="button"
+              onClick={() => {
+                const targetId = recentMsgActionUser.connected_user_id;
+                setRecentMsgActionUser(null);
+                setViewingProfileId(targetId);
+              }}
+              className="w-full py-2.5 px-3 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-bold cursor-pointer"
+            >
+              View Profile
+            </button>
+            <button
+              type="button"
+              onClick={() => deleteConversationMut.mutate(recentMsgActionUser.connected_user_id)}
+              disabled={deleteConversationMut.isPending}
+              className="w-full py-2.5 px-3 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+            >
+              {deleteConversationMut.isPending ? 'Deleting...' : 'Delete Messages'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setRecentMsgActionUser(null)}
+              className="w-full py-2 px-3 rounded-xl border border-slate-200 text-slate-600 text-xs font-semibold cursor-pointer"
+            >
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* LONG-PRESS USER PROFILE OPTIONS MODAL */}
+      {longPressUser && (
+        <div className="fixed inset-0 z-[60] bg-slate-900/50 flex items-center justify-center p-4" onClick={() => setLongPressUser(null)}>
+          <div className="card w-full max-w-xs p-5 space-y-2.5 animate-fade-up" onClick={(e) => e.stopPropagation()}>
+            <div className="pb-1">
+              <h3 className="font-bold text-sm text-slate-900 truncate">{longPressUser.full_name}</h3>
+              {longPressUser.username && (
+                <p className="text-[11px] font-semibold text-blue-700 truncate">@{longPressUser.username}</p>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                const targetId = longPressUser.id;
+                setLongPressUser(null);
+                setViewingProfileId(targetId);
+              }}
+              className="w-full py-2.5 px-3 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-bold cursor-pointer"
+            >
+              View Profile
+            </button>
+            {longPressUser.isConnected ? (
+              <>
+                {longPressUser.connectionId && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const target = longPressUser;
+                        setLongPressUser(null);
+                        setConfirmRemove({
+                          connectionId: target.connectionId,
+                          username: target.username,
+                          fullName: target.full_name,
+                        });
+                      }}
+                      className="w-full py-2.5 px-3 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold cursor-pointer"
+                    >
+                      Remove Connection
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const connId = longPressUser.connectionId;
+                        setLongPressUser(null);
+                        removeMut.mutate(connId);
+                      }}
+                      className="w-full py-2.5 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold cursor-pointer"
+                    >
+                      Unfollow
+                    </button>
+                  </>
+                )}
+              </>
+            ) : longPressUser.hasPendingRequest ? (
+              <div className="w-full py-2.5 px-3 rounded-xl bg-slate-100 text-slate-500 text-xs font-semibold text-center">
+                Request Sent
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  const targetId = longPressUser.id;
+                  setLongPressUser(null);
+                  connectMut.mutate(targetId);
+                }}
+                className="btn-primary w-full py-2.5 px-3 text-xs font-bold cursor-pointer"
+              >
+                Send Connection Request
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setLongPressUser(null)}
+              className="w-full py-2 px-3 rounded-xl border border-slate-200 text-slate-600 text-xs font-semibold cursor-pointer"
+            >
+              Cancel
+            </button>
+          </div>
         </div>
       )}
 

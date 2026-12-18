@@ -38,6 +38,7 @@ import {
 import { useAuthStore } from '../store/authStore';
 import { api } from '../lib/api';
 import { showOsNotification } from '../lib/pushNotifications';
+import { CameraOcrModal } from './CameraOcrModal';
 
 const SIDEBAR_ITEMS = [
   { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
@@ -102,6 +103,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
   const [quickQrWhereMet, setQuickQrWhereMet] = useState('');
   const [qcOcrLoading, setQcOcrLoading] = useState(false);
   const [qcOcrPreview, setQcOcrPreview] = useState<string | null>(null);
+  const [qcOcrCamOpen, setQcOcrCamOpen] = useState(false);
   const lastNotifIdRef = useRef<string | null>(null);
 
   const handleQuickContactOcr = async (file: File) => {
@@ -749,20 +751,14 @@ export function AppLayout({ children }: { children: ReactNode }) {
             <div className="flex items-center justify-between pb-2 border-b border-slate-100">
               <h3 className="font-bold text-base text-slate-900">Add Contact</h3>
               <div className="flex items-center gap-2">
-                <label className="px-3 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer">
+                <button
+                  type="button"
+                  onClick={() => setQcOcrCamOpen(true)}
+                  className="px-3 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                >
                   <Camera className="h-3.5 w-3.5" />
                   {qcOcrLoading ? 'Scanning...' : 'OCR Card'}
-                  <input
-                    type="file"
-                    accept="image/*"
-                    className="hidden"
-                    onChange={(e) => {
-                      const f = e.target.files?.[0];
-                      if (f) void handleQuickContactOcr(f);
-                      e.target.value = '';
-                    }}
-                  />
-                </label>
+                </button>
                 <button type="button" onClick={() => setQuickModal(null)} className="p-1.5 rounded-xl bg-slate-100 cursor-pointer">
                   <X className="h-4 w-4" />
                 </button>
@@ -924,6 +920,11 @@ export function AppLayout({ children }: { children: ReactNode }) {
           </div>
         </div>
       )}
+      <CameraOcrModal
+        open={qcOcrCamOpen}
+        onClose={() => setQcOcrCamOpen(false)}
+        onCaptureFile={(file) => void handleQuickContactOcr(file)}
+      />
     </div>
   );
 }

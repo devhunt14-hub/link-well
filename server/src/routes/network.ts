@@ -641,4 +641,26 @@ router.delete('/messages/:messageId', requireAuth, async (req: Request, res: Res
   res.json({ message: 'Message deleted', mode });
 });
 
+router.delete('/conversations/:otherUserId', requireAuth, async (req: Request, res: Response) => {
+  const userId = req.user!.id;
+  const otherId = String(req.params.otherUserId);
+  await ensureMessageReadColumn();
+
+  await execute(
+    `UPDATE connection_messages SET deleted_for_sender = 1 WHERE sender_id = ? AND recipient_id = ?`,
+    [userId, otherId]
+  );
+  await execute(
+    `DELETE FROM connection_messages WHERE sender_id = ? AND recipient_id = ? AND deleted_for_sender = 1`,
+    [userId, otherId]
+  );
+  await execute(
+    `DELETE FROM connection_messages WHERE sender_id = ? AND recipient_id = ?`,
+    [otherId, userId]
+  );
+
+  emitToUser(userId, 'network:changed', { action: 'conversation_deleted', otherId });
+  res.json({ message: 'Messages deleted' });
+});
+
 export default router;
