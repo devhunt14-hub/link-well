@@ -22,7 +22,7 @@ export function AnalyticsPage() {
         </div>
         <div className="flex gap-2">
           <a href="/api/dashboard/analytics/export?format=csv" className="px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-xs font-semibold inline-flex items-center gap-1.5">
-            <Download className="h-4 w-4 text-purple-700" /> Export CSV
+            <Download className="h-4 w-4 text-blue-700" /> Export CSV
           </a>
           <a href="/api/dashboard/analytics/export?format=xlsx" className="btn-primary px-4 py-2.5 text-xs inline-flex items-center gap-1.5">
             <Download className="h-4 w-4" /> Export Excel
@@ -34,7 +34,7 @@ export function AnalyticsPage() {
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="card p-5">
           <p className="text-xs text-slate-500">Lead Conversion Rate</p>
-          <p className="text-2xl font-extrabold text-purple-700 mt-1">{data.leads.conversionRate}%</p>
+          <p className="text-2xl font-extrabold text-blue-700 mt-1">{data.leads.conversionRate}%</p>
           <p className="text-xs text-slate-500 mt-1">{data.leads.wonLeads} won / {data.leads.totalLeads} total</p>
         </div>
         <div className="card p-5">
@@ -64,7 +64,7 @@ export function AnalyticsPage() {
                 <XAxis dataKey="name" tick={{ fontSize: 11 }} />
                 <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
                 <Tooltip />
-                <Bar dataKey="count" fill="#6d28d9" radius={[8, 8, 0, 0]} />
+                <Bar dataKey="count" fill="#1d4ed8" radius={[8, 8, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -79,7 +79,7 @@ export function AnalyticsPage() {
                 <XAxis dataKey="name" tick={{ fontSize: 11 }} />
                 <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
                 <Tooltip />
-                <Bar dataKey="count" fill="#7c3aed" radius={[8, 8, 0, 0]} />
+                <Bar dataKey="count" fill="#dc2626" radius={[8, 8, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>

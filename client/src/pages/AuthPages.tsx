@@ -35,7 +35,7 @@ export function LoginPage() {
       <div className="w-full max-w-md card p-7 space-y-6">
         <div className="text-center">
           <Link to="/" className="inline-flex items-center gap-2 mb-3">
-            <div className="h-10 w-10 rounded-xl bg-purple-700 text-white flex items-center justify-center font-extrabold text-xl">L</div>
+            <div className="h-10 w-10 rounded-xl bg-gradient-to-tr from-red-600 to-blue-700 text-white flex items-center justify-center font-extrabold text-xl">L</div>
             <span className="font-bold text-2xl text-slate-900">LinkWell</span>
           </Link>
           <h1 className="text-xl font-bold text-slate-900">Welcome back</h1>
@@ -82,7 +82,7 @@ export function LoginPage() {
 
         <p className="text-center text-sm text-slate-600">
           Don't have an account?{' '}
-          <Link to="/register" className="text-purple-700 font-semibold hover:underline">Create Account</Link>
+          <Link to="/register" className="text-blue-700 font-semibold hover:underline">Create Account</Link>
         </p>
       </div>
     </div>
@@ -129,7 +129,7 @@ export function RegisterPage() {
       <div className="w-full max-w-md card p-7 space-y-5">
         <div className="text-center">
           <Link to="/" className="inline-flex items-center gap-2 mb-2">
-            <div className="h-10 w-10 rounded-xl bg-purple-700 text-white flex items-center justify-center font-extrabold text-xl">L</div>
+            <div className="h-10 w-10 rounded-xl bg-gradient-to-tr from-red-600 to-blue-700 text-white flex items-center justify-center font-extrabold text-xl">L</div>
             <span className="font-bold text-2xl text-slate-900">LinkWell</span>
           </Link>
           <h1 className="text-xl font-bold text-slate-900">Create your account</h1>
@@ -186,7 +186,7 @@ export function RegisterPage() {
 
         <p className="text-center text-sm text-slate-600">
           Already have an account?{' '}
-          <Link to="/login" className="text-purple-700 font-semibold hover:underline">Sign In</Link>
+          <Link to="/login" className="text-blue-700 font-semibold hover:underline">Sign In</Link>
         </p>
       </div>
     </div>

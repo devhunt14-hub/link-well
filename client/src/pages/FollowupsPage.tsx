@@ -77,7 +77,7 @@ export function FollowupsPage() {
             type="button"
             onClick={() => setTab(t)}
             className={`px-4 py-2 rounded-xl text-xs font-semibold capitalize cursor-pointer ${
-              tab === t ? 'bg-purple-700 text-white' : 'bg-white border border-slate-200 text-slate-700'
+              tab === t ? 'bg-gradient-to-tr from-red-600 to-blue-700 text-white' : 'bg-white border border-slate-200 text-slate-700'
             }`}
           >
             {t}
@@ -94,7 +94,7 @@ export function FollowupsPage() {
               <div>
                 <p className="font-bold text-sm text-slate-900">{f.contact_name}</p>
                 <p className="text-xs text-slate-600">{f.purpose}</p>
-                <p className="text-xs text-purple-700 font-medium mt-1">{f.followup_date} at {f.followup_time}</p>
+                <p className="text-xs text-blue-700 font-medium mt-1">{f.followup_date} at {f.followup_time}</p>
               </div>
               <div className="flex items-center gap-2">
                 {f.status === 'pending' && (

@@ -3,16 +3,70 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-    <meta name="theme-color" content="#5b21b6" />
+    <meta name="theme-color" content="#1d4ed8" />
     <meta name="description" content="LinkWell - Every Connection Counts. Every Opportunity Matters. Smart Networking, CRM, QR Connect, Meeting Alarms, Quotations & Invoices." />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
     <title>LinkWell — Smart Networking & CRM</title>
+    <style>
+      .lw-boot-splash {
+        min-height: 100vh;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        background: #ffffff;
+        font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+      }
+      .lw-boot-logo {
+        width: 68px;
+        height: 68px;
+        border-radius: 20px;
+        background: linear-gradient(135deg, #dc2626 0%, #1d4ed8 100%);
+        color: #ffffff;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 32px;
+        font-weight: 800;
+        box-shadow: 0 12px 30px rgba(29, 78, 216, 0.22);
+        animation: lwPulse 1.2s ease-in-out infinite;
+      }
+      .lw-boot-bar {
+        margin-top: 20px;
+        width: 140px;
+        height: 4px;
+        border-radius: 999px;
+        background: #e2e8f0;
+        overflow: hidden;
+      }
+      .lw-boot-bar > div {
+        width: 45%;
+        height: 100%;
+        background: linear-gradient(90deg, #dc2626, #2563eb);
+        border-radius: 999px;
+        animation: lwSlide 1s ease-in-out infinite;
+      }
+      @keyframes lwPulse {
+        0%, 100% { transform: scale(1); }
+        50% { transform: scale(1.06); }
+      }
+      @keyframes lwSlide {
+        0% { transform: translateX(-100%); }
+        100% { transform: translateX(260%); }
+      }
+    </style>
   </head>
-  <body class="bg-[#fafafa] text-slate-900 antialiased">
-    <div id="root"></div>
+  <body class="bg-slate-50 text-slate-900 antialiased">
+    <div id="root">
+      <div class="lw-boot-splash">
+        <div class="lw-boot-logo">L</div>
+        <div style="margin-top:14px;font-weight:800;font-size:20px;color:#0f172a;letter-spacing:-0.02em;">LinkWell</div>
+        <div class="lw-boot-bar"><div></div></div>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

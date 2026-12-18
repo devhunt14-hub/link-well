@@ -53,9 +53,16 @@ function ProtectedRoute({ children }: { children: ReactNode }) {
 
 function AppRoutes() {
   const token = useAuthStore((s) => s.token);
+  const user = useAuthStore((s) => s.user);
   const setUser = useAuthStore((s) => s.setUser);
   const logout = useAuthStore((s) => s.logout);
   const [bootstrapping, setBootstrapping] = useState(Boolean(token));
+  const [showSplash, setShowSplash] = useState(true);
+
+  useEffect(() => {
+    const t = setTimeout(() => setShowSplash(false), 900);
+    return () => clearTimeout(t);
+  }, []);
 
   useEffect(() => {
     if (!token) {
@@ -68,8 +75,19 @@ function AppRoutes() {
       .finally(() => setBootstrapping(false));
   }, [token, setUser, logout]);
 
-  if (bootstrapping) {
-    return <div className="min-h-screen flex items-center justify-center text-sm text-slate-500">Loading LinkWell...</div>;
+  if (showSplash || bootstrapping) {
+    return (
+      <div className="lw-boot-splash">
+        <div className="lw-boot-logo">L</div>
+        <div style={{ marginTop: 14, fontWeight: 800, fontSize: 20, color: '#0f172a', letterSpacing: '-0.02em' }}>
+          LinkWell
+        </div>
+        <p style={{ marginTop: 4, fontSize: 12, color: '#64748b', fontWeight: 500 }}>
+          Every Connection Counts.
+        </p>
+        <div className="lw-boot-bar"><div /></div>
+      </div>
+    );
   }
 
   return (
@@ -78,8 +96,9 @@ function AppRoutes() {
       <AlarmModal />
       <Suspense fallback={<div className="min-h-screen flex items-center justify-center text-sm text-slate-500">Loading module...</div>}>
         <Routes>
-          {/* Public Pages */}
-          <Route path="/" element={<LandingPage />} />
+          {/* Root opens Login (or Dashboard if signed in) */}
+          <Route path="/" element={<Navigate to={user ? '/dashboard' : '/login'} replace />} />
+          <Route path="/welcome" element={<LandingPage />} />
           <Route path="/about" element={<StaticInfoPage title="About LinkWell" subtitle="Every Connection Counts. Every Opportunity Matters." body={['LinkWell unifies professional networking, QR digital cards, smart clock-style meeting alarms, CRM pipelines, GST quotations, and invoice management into one mobile-first SaaS platform.']} />} />
           <Route path="/features" element={<StaticInfoPage title="Platform Features" subtitle="Built for Founders, Sales Teams & Networkers" body={['• Smart Contact Management with Duplicate Detection & OCR Card Scanner', '• QR Connect & Event Networking Analytics', '• Clock-Style Meeting Alarms with Snooze & Multi-Device Sync', '• Kanban Lead Pipeline, Quotations with Revisions, & Invoice Payment Tracking']} />} />
           <Route path="/pricing" element={<PricingPage />} />

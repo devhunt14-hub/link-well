@@ -74,11 +74,11 @@ export function EventsPage() {
               <div
                 key={ev.id}
                 onClick={() => setSelectedEventId(ev.id)}
-                className={`card p-5 cursor-pointer transition ${selectedEventId === ev.id ? 'border-2 border-purple-700' : 'hover:border-purple-300'}`}
+                className={`card p-5 cursor-pointer transition ${selectedEventId === ev.id ? 'border-2 border-blue-700' : 'hover:border-blue-300'}`}
               >
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <span className="text-[11px] font-bold uppercase px-2 py-0.5 rounded-full bg-purple-100 text-purple-800">{ev.event_type}</span>
+                    <span className="text-[11px] font-bold uppercase px-2 py-0.5 rounded-full bg-blue-100 text-blue-800">{ev.event_type}</span>
                     <h3 className="font-bold text-base text-slate-900 mt-2">{ev.name}</h3>
                   </div>
                   <button
@@ -93,12 +93,12 @@ export function EventsPage() {
                   </button>
                 </div>
                 <div className="mt-3 space-y-1 text-xs text-slate-600">
-                  <p className="flex items-center gap-1.5"><CalendarDays className="h-3.5 w-3.5 text-purple-700" /> {ev.event_date}</p>
-                  {ev.location && <p className="flex items-center gap-1.5"><MapPin className="h-3.5 w-3.5 text-purple-700" /> {ev.location}</p>}
+                  <p className="flex items-center gap-1.5"><CalendarDays className="h-3.5 w-3.5 text-blue-700" /> {ev.event_date}</p>
+                  {ev.location && <p className="flex items-center gap-1.5"><MapPin className="h-3.5 w-3.5 text-blue-700" /> {ev.location}</p>}
                 </div>
                 <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs font-semibold">
-                  <span className="flex items-center gap-1 text-slate-700"><Users className="h-3.5 w-3.5 text-purple-700" /> {ev.contacts_count || 0} Contacts</span>
-                  <span className="text-purple-700">{ev.leads_count || 0} Leads</span>
+                  <span className="flex items-center gap-1 text-slate-700"><Users className="h-3.5 w-3.5 text-blue-700" /> {ev.contacts_count || 0} Contacts</span>
+                  <span className="text-blue-700">{ev.leads_count || 0} Leads</span>
                 </div>
               </div>
             ))
@@ -116,7 +116,7 @@ export function EventsPage() {
                   <h2 className="font-bold text-lg text-slate-900">{detailData.event.name}</h2>
                   <p className="text-xs text-slate-500">{detailData.event.event_date} • {detailData.event.location}</p>
                 </div>
-                <a href={`/api/events/${selectedEventId}/export`} className="p-2 rounded-xl bg-purple-50 text-purple-700" title="Export Event Contacts">
+                <a href={`/api/events/${selectedEventId}/export`} className="p-2 rounded-xl bg-blue-50 text-blue-700" title="Export Event Contacts">
                   <Download className="h-4 w-4" />
                 </a>
               </div>
@@ -127,7 +127,7 @@ export function EventsPage() {
                   <p className="text-[11px] text-slate-500">Contacts</p>
                 </div>
                 <div className="p-3 rounded-xl bg-slate-50">
-                  <p className="text-lg font-bold text-purple-700">{detailData.performance.totalLeads}</p>
+                  <p className="text-lg font-bold text-blue-700">{detailData.performance.totalLeads}</p>
                   <p className="text-[11px] text-slate-500">Leads</p>
                 </div>
               </div>

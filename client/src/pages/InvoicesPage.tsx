@@ -58,7 +58,7 @@ export function InvoicesPage() {
             <div key={inv.id} className="card p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
               <div className="space-y-1">
                 <div className="flex items-center gap-2.5">
-                  <Receipt className="h-4 w-4 text-purple-700" />
+                  <Receipt className="h-4 w-4 text-blue-700" />
                   <span className="font-bold text-base text-slate-900">{inv.invoice_number}</span>
                   <span
                     className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase ${
@@ -66,7 +66,7 @@ export function InvoicesPage() {
                         ? 'bg-emerald-100 text-emerald-800'
                         : inv.status === 'partially_paid'
                         ? 'bg-amber-100 text-amber-800'
-                        : 'bg-purple-100 text-purple-800'
+                        : 'bg-blue-100 text-blue-800'
                     }`}
                   >
                     {String(inv.status).replace(/_/g, ' ')}

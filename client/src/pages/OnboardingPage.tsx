@@ -54,13 +54,13 @@ export function OnboardingPage() {
       <div className="w-full max-w-xl card p-6 sm:p-8 space-y-6">
         <div className="flex items-center justify-between">
           <div>
-            <p className="text-xs font-bold uppercase text-purple-700">Step {step} of 3</p>
+            <p className="text-xs font-bold uppercase text-blue-700">Step {step} of 3</p>
             <h1 className="text-2xl font-bold text-slate-900">Set up your LinkWell workspace</h1>
           </div>
           <button
             type="button"
             onClick={() => navigate('/dashboard')}
-            className="text-xs font-semibold text-slate-500 hover:text-purple-700"
+            className="text-xs font-semibold text-slate-500 hover:text-blue-700"
           >
             Skip for now
           </button>
@@ -68,14 +68,14 @@ export function OnboardingPage() {
 
         <div className="grid grid-cols-3 gap-2">
           {[1, 2, 3].map((s) => (
-            <div key={s} className={`h-1.5 rounded-full ${s <= step ? 'bg-purple-700' : 'bg-slate-200'}`} />
+            <div key={s} className={`h-1.5 rounded-full ${s <= step ? 'bg-blue-700' : 'bg-slate-200'}`} />
           ))}
         </div>
 
         <form onSubmit={handleFinish} className="space-y-4">
           {step === 1 && (
             <div className="space-y-4">
-              <div className="flex items-center gap-2 text-purple-700 font-semibold text-sm">
+              <div className="flex items-center gap-2 text-blue-700 font-semibold text-sm">
                 <User className="h-4 w-4" /> Personal Details
               </div>
               <div>
@@ -104,7 +104,7 @@ export function OnboardingPage() {
 
           {step === 2 && (
             <div className="space-y-4">
-              <div className="flex items-center gap-2 text-purple-700 font-semibold text-sm">
+              <div className="flex items-center gap-2 text-blue-700 font-semibold text-sm">
                 <Building2 className="h-4 w-4" /> Business Profile (Optional)
               </div>
               <div>
@@ -132,17 +132,17 @@ export function OnboardingPage() {
 
           {step === 3 && (
             <div className="space-y-4">
-              <div className="flex items-center gap-2 text-purple-700 font-semibold text-sm">
+              <div className="flex items-center gap-2 text-blue-700 font-semibold text-sm">
                 <BellRing className="h-4 w-4" /> Notifications & Default Alarm Settings
               </div>
               <div className="space-y-2.5">
                 <label className="flex items-center justify-between p-3 rounded-xl border border-slate-200 cursor-pointer">
                   <span className="text-sm font-medium">Email Notifications</span>
-                  <input type="checkbox" checked={form.notificationEmail} onChange={(e) => setForm({ ...form, notificationEmail: e.target.checked })} className="h-4 w-4 accent-purple-700" />
+                  <input type="checkbox" checked={form.notificationEmail} onChange={(e) => setForm({ ...form, notificationEmail: e.target.checked })} className="h-4 w-4 accent-blue-700" />
                 </label>
                 <label className="flex items-center justify-between p-3 rounded-xl border border-slate-200 cursor-pointer">
                   <span className="text-sm font-medium">Browser & PWA Push Alarms</span>
-                  <input type="checkbox" checked={form.notificationBrowser} onChange={(e) => setForm({ ...form, notificationBrowser: e.target.checked })} className="h-4 w-4 accent-purple-700" />
+                  <input type="checkbox" checked={form.notificationBrowser} onChange={(e) => setForm({ ...form, notificationBrowser: e.target.checked })} className="h-4 w-4 accent-blue-700" />
                 </label>
               </div>
 

@@ -36,10 +36,10 @@ export function CrmPage() {
               <div
                 key={c.id}
                 onClick={() => setSelectedId(c.id)}
-                className={`card p-5 cursor-pointer transition ${selectedId === c.id ? 'border-2 border-purple-700' : 'hover:border-purple-300'}`}
+                className={`card p-5 cursor-pointer transition ${selectedId === c.id ? 'border-2 border-blue-700' : 'hover:border-blue-300'}`}
               >
                 <div className="flex items-center gap-2.5">
-                  <div className="h-10 w-10 rounded-xl bg-purple-100 text-purple-700 flex items-center justify-center">
+                  <div className="h-10 w-10 rounded-xl bg-blue-100 text-blue-700 flex items-center justify-center">
                     <Briefcase className="h-5 w-5" />
                   </div>
                   <div>
@@ -141,7 +141,7 @@ export function TasksPage() {
           data!.tasks.map((t) => (
             <div key={t.id} className="card p-4 flex items-center justify-between gap-3">
               <div className="flex items-center gap-3">
-                <CheckSquare className={`h-5 w-5 ${t.status === 'done' ? 'text-emerald-600' : 'text-purple-700'}`} />
+                <CheckSquare className={`h-5 w-5 ${t.status === 'done' ? 'text-emerald-600' : 'text-blue-700'}`} />
                 <div>
                   <p className={`font-semibold text-sm ${t.status === 'done' ? 'line-through text-slate-400' : 'text-slate-900'}`}>{t.title}</p>
                   {t.due_date && <p className="text-xs text-slate-500">Due: {t.due_date} • {t.priority}</p>}

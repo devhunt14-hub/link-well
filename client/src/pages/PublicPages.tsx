@@ -9,7 +9,7 @@ export function StaticInfoPage({ title, subtitle, body }: { title: string; subti
     <div className="min-h-screen bg-slate-50">
       <header className="bg-white border-b border-slate-200">
         <div className="max-w-5xl mx-auto px-4 h-16 flex items-center justify-between">
-          <Link to="/" className="font-bold text-xl text-purple-700">LinkWell</Link>
+          <Link to="/" className="font-bold text-xl text-blue-700">LinkWell</Link>
           <div className="flex gap-3">
             <Link to="/login" className="text-sm font-semibold text-slate-600 px-3 py-2">Sign In</Link>
             <Link to="/register" className="btn-primary text-sm px-4 py-2">Get Started</Link>
@@ -19,7 +19,7 @@ export function StaticInfoPage({ title, subtitle, body }: { title: string; subti
       <main className="max-w-4xl mx-auto px-4 py-12 space-y-6">
         <div className="card p-8 space-y-4">
           <h1 className="text-3xl font-extrabold text-slate-900">{title}</h1>
-          <p className="text-purple-700 font-medium">{subtitle}</p>
+          <p className="text-blue-700 font-medium">{subtitle}</p>
           <div className="space-y-3 text-slate-600 leading-relaxed pt-2">
             {body.map((p, i) => (
               <p key={i}>{p}</p>
@@ -41,7 +41,7 @@ export function PricingPage() {
     <div className="min-h-screen bg-slate-50">
       <header className="bg-white border-b border-slate-200">
         <div className="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between">
-          <Link to="/" className="font-bold text-xl text-purple-700">LinkWell</Link>
+          <Link to="/" className="font-bold text-xl text-blue-700">LinkWell</Link>
           <Link to="/register" className="btn-primary text-sm px-4 py-2">Start Free</Link>
         </div>
       </header>
@@ -52,14 +52,14 @@ export function PricingPage() {
         </div>
         <div className="grid md:grid-cols-3 gap-6">
           {plans.map((p) => (
-            <div key={p.name} className={`card p-7 flex flex-col ${p.popular ? 'border-2 border-purple-700 shadow-lg' : ''}`}>
-              {p.popular && <span className="self-start text-xs font-bold uppercase px-2.5 py-1 rounded-full bg-purple-100 text-purple-800 mb-3">Most Popular</span>}
+            <div key={p.name} className={`card p-7 flex flex-col ${p.popular ? 'border-2 border-blue-700 shadow-lg' : ''}`}>
+              {p.popular && <span className="self-start text-xs font-bold uppercase px-2.5 py-1 rounded-full bg-blue-100 text-blue-800 mb-3">Most Popular</span>}
               <h2 className="text-xl font-bold">{p.name}</h2>
               <p className="mt-3 text-3xl font-extrabold text-slate-900">{p.price}<span className="text-sm font-normal text-slate-500">{p.period}</span></p>
               <ul className="mt-6 space-y-2.5 flex-1">
                 {p.features.map((f) => (
                   <li key={f} className="flex items-center gap-2 text-sm text-slate-700">
-                    <CheckCircle2 className="h-4 w-4 text-purple-700 shrink-0" /> {f}
+                    <CheckCircle2 className="h-4 w-4 text-blue-700 shrink-0" /> {f}
                   </li>
                 ))}
               </ul>
@@ -103,8 +103,8 @@ export function PublicQrProfilePage() {
     <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
       <div className="w-full max-w-md card p-7 space-y-5">
         <div className="flex items-center justify-between">
-          <span className="text-xs font-bold uppercase text-purple-700">LinkWell Digital Card</span>
-          <Link to="/" className="text-xs text-slate-500 hover:text-purple-700">LinkWell</Link>
+          <span className="text-xs font-bold uppercase text-blue-700">LinkWell Digital Card</span>
+          <Link to="/" className="text-xs text-slate-500 hover:text-blue-700">LinkWell</Link>
         </div>
         {error ? (
           <div className="p-4 rounded-xl bg-red-50 text-red-700 text-sm">{error}</div>
@@ -113,11 +113,11 @@ export function PublicQrProfilePage() {
         ) : (
           <>
             <div className="text-center space-y-2">
-              <div className="h-20 w-20 rounded-2xl bg-purple-700 text-white text-3xl font-bold flex items-center justify-center mx-auto">
+              <div className="h-20 w-20 rounded-2xl bg-gradient-to-tr from-red-600 to-blue-700 text-white text-3xl font-bold flex items-center justify-center mx-auto">
                 {profile.name?.charAt(0)?.toUpperCase()}
               </div>
               <h1 className="text-2xl font-bold text-slate-900">{profile.name}</h1>
-              {profile.designation && <p className="text-sm font-medium text-purple-700">{profile.designation}</p>}
+              {profile.designation && <p className="text-sm font-medium text-blue-700">{profile.designation}</p>}
               {profile.business_name && (
                 <p className="inline-flex items-center gap-1.5 text-sm text-slate-600">
                   <Building2 className="h-4 w-4" /> {profile.business_name}
@@ -126,16 +126,16 @@ export function PublicQrProfilePage() {
             </div>
 
             {profile.services_offered && (
-              <div className="p-3.5 rounded-xl bg-purple-50 text-xs text-purple-900">
+              <div className="p-3.5 rounded-xl bg-blue-50 text-xs text-blue-900">
                 <strong className="block mb-1">Services Offered</strong>
                 {profile.services_offered}
               </div>
             )}
 
             <div className="space-y-2 text-sm text-slate-700">
-              {profile.email && <div className="flex items-center gap-2"><Mail className="h-4 w-4 text-purple-700" /> {profile.email}</div>}
-              {profile.phone && <div className="flex items-center gap-2"><Phone className="h-4 w-4 text-purple-700" /> {profile.phone}</div>}
-              {profile.website && <div className="flex items-center gap-2"><Globe className="h-4 w-4 text-purple-700" /> <a href={profile.website} target="_blank" rel="noreferrer" className="text-purple-700 underline">{profile.website}</a></div>}
+              {profile.email && <div className="flex items-center gap-2"><Mail className="h-4 w-4 text-blue-700" /> {profile.email}</div>}
+              {profile.phone && <div className="flex items-center gap-2"><Phone className="h-4 w-4 text-blue-700" /> {profile.phone}</div>}
+              {profile.website && <div className="flex items-center gap-2"><Globe className="h-4 w-4 text-blue-700" /> <a href={profile.website} target="_blank" rel="noreferrer" className="text-blue-700 underline">{profile.website}</a></div>}
             </div>
 
             {user ? (
@@ -203,13 +203,13 @@ export function PublicQuotationPage() {
       <div className="max-w-3xl mx-auto card p-6 sm:p-8 space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 pb-5">
           <div>
-            <h1 className="text-2xl font-bold text-purple-800">{business?.business_name || 'LinkWell Business'}</h1>
+            <h1 className="text-2xl font-bold text-blue-800">{business?.business_name || 'LinkWell Business'}</h1>
             {business?.gstin && <p className="text-xs text-slate-500">GSTIN: {business.gstin}</p>}
           </div>
           <div className="sm:text-right">
             <p className="text-lg font-bold text-slate-900">{q.quotation_number}</p>
             <p className="text-xs text-slate-500">Date: {q.quotation_date} • Valid Until: {q.valid_until}</p>
-            <span className="inline-block mt-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-purple-100 text-purple-800 uppercase">{done || q.status}</span>
+            <span className="inline-block mt-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-100 text-blue-800 uppercase">{done || q.status}</span>
           </div>
         </div>
 
@@ -249,7 +249,7 @@ export function PublicQuotationPage() {
           {Number(q.cgst_amount) > 0 && <p>CGST: {q.currency} {q.cgst_amount}</p>}
           {Number(q.sgst_amount) > 0 && <p>SGST: {q.currency} {q.sgst_amount}</p>}
           {Number(q.igst_amount) > 0 && <p>IGST: {q.currency} {q.igst_amount}</p>}
-          <p className="text-lg font-extrabold text-purple-800 pt-1">Grand Total: {q.currency} {q.grand_total}</p>
+          <p className="text-lg font-extrabold text-blue-800 pt-1">Grand Total: {q.currency} {q.grand_total}</p>
         </div>
 
         {done || ['accepted', 'rejected'].includes(q.status) ? (

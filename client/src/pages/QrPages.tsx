@@ -38,17 +38,17 @@ export function MyQrPage() {
           <p className="text-sm text-slate-500 py-12">Generating your QR code...</p>
         ) : (
           <>
-            <div className="inline-block p-4 rounded-2xl bg-purple-50 border border-purple-200">
+            <div className="inline-block p-4 rounded-2xl bg-blue-50 border border-blue-200">
               <img src={data.qrDataUrl} alt="My LinkWell QR Code" className="w-60 h-60 mx-auto rounded-xl" />
             </div>
 
             <div className="text-xs text-slate-500">
-              Total Profile Scans: <strong className="text-purple-800">{data.scanCount}</strong>
+              Total Profile Scans: <strong className="text-blue-800">{data.scanCount}</strong>
             </div>
 
             <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2 text-xs">
               <span className="truncate text-slate-700 font-mono">{data.profileUrl}</span>
-              <button type="button" onClick={copyLink} className="px-2.5 py-1.5 rounded-lg bg-purple-100 text-purple-800 font-semibold shrink-0 cursor-pointer">
+              <button type="button" onClick={copyLink} className="px-2.5 py-1.5 rounded-lg bg-blue-100 text-blue-800 font-semibold shrink-0 cursor-pointer">
                 {copied ? 'Copied!' : <Copy className="h-3.5 w-3.5" />}
               </button>
             </div>
@@ -241,7 +241,7 @@ export function QrScannerPage() {
           )}
 
           <label className="flex-1 py-3 px-4 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 flex items-center justify-center gap-1.5 cursor-pointer">
-            <Upload className="h-4 w-4 text-purple-700" /> Upload QR Image
+            <Upload className="h-4 w-4 text-blue-700" /> Upload QR Image
             <input type="file" accept="image/*" className="hidden" onChange={(e) => e.target.files?.[0] && handleGalleryUpload(e.target.files[0])} />
           </label>
         </div>
@@ -250,14 +250,14 @@ export function QrScannerPage() {
       </div>
 
       {resolved?.profile && (
-        <div className="card p-6 space-y-4 border-2 border-purple-600">
+        <div className="card p-6 space-y-4 border-2 border-blue-600">
           <div className="flex items-center gap-3">
-            <div className="h-14 w-14 rounded-2xl bg-purple-700 text-white text-xl font-bold flex items-center justify-center">
+            <div className="h-14 w-14 rounded-2xl bg-gradient-to-tr from-red-600 to-blue-700 text-white text-xl font-bold flex items-center justify-center">
               {resolved.profile.name?.charAt(0)?.toUpperCase()}
             </div>
             <div>
               <h2 className="font-bold text-lg text-slate-900">{resolved.profile.name}</h2>
-              <p className="text-sm text-purple-700 font-medium">{resolved.profile.designation}</p>
+              <p className="text-sm text-blue-700 font-medium">{resolved.profile.designation}</p>
               <p className="text-xs text-slate-500">{resolved.profile.business_name}</p>
             </div>
           </div>

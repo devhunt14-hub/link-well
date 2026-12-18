@@ -81,12 +81,12 @@ export function AppLayout({ children }: { children: ReactNode }) {
       {/* Desktop Sidebar */}
       <aside className="hidden lg:flex lg:flex-col lg:w-60 lg:fixed lg:inset-y-0 bg-white border-r border-slate-200/80 z-30">
         <div className="h-14 px-5 flex items-center gap-2.5 border-b border-slate-100">
-          <div className="h-8 w-8 rounded-xl bg-gradient-to-tr from-purple-700 via-fuchsia-600 to-amber-500 text-white flex items-center justify-center font-extrabold text-sm shadow-sm">
+          <div className="h-8 w-8 rounded-xl bg-gradient-to-tr from-red-600 to-blue-700 text-white flex items-center justify-center font-extrabold text-sm shadow-sm">
             L
           </div>
           <div>
             <span className="font-bold text-slate-900 text-base tracking-tight">LinkWell</span>
-            <p className="text-[10px] text-purple-700 font-semibold leading-none tracking-wide">CRM & NETWORK</p>
+            <p className="text-[10px] text-blue-700 font-semibold leading-none tracking-wide">CRM & NETWORK</p>
           </div>
         </div>
 
@@ -100,7 +100,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
                 className={({ isActive }) =>
                   `flex items-center gap-3 px-3 py-2 rounded-xl text-[13.5px] font-medium transition ${
                     isActive
-                      ? 'bg-purple-50 text-purple-800 font-semibold'
+                      ? 'bg-blue-50 text-blue-800 font-semibold'
                       : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
                   }`
                 }
@@ -116,7 +116,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
               className={({ isActive }) =>
                 `flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition ${
                   isActive
-                    ? 'bg-purple-50 text-purple-800 font-semibold'
+                    ? 'bg-blue-50 text-blue-800 font-semibold'
                     : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
                 }`
               }
@@ -144,7 +144,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
         <header className="sticky top-0 z-20 h-14 bg-white/95 backdrop-blur border-b border-slate-200/80 px-4 lg:px-7 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2 lg:hidden">
             <Link to="/dashboard" className="flex items-center gap-2">
-              <div className="h-7 w-7 rounded-lg bg-gradient-to-tr from-purple-700 via-fuchsia-600 to-amber-500 text-white flex items-center justify-center font-bold text-xs">
+              <div className="h-7 w-7 rounded-lg bg-gradient-to-tr from-red-600 to-blue-700 text-white flex items-center justify-center font-bold text-xs">
                 L
               </div>
               <span className="font-bold text-base text-slate-900 tracking-tight">LinkWell</span>
@@ -168,14 +168,14 @@ export function AppLayout({ children }: { children: ReactNode }) {
               type="button"
               onClick={triggerTestAlarm}
               title="Test Meeting Alarm"
-              className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-purple-50 text-purple-800 hover:bg-purple-100 text-xs font-semibold transition cursor-pointer"
+              className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-50 text-blue-800 hover:bg-blue-100 text-xs font-semibold transition cursor-pointer"
             >
               <BellRing className="h-3.5 w-3.5" /> Test Alarm
             </button>
 
             <Link
               to="/qr-scanner"
-              className="p-2 rounded-xl bg-slate-100 hover:bg-purple-50 text-slate-700 hover:text-purple-700 transition"
+              className="p-2 rounded-xl bg-slate-100 hover:bg-blue-50 text-slate-700 hover:text-blue-700 transition"
               title="Scan QR"
             >
               <ScanLine className="h-5 w-5" />
@@ -185,11 +185,11 @@ export function AppLayout({ children }: { children: ReactNode }) {
               <button
                 type="button"
                 onClick={() => setNotifOpen(!notifOpen)}
-                className="relative p-2 rounded-xl bg-slate-100 hover:bg-purple-50 text-slate-700 hover:text-purple-700 transition cursor-pointer"
+                className="relative p-2 rounded-xl bg-slate-100 hover:bg-blue-50 text-slate-700 hover:text-blue-700 transition cursor-pointer"
               >
                 <Bell className="h-5 w-5" />
                 {unreadCount > 0 && (
-                  <span className="absolute -top-1 -right-1 h-5 min-w-5 px-1 rounded-full bg-purple-700 text-white text-[10px] font-bold flex items-center justify-center">
+                  <span className="absolute -top-1 -right-1 h-5 min-w-5 px-1 rounded-full bg-gradient-to-tr from-red-600 to-blue-700 text-white text-[10px] font-bold flex items-center justify-center">
                     {unreadCount}
                   </span>
                 )}
@@ -205,7 +205,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
                         await api('/settings/notifications/read-all', { method: 'POST' });
                         setNotifOpen(false);
                       }}
-                      className="text-xs text-purple-700 font-semibold hover:underline cursor-pointer"
+                      className="text-xs text-blue-700 font-semibold hover:underline cursor-pointer"
                     >
                       Mark all read
                     </button>
@@ -223,7 +223,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
                             if (n.link) navigate(n.link);
                           }}
                           className={`py-2.5 px-2 rounded-lg cursor-pointer hover:bg-slate-50 ${
-                            !n.is_read ? 'bg-purple-50/50' : ''
+                            !n.is_read ? 'bg-blue-50/50' : ''
                           }`}
                         >
                           <p className="text-xs font-semibold text-slate-900">{n.title}</p>
@@ -240,7 +240,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
               to="/settings"
               className="flex items-center gap-2 pl-1.5 pr-2.5 py-1 rounded-full bg-slate-100 hover:bg-slate-200 transition"
             >
-              <div className="h-7 w-7 rounded-full bg-purple-700 text-white text-xs font-bold flex items-center justify-center">
+              <div className="h-7 w-7 rounded-full bg-gradient-to-tr from-red-600 to-blue-700 text-white text-xs font-bold flex items-center justify-center">
                 {user?.full_name?.charAt(0)?.toUpperCase() || 'U'}
               </div>
               <span className="hidden md:inline text-xs font-semibold text-slate-800 max-w-[120px] truncate">
@@ -260,7 +260,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
           to="/dashboard"
           className={({ isActive }) =>
             `flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium py-1 rounded-xl ${
-              isActive ? 'text-purple-700 font-semibold' : 'text-slate-500'
+              isActive ? 'text-blue-700 font-semibold' : 'text-slate-500'
             }`
           }
         >
@@ -272,7 +272,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
           to="/network"
           className={({ isActive }) =>
             `flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium py-1 rounded-xl ${
-              isActive ? 'text-purple-700 font-semibold' : 'text-slate-500'
+              isActive ? 'text-blue-700 font-semibold' : 'text-slate-500'
             }`
           }
         >
@@ -284,17 +284,17 @@ export function AppLayout({ children }: { children: ReactNode }) {
           to="/contacts?add=1"
           className="flex flex-col items-center justify-center -mt-4"
         >
-          <div className="h-12 w-12 rounded-2xl bg-purple-700 text-white shadow-lg flex items-center justify-center">
+          <div className="h-12 w-12 rounded-2xl bg-gradient-to-tr from-red-600 to-blue-700 text-white shadow-lg flex items-center justify-center">
             <Plus className="h-6 w-6" />
           </div>
-          <span className="text-[10px] font-semibold text-purple-800 mt-0.5">Add</span>
+          <span className="text-[10px] font-semibold text-blue-800 mt-0.5">Add</span>
         </NavLink>
 
         <NavLink
           to="/leads"
           className={({ isActive }) =>
             `flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium py-1 rounded-xl ${
-              isActive ? 'text-purple-700 font-semibold' : 'text-slate-500'
+              isActive ? 'text-blue-700 font-semibold' : 'text-slate-500'
             }`
           }
         >
@@ -334,9 +334,9 @@ export function AppLayout({ children }: { children: ReactNode }) {
                     key={item.to}
                     to={item.to}
                     onClick={() => setMoreOpen(false)}
-                    className="flex flex-col items-center gap-1.5 p-3 rounded-2xl bg-slate-50 hover:bg-purple-50 text-slate-700 hover:text-purple-800 text-center"
+                    className="flex flex-col items-center gap-1.5 p-3 rounded-2xl bg-slate-50 hover:bg-blue-50 text-slate-700 hover:text-blue-800 text-center"
                   >
-                    <Icon className="h-5 w-5 text-purple-700" />
+                    <Icon className="h-5 w-5 text-blue-700" />
                     <span className="text-xs font-medium leading-tight">{item.label}</span>
                   </Link>
                 );
@@ -345,7 +345,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
                 <Link
                   to="/admin"
                   onClick={() => setMoreOpen(false)}
-                  className="flex flex-col items-center gap-1.5 p-3 rounded-2xl bg-purple-50 text-purple-800 text-center"
+                  className="flex flex-col items-center gap-1.5 p-3 rounded-2xl bg-blue-50 text-blue-800 text-center"
                 >
                   <Shield className="h-5 w-5" />
                   <span className="text-xs font-medium">Admin</span>

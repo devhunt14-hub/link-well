@@ -128,7 +128,7 @@ export function SettingsPage() {
             type="button"
             onClick={() => { setTab(t); setMsg(''); }}
             className={`px-4 py-2 rounded-xl text-xs font-semibold capitalize cursor-pointer ${
-              tab === t ? 'bg-purple-700 text-white' : 'bg-white border border-slate-200 text-slate-700'
+              tab === t ? 'bg-gradient-to-tr from-red-600 to-blue-700 text-white' : 'bg-white border border-slate-200 text-slate-700'
             }`}
           >
             {t}
@@ -143,7 +143,7 @@ export function SettingsPage() {
         <form onSubmit={(e) => saveSection(e, 'account', account)} className="card p-6 space-y-5">
           <div className="flex flex-col sm:flex-row sm:items-center gap-5 pb-5 border-b border-slate-100">
             <div className="ig-ring self-start shrink-0">
-              <div className="relative h-20 w-20 rounded-full bg-purple-100 text-purple-800 flex items-center justify-center font-bold text-2xl overflow-hidden border-2 border-white">
+              <div className="relative h-20 w-20 rounded-full bg-blue-100 text-blue-800 flex items-center justify-center font-bold text-2xl overflow-hidden border-2 border-white">
                 {account.avatar_url ? (
                   <img src={account.avatar_url} alt="Profile" className="h-full w-full object-cover" />
                 ) : (
@@ -153,7 +153,7 @@ export function SettingsPage() {
             </div>
             <div className="space-y-1.5">
               <div className="flex flex-wrap items-center gap-2">
-                <label className="px-3.5 py-2 rounded-xl bg-purple-50 hover:bg-purple-100 text-purple-800 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer">
+                <label className="px-3.5 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-800 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer">
                   <Camera className="h-3.5 w-3.5" /> Upload Profile Photo
                   <input type="file" accept="image/*" className="hidden" onChange={(e) => e.target.files?.[0] && void handleAvatarUpload(e.target.files[0])} />
                 </label>
@@ -226,7 +226,7 @@ export function SettingsPage() {
                 type="checkbox"
                 checked={(notif as any)[item.key]}
                 onChange={(e) => setNotif({ ...notif, [item.key]: e.target.checked })}
-                className="h-4 w-4 accent-purple-700"
+                className="h-4 w-4 accent-blue-700"
               />
             </label>
           ))}
@@ -261,7 +261,7 @@ export function SettingsPage() {
             </div>
           </div>
           <label className="flex items-center gap-2 text-sm font-medium cursor-pointer">
-            <input type="checkbox" checked={alarm.unlimited_snooze} onChange={(e) => setAlarm({ ...alarm, unlimited_snooze: e.target.checked })} className="h-4 w-4 accent-purple-700" />
+            <input type="checkbox" checked={alarm.unlimited_snooze} onChange={(e) => setAlarm({ ...alarm, unlimited_snooze: e.target.checked })} className="h-4 w-4 accent-blue-700" />
             Allow Unlimited Snooze Until Dismissed
           </label>
           <button type="submit" className="btn-primary px-5 py-2.5 text-sm inline-flex items-center gap-1.5 cursor-pointer"><Save className="h-4 w-4" /> Save Alarm Settings</button>
@@ -301,7 +301,7 @@ export function SettingsPage() {
                   type="checkbox"
                   checked={(privacy as any)[item.key]}
                   onChange={(e) => setPrivacy({ ...privacy, [item.key]: e.target.checked })}
-                  className="h-4 w-4 accent-purple-700"
+                  className="h-4 w-4 accent-blue-700"
                 />
               </label>
             ))}

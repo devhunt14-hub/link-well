@@ -37,7 +37,7 @@ export function AdminPage() {
   return (
     <div className="space-y-6">
       <div className="flex items-center gap-2.5">
-        <Shield className="h-6 w-6 text-purple-700" />
+        <Shield className="h-6 w-6 text-blue-700" />
         <div>
           <h1 className="text-2xl font-bold text-slate-900">SaaS Admin Panel</h1>
           <p className="text-sm text-slate-500">Platform metrics, user management, subscriptions & system health (private user records isolated)</p>
@@ -55,7 +55,7 @@ export function AdminPage() {
         </div>
         <div className="card p-4">
           <p className="text-xs text-slate-500">Active Users</p>
-          <p className="text-2xl font-extrabold text-purple-700">{stats.activeUsers ?? 0}</p>
+          <p className="text-2xl font-extrabold text-blue-700">{stats.activeUsers ?? 0}</p>
         </div>
         <div className="card p-4">
           <p className="text-xs text-slate-500">System Memory</p>
@@ -102,7 +102,7 @@ export function AdminPage() {
                   <button
                     type="button"
                     onClick={() => suspendMut.mutate({ id: u.id, suspended: !u.is_suspended })}
-                    className="text-xs font-semibold text-purple-700 hover:underline cursor-pointer"
+                    className="text-xs font-semibold text-blue-700 hover:underline cursor-pointer"
                   >
                     {u.is_suspended ? 'Reactivate' : 'Suspend'}
                   </button>

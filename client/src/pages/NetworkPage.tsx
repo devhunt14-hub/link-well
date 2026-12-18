@@ -21,7 +21,7 @@ import { useAuthStore } from '../store/authStore';
 
 function Avatar({ name, url, ring = false }: { name?: string; url?: string | null; ring?: boolean }) {
   const inner = (
-    <div className="h-11 w-11 rounded-full bg-purple-100 text-purple-800 font-bold flex items-center justify-center shrink-0 overflow-hidden border-2 border-white">
+    <div className="h-11 w-11 rounded-full bg-blue-100 text-blue-800 font-bold flex items-center justify-center shrink-0 overflow-hidden border-2 border-white">
       {url ? <img src={url} alt={name || 'User'} className="h-full w-full object-cover" /> : (name?.charAt(0)?.toUpperCase() || 'U')}
     </div>
   );
@@ -250,7 +250,7 @@ export function NetworkPage() {
         <div>
           <h1 className="text-2xl font-bold text-slate-900">My Network</h1>
           <p className="text-sm text-slate-500">
-            Your Handle: <strong className="text-purple-700">@{user?.username || 'member'}</strong> • ID: <strong className="text-slate-700">{user?.user_code}</strong>
+            Your Handle: <strong className="text-blue-700">@{user?.username || 'member'}</strong> • ID: <strong className="text-slate-700">{user?.user_code}</strong>
           </p>
         </div>
       </div>
@@ -268,7 +268,7 @@ export function NetworkPage() {
             type="button"
             onClick={() => setTab(t.key as any)}
             className={`px-4 py-2 rounded-xl text-xs font-semibold transition cursor-pointer ${
-              tab === t.key ? 'bg-purple-700 text-white' : 'bg-white border border-slate-200 text-slate-700 hover:border-purple-300'
+              tab === t.key ? 'bg-gradient-to-tr from-red-600 to-blue-700 text-white' : 'bg-white border border-slate-200 text-slate-700 hover:border-blue-300'
             }`}
           >
             {t.label}
@@ -295,7 +295,7 @@ export function NetworkPage() {
                   <Avatar name={c.full_name} url={c.avatar_url} ring />
                   <div className="min-w-0 flex-1">
                     <h3 className="font-bold text-base text-slate-900 truncate">{c.full_name}</h3>
-                    {c.username && <p className="text-xs text-purple-700 font-semibold">@{c.username}</p>}
+                    {c.username && <p className="text-xs text-blue-700 font-semibold">@{c.username}</p>}
                     {c.designation && <p className="text-xs text-slate-600 truncate">{c.designation}{c.business_name ? ` • ${c.business_name}` : ''}</p>}
                   </div>
                 </div>
@@ -311,7 +311,7 @@ export function NetworkPage() {
                   <button
                     type="button"
                     onClick={() => setInviteModalUser(c)}
-                    className="px-2.5 py-2 rounded-xl bg-purple-50 hover:bg-purple-100 text-purple-800 text-xs font-semibold flex items-center gap-1 cursor-pointer"
+                    className="px-2.5 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-800 text-xs font-semibold flex items-center gap-1 cursor-pointer"
                     title="Invite to Event"
                   >
                     <CalendarPlus className="h-3.5 w-3.5" /> Invite
@@ -575,12 +575,12 @@ export function NetworkPage() {
       {activeChat && (
         <div className="fixed inset-0 z-50 bg-slate-900/60 flex justify-end">
           <div className="w-full max-w-md bg-white h-full flex flex-col shadow-2xl">
-            <div className="px-5 py-4 bg-purple-700 text-white flex items-center justify-between">
+            <div className="px-5 py-4 bg-gradient-to-tr from-red-600 to-blue-700 text-white flex items-center justify-between">
               <div className="flex items-center gap-3">
                 <Avatar name={activeChat.full_name} url={activeChat.avatar_url} />
                 <div>
                   <h3 className="font-bold text-base leading-tight">{activeChat.full_name}</h3>
-                  <p className="text-xs text-purple-200">@{activeChat.username || 'member'}</p>
+                  <p className="text-xs text-blue-200">@{activeChat.username || 'member'}</p>
                 </div>
               </div>
               <button
@@ -607,7 +607,7 @@ export function NetworkPage() {
                     <div key={m.id} className={`flex ${isMine ? 'justify-end' : 'justify-start'}`}>
                       <div
                         className={`max-w-[80%] rounded-2xl px-3.5 py-2.5 text-sm shadow-sm ${
-                          isMine ? 'bg-purple-700 text-white rounded-br-sm' : 'bg-white text-slate-800 border border-slate-200 rounded-bl-sm'
+                          isMine ? 'bg-gradient-to-tr from-red-600 to-blue-700 text-white rounded-br-sm' : 'bg-white text-slate-800 border border-slate-200 rounded-bl-sm'
                         }`}
                       >
                         {m.message_type === 'text' && <p className="whitespace-pre-wrap">{m.text_content}</p>}
@@ -619,7 +619,7 @@ export function NetworkPage() {
                         {m.message_type === 'voice' && m.media_url && (
                           <audio controls src={m.media_url} className="max-w-[230px] h-9" />
                         )}
-                        <p className={`text-[10px] mt-1 ${isMine ? 'text-purple-200 text-right' : 'text-slate-400'}`}>
+                        <p className={`text-[10px] mt-1 ${isMine ? 'text-blue-200 text-right' : 'text-slate-400'}`}>
                           {new Date(m.created_at + 'Z').toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                         </p>
                       </div>
@@ -633,7 +633,7 @@ export function NetworkPage() {
             {chatError && <p className="px-4 py-2 text-xs text-red-600 bg-red-50">{chatError}</p>}
 
             <form onSubmit={sendTextMessage} className="p-3 bg-white border-t border-slate-200 flex items-center gap-2">
-              <label className="p-2.5 rounded-xl bg-slate-100 hover:bg-purple-50 text-slate-700 hover:text-purple-700 cursor-pointer shrink-0" title="Send Photo">
+              <label className="p-2.5 rounded-xl bg-slate-100 hover:bg-blue-50 text-slate-700 hover:text-blue-700 cursor-pointer shrink-0" title="Send Photo">
                 <ImageIcon className="h-5 w-5" />
                 <input
                   type="file"
@@ -651,7 +651,7 @@ export function NetworkPage() {
                 <button
                   type="button"
                   onClick={startVoiceRecording}
-                  className="p-2.5 rounded-xl bg-slate-100 hover:bg-purple-50 text-slate-700 hover:text-purple-700 cursor-pointer shrink-0"
+                  className="p-2.5 rounded-xl bg-slate-100 hover:bg-blue-50 text-slate-700 hover:text-blue-700 cursor-pointer shrink-0"
                   title="Record Voice Message"
                 >
                   <Mic className="h-5 w-5" />
@@ -698,7 +698,7 @@ function UserDiscoveryCard({ u, onConnect }: { u: any; onConnect: () => void }) 
           <Avatar name={u.full_name} url={u.avatar_url} ring />
           <div className="min-w-0">
             <h3 className="font-bold text-sm text-slate-900 truncate">{u.full_name}</h3>
-            {u.username && <p className="text-xs text-purple-700 font-semibold truncate">@{u.username}</p>}
+            {u.username && <p className="text-xs text-blue-700 font-semibold truncate">@{u.username}</p>}
             {u.user_code && <p className="text-[11px] text-slate-400">ID: {u.user_code}</p>}
           </div>
         </div>

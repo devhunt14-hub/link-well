@@ -60,7 +60,7 @@ export function ProductsPage() {
             <div key={p.id} className="card p-5 space-y-2">
               <div className="flex items-start justify-between">
                 <div className="flex items-center gap-2">
-                  <Package className="h-4 w-4 text-purple-700" />
+                  <Package className="h-4 w-4 text-blue-700" />
                   <h3 className="font-bold text-base text-slate-900">{p.name}</h3>
                 </div>
                 <button type="button" onClick={() => deleteMut.mutate(p.id)} className="text-slate-400 hover:text-red-600">
@@ -69,7 +69,7 @@ export function ProductsPage() {
               </div>
               {p.description && <p className="text-xs text-slate-500">{p.description}</p>}
               <div className="pt-2 flex items-center justify-between text-xs font-semibold">
-                <span className="text-purple-800">₹{Number(p.default_price).toLocaleString()} / {p.unit}</span>
+                <span className="text-blue-800">₹{Number(p.default_price).toLocaleString()} / {p.unit}</span>
                 <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">GST {p.tax_rate}%</span>
               </div>
             </div>
