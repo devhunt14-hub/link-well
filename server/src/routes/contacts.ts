@@ -182,7 +182,7 @@ router.post('/', requireAuth, async (req: Request, res: Response) => {
       [uuidv4(), userId, id, contactName, fPurpose, effectiveFollowupDate, fTime, d.meeting_notes || null]
     );
 
-    const baseDate = new Date(`${effectiveFollowupDate}T${fTime}:00`);
+    const baseDate = new Date(`${effectiveFollowupDate}T${fTime}:00+05:30`);
     if (!Number.isNaN(baseDate.getTime())) {
       const meetingId = uuidv4();
       await execute(

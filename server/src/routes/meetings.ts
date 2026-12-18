@@ -24,12 +24,19 @@ const meetingSchema = z.object({
   notes: z.string().optional().nullable(),
   status: z.enum(['upcoming', 'confirmed', 'completed', 'cancelled', 'missed']).default('upcoming'),
   timezone: z.string().default('Asia/Kolkata'),
+  scheduled_at: z.string().optional(),
   reminder_minutes: z.array(z.number().int().min(0).max(43200)).default([60, 15]),
 });
 
-function computeScheduledIso(dateStr: string, timeStr: string, timezoneOffsetMinutes = 330): string {
-  // Combine YYYY-MM-DD and HH:MM; if no explicit Z/offset, treat as local user time
-  const base = new Date(`${dateStr}T${timeStr}:00`);
+function computeScheduledIso(dateStr: string, timeStr: string, clientIso?: string): string {
+  if (clientIso) {
+    const parsed = new Date(clientIso);
+    if (!isNaN(parsed.getTime())) return parsed.toISOString();
+  }
+  // Default to +05:30 (IST) if no explicit offset/Z is provided, so UTC servers (Vercel) match user local time
+  const cleanTime = timeStr.length === 5 ? `${timeStr}:00` : timeStr;
+  const withOffset = `${dateStr}T${cleanTime}+05:30`;
+  const base = new Date(withOffset);
   if (isNaN(base.getTime())) {
     return new Date().toISOString();
   }
@@ -90,7 +97,7 @@ router.post('/', requireAuth, async (req: Request, res: Response) => {
     const d = parsed.data;
     const userId = req.user!.id;
     const id = uuidv4();
-    const scheduledAt = computeScheduledIso(d.meeting_date, d.meeting_time);
+    const scheduledAt = computeScheduledIso(d.meeting_date, d.meeting_time, d.scheduled_at);
 
     await execute(
       `INSERT INTO meetings (
@@ -168,7 +175,7 @@ router.put('/:id', requireAuth, async (req: Request, res: Response) => {
   const d = parsed.data;
   const nextDate = d.meeting_date || existing.meeting_date;
   const nextTime = d.meeting_time || existing.meeting_time;
-  const scheduledAt = computeScheduledIso(nextDate, nextTime);
+  const scheduledAt = computeScheduledIso(nextDate, nextTime, d.scheduled_at);
 
   await execute(
     `UPDATE meetings SET

@@ -111,9 +111,15 @@ export function MeetingsPage() {
   };
 
   const addCustomReminder = () => {
+    if (customMins.trim() === '') return;
     const m = Number(customMins);
-    if (m >= 0 && !form.reminder_minutes.includes(m)) {
-      setForm((prev) => ({ ...prev, reminder_minutes: [...prev.reminder_minutes, m] }));
+    if (Number.isFinite(m) && m >= 0) {
+      setForm((prev) => ({
+        ...prev,
+        reminder_minutes: prev.reminder_minutes.includes(m)
+          ? prev.reminder_minutes
+          : [...prev.reminder_minutes, m],
+      }));
       setCustomMins('');
     }
   };
@@ -127,10 +133,12 @@ export function MeetingsPage() {
       setFormError('Please select a future date and time (past dates and times are disabled).');
       return;
     }
+    const scheduled_at = new Date(`${form.meeting_date}T${form.meeting_time}:00`).toISOString();
+    const payload = { ...form, scheduled_at };
     if (editingId) {
-      updateMut.mutate({ id: editingId, payload: form });
+      updateMut.mutate({ id: editingId, payload });
     } else {
-      createMut.mutate(form);
+      createMut.mutate(payload);
     }
   };
 
@@ -422,13 +430,7 @@ export function MeetingsPage() {
 
               <div className="sm:col-span-2 space-y-2">
                 <label className="block text-xs font-semibold">Alarm Reminder Intervals (Select multiple)</label>
-                {alarmNotice && (
-        <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold animate-fade-up">
-          {alarmNotice}
-        </div>
-      )}
-
-      <div className="flex flex-wrap gap-2">
+                <div className="flex flex-wrap gap-2">
                   {REMINDER_PRESETS.map((p) => (
                     <button
                       key={p.minutes}
@@ -443,6 +445,19 @@ export function MeetingsPage() {
                       {p.label}
                     </button>
                   ))}
+                  {form.reminder_minutes
+                    .filter((m) => !REMINDER_PRESETS.some((p) => p.minutes === m))
+                    .map((m) => (
+                      <button
+                        key={`custom-${m}`}
+                        type="button"
+                        onClick={() => toggleReminder(m)}
+                        className="px-3 py-1.5 rounded-xl text-xs font-semibold border bg-red-600 text-white border-red-600 cursor-pointer inline-flex items-center gap-1"
+                        title="Click to remove"
+                      >
+                        {m === 0 ? 'At meeting time' : `${m} Min Before`} ×
+                      </button>
+                    ))}
                 </div>
                 <div className="flex gap-2 pt-1">
                   <input
@@ -450,18 +465,20 @@ export function MeetingsPage() {
                     min={0}
                     value={customMins}
                     onChange={(e) => setCustomMins(e.target.value)}
-                    placeholder="Custom minutes before (e.g. 45)"
+                    placeholder="Custom minutes before (e.g. 0, 5, 45)"
                     className="input-field flex-1"
                   />
-                  <button type="button" onClick={addCustomReminder} className="px-4 py-2 rounded-xl bg-blue-100 text-blue-800 text-xs font-semibold">
+                  <button type="button" onClick={addCustomReminder} className="px-4 py-2 rounded-xl bg-blue-100 hover:bg-blue-200 text-blue-800 text-xs font-semibold cursor-pointer">
                     Add Custom
                   </button>
                 </div>
               </div>
 
               <div className="sm:col-span-2 flex justify-end gap-2 pt-2">
-                <button type="button" onClick={() => setShowModal(false)} className="px-4 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold">Cancel</button>
-                <button type="submit" disabled={createMut.isPending} className="btn-primary px-6 py-2.5 text-sm cursor-pointer">Schedule Meeting</button>
+                <button type="button" onClick={() => setShowModal(false)} className="px-4 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold cursor-pointer">Cancel</button>
+                <button type="submit" disabled={createMut.isPending || updateMut.isPending} className="btn-primary px-6 py-2.5 text-sm cursor-pointer">
+                  {editingId ? (updateMut.isPending ? 'Saving...' : 'Save Changes') : (createMut.isPending ? 'Scheduling...' : 'Schedule Meeting')}
+                </button>
               </div>
             </form>
           </div>
