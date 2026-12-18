@@ -357,7 +357,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
         const dx = t.clientX - start.x;
         const dy = t.clientY - start.y;
         if (Math.abs(dx) > 85 && Math.abs(dx) > Math.abs(dy) * 1.8) {
-          if (dx > 0) {
+          if (dx < 0) {
             navigate(-1);
           } else {
             navigate(1);
