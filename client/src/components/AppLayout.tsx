@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Html5Qrcode } from 'html5-qrcode';
 import {
   ArrowLeft,
+  Camera,
   LayoutDashboard,
   Users,
   Network,
@@ -99,7 +100,34 @@ export function AppLayout({ children }: { children: ReactNode }) {
   const qrScannerRef = useRef<Html5Qrcode | null>(null);
   const [qrResolved, setQrResolved] = useState<any>(null);
   const [qrConnectedMsg, setQrConnectedMsg] = useState('');
+  const [qcOcrLoading, setQcOcrLoading] = useState(false);
+  const [qcOcrPreview, setQcOcrPreview] = useState<string | null>(null);
   const lastNotifIdRef = useRef<string | null>(null);
+
+  const handleQuickContactOcr = async (file: File) => {
+    setQuickErr('');
+    setQcOcrPreview(URL.createObjectURL(file));
+    setQcOcrLoading(true);
+    try {
+      const { createWorker } = await import('tesseract.js');
+      const worker = await createWorker('eng');
+      const { data } = await worker.recognize(file);
+      await worker.terminate();
+      const text = data.text || '';
+      const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+      const phoneMatch = text.match(/(?:\+?\d{1,3}[\s-]?)?\(?\d{3,5}\)?[\s.-]?\d{3,5}[\s.-]?\d{3,5}/);
+      setQcForm((prev) => ({
+        ...prev,
+        full_name: prev.full_name || lines[0] || '',
+        business_name: prev.business_name || lines[2] || lines[1] || '',
+        phone: prev.phone || phoneMatch?.[0] || '',
+      }));
+    } catch {
+      setQuickErr('Could not read visiting card image. Please enter details manually.');
+    } finally {
+      setQcOcrLoading(false);
+    }
+  };
 
   useEffect(() => {
     if (user && 'serviceWorker' in navigator) {
@@ -717,10 +745,34 @@ export function AppLayout({ children }: { children: ReactNode }) {
           <div className="card w-full max-w-md p-5 space-y-3.5 animate-fade-up">
             <div className="flex items-center justify-between pb-2 border-b border-slate-100">
               <h3 className="font-bold text-base text-slate-900">Add Contact</h3>
-              <button type="button" onClick={() => setQuickModal(null)} className="p-1.5 rounded-xl bg-slate-100 cursor-pointer">
-                <X className="h-4 w-4" />
-              </button>
+              <div className="flex items-center gap-2">
+                <label className="px-3 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer">
+                  <Camera className="h-3.5 w-3.5" />
+                  {qcOcrLoading ? 'Scanning...' : 'OCR Card'}
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      if (f) void handleQuickContactOcr(f);
+                      e.target.value = '';
+                    }}
+                  />
+                </label>
+                <button type="button" onClick={() => setQuickModal(null)} className="p-1.5 rounded-xl bg-slate-100 cursor-pointer">
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
             </div>
+            {qcOcrPreview && (
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-2 flex items-center gap-3">
+                <img src={qcOcrPreview} alt="Card preview" className="h-14 w-24 object-cover rounded-lg border border-slate-200 shrink-0" />
+                <p className="text-[11px] text-slate-600">
+                  {qcOcrLoading ? 'Extracting card details with OCR...' : 'Card preview ready — verify fields below before saving.'}
+                </p>
+              </div>
+            )}
             {quickErr && <p className="text-xs text-red-600 bg-red-50 p-2.5 rounded-xl">{quickErr}</p>}
             <form onSubmit={handleQuickContactSubmit} className="space-y-3">
               <input required placeholder="Full Name *" value={qcForm.full_name} onChange={(e) => setQcForm({ ...qcForm, full_name: e.target.value })} className="input-field" />
