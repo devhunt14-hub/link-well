@@ -364,8 +364,8 @@ export function ContactsPage() {
 
             <form onSubmit={handleSubmit} className="grid sm:grid-cols-2 gap-3.5">
               <div>
-                <label className="block text-xs font-semibold mb-1">Name *</label>
-                <input required value={form.full_name} onChange={(e) => setForm({ ...form, full_name: e.target.value })} className="input-field" placeholder="Full Name" />
+                <label className="block text-xs font-semibold mb-1">Name</label>
+                <input value={form.full_name} onChange={(e) => setForm({ ...form, full_name: e.target.value })} className="input-field" placeholder="Full Name (Optional)" />
               </div>
               <div>
                 <label className="block text-xs font-semibold mb-1">Phone Number</label>
@@ -383,9 +383,15 @@ export function ContactsPage() {
                 <label className="block text-xs font-semibold mb-1">Where We Meet</label>
                 <input value={form.where_we_met} onChange={(e) => setForm({ ...form, where_we_met: e.target.value })} className="input-field" placeholder="BNI Meet / Tech Expo" />
               </div>
-              <div>
-                <label className="block text-xs font-semibold mb-1">Follow-up Date</label>
-                <input type="date" value={form.followup_date} onChange={(e) => setForm({ ...form, followup_date: e.target.value })} className="input-field" />
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="block text-xs font-semibold mb-1">Follow-up Date</label>
+                  <input type="date" value={form.followup_date} onChange={(e) => setForm({ ...form, followup_date: e.target.value })} className="input-field" />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold mb-1">Follow-up Time</label>
+                  <input type="time" value={form.followup_time} onChange={(e) => setForm({ ...form, followup_time: e.target.value })} className="input-field" />
+                </div>
               </div>
               <div className="sm:col-span-2">
                 <label className="block text-xs font-semibold mb-1">Notes</label>

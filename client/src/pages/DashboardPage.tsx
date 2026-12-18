@@ -194,26 +194,6 @@ export function DashboardPage() {
           </div>
         )} />
       </div>
-
-      {/* Recent Activities */}
-      <div className="card p-4">
-        <div className="flex items-center justify-between mb-2">
-          <h2 className="font-bold text-[15px] text-slate-900">Recent Activities</h2>
-          <Link to="/analytics" className="text-xs font-semibold text-blue-700 hover:underline">View Analytics</Link>
-        </div>
-        {(sections.recentActivities || []).length === 0 ? (
-          <p className="text-xs text-slate-500 py-4 text-center">No recent activities yet. Start by adding a contact or scanning a QR code!</p>
-        ) : (
-          <div className="divide-y divide-slate-100">
-            {sections.recentActivities.map((a: any) => (
-              <div key={a.id} className="py-2 flex items-center justify-between gap-3 text-[13px]">
-                <span className="text-slate-700">{a.description}</span>
-                <span className="text-[11px] text-slate-400 tabular-nums shrink-0">{new Date(a.created_at + 'Z').toLocaleDateString()}</span>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
     </div>
   );
 }

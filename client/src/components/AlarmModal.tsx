@@ -14,12 +14,16 @@ export function AlarmModal() {
   const [selectedSnooze, setSelectedSnooze] = useState(10);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [askNextClock, setAskNextClock] = useState(false);
+  const [nextDate, setNextDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [nextTime, setNextTime] = useState('10:00');
 
   const current = activeAlarms[0];
 
   useEffect(() => {
     if (current) {
       setSelectedSnooze(current.defaultSnoozeMinutes || 10);
+      setAskNextClock(false);
       setError('');
       startAlarmSound();
     } else {
@@ -47,11 +51,27 @@ export function AlarmModal() {
     }
   };
 
-  const handleDismiss = async () => {
+  const handleDismissClick = () => {
+    stopAlarmSound();
+    const tomorrow = new Date(Date.now() + 24 * 60 * 60 * 1000);
+    setNextDate(tomorrow.toISOString().slice(0, 10));
+    setNextTime(current.meetingTime || '10:00');
+    setAskNextClock(true);
+  };
+
+  const confirmDismiss = async (withNextClock: boolean) => {
     setBusy(true);
+    setError('');
     try {
-      await api(`/alarms/${current.alarmId}/dismiss`, { method: 'POST' });
+      const nextTriggerAt = withNextClock && nextDate && nextTime
+        ? new Date(`${nextDate}T${nextTime}:00`).toISOString()
+        : undefined;
+      await api(`/alarms/${current.alarmId}/dismiss`, {
+        method: 'POST',
+        body: JSON.stringify(nextTriggerAt ? { nextTriggerAt } : {}),
+      });
       stopAlarmSound();
+      setAskNextClock(false);
       removeAlarm(current.alarmId);
     } catch (err: any) {
       setError(err.message || 'Could not dismiss alarm');
@@ -137,24 +157,62 @@ export function AlarmModal() {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 gap-2.5 pt-2">
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => handleSnooze(selectedSnooze)}
-              className="w-full py-3.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-sm shadow-sm transition cursor-pointer"
-            >
-              SNOOZE {selectedSnooze} MINUTES
-            </button>
-            <button
-              type="button"
-              disabled={busy}
-              onClick={handleDismiss}
-              className="w-full py-3.5 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-bold text-sm flex items-center justify-center gap-2 transition cursor-pointer"
-            >
-              <XCircle className="h-4 w-4" /> DISMISS ALARM
-            </button>
-          </div>
+          {askNextClock ? (
+            <div className="rounded-xl bg-slate-50 border border-slate-200 p-4 space-y-3">
+              <p className="text-xs font-bold uppercase text-slate-700">Set Next Reminder Clock Time?</p>
+              <div className="grid grid-cols-2 gap-2">
+                <input
+                  type="date"
+                  value={nextDate}
+                  onChange={(e) => setNextDate(e.target.value)}
+                  className="input-field text-xs"
+                />
+                <input
+                  type="time"
+                  value={nextTime}
+                  onChange={(e) => setNextTime(e.target.value)}
+                  className="input-field text-xs"
+                />
+              </div>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => confirmDismiss(true)}
+                  className="flex-1 py-2.5 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs font-bold cursor-pointer"
+                >
+                  Save Next Clock Time
+                </button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => confirmDismiss(false)}
+                  className="px-4 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-700 text-xs font-semibold cursor-pointer"
+                >
+                  No, Finish
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 gap-2.5 pt-2">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => handleSnooze(selectedSnooze)}
+                className="w-full py-3.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-sm shadow-sm transition cursor-pointer"
+              >
+                SNOOZE {selectedSnooze} MINUTES
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={handleDismissClick}
+                className="w-full py-3.5 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-bold text-sm flex items-center justify-center gap-2 transition cursor-pointer"
+              >
+                <XCircle className="h-4 w-4" /> DISMISS ALARM
+              </button>
+            </div>
+          )}
 
           <div className="grid grid-cols-2 gap-2.5 pt-1">
             <button

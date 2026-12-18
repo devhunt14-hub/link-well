@@ -399,14 +399,18 @@ export function NetworkPage() {
   const openMyQrModal = async () => {
     setMyQrOpen(true);
     try {
-      const res = await api<{ shareUrl: string }>('/qr/my-code');
-      setMyQrShareUrl(res.shareUrl);
-      const dataUrl = await QRCode.toDataURL(res.shareUrl, {
-        width: 260,
-        margin: 2,
-        color: { dark: '#1d4ed8', light: '#ffffff' },
-      });
-      setMyQrDataUrl(dataUrl);
+      const res = await api<{ qrDataUrl: string; profileUrl: string }>('/qr/my-code');
+      setMyQrShareUrl(res.profileUrl);
+      if (res.qrDataUrl) {
+        setMyQrDataUrl(res.qrDataUrl);
+      } else if (res.profileUrl) {
+        const dataUrl = await QRCode.toDataURL(res.profileUrl, {
+          width: 260,
+          margin: 2,
+          color: { dark: '#1d4ed8', light: '#ffffff' },
+        });
+        setMyQrDataUrl(dataUrl);
+      }
     } catch {
       showToast('Could not load QR code');
     }
@@ -1849,7 +1853,6 @@ export function NetworkPage() {
             <div className="space-y-2 text-xs bg-slate-50 rounded-2xl p-4 border border-slate-200">
               <p><span className="font-semibold text-slate-500">Designation:</span> {myProfileData.profile.designation || 'Not set'}</p>
               <p><span className="font-semibold text-slate-500">Bio:</span> {myProfileData.profile.bio || 'Not set'}</p>
-              <p><span className="font-semibold text-slate-500">Email:</span> {myProfileData.profile.email || 'Not set'}</p>
               <p><span className="font-semibold text-slate-500">Mobile:</span> {myProfileData.profile.mobile || 'Not set'}</p>
               <p><span className="font-semibold text-slate-500">City:</span> {myProfileData.profile.city || 'Not set'}</p>
               <p><span className="font-semibold text-slate-500">Business Name:</span> {myProfileData.profile.business_name || 'Not set'}</p>

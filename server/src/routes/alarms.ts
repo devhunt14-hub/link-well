@@ -93,8 +93,9 @@ router.post('/:alarmId/snooze', requireAuth, async (req: Request, res: Response)
 
 router.post('/:alarmId/dismiss', requireAuth, async (req: Request, res: Response) => {
   const userId = req.user!.id;
-  const alarm = await queryOne<{ id: string; reminder_id: string }>(
-    `SELECT id, reminder_id FROM alarm_events WHERE id = ? AND user_id = ?`,
+  const { nextTriggerAt } = (req.body || {}) as { nextTriggerAt?: string };
+  const alarm = await queryOne<{ id: string; meeting_id: string; reminder_id: string }>(
+    `SELECT id, meeting_id, reminder_id FROM alarm_events WHERE id = ? AND user_id = ?`,
     [String(req.params.alarmId), userId]
   );
   if (!alarm) {
@@ -105,8 +106,16 @@ router.post('/:alarmId/dismiss', requireAuth, async (req: Request, res: Response
   await execute(`UPDATE alarm_events SET status = 'dismissed', resolved_at = datetime('now') WHERE id = ?`, [alarm.id]);
   await execute(`UPDATE meeting_reminders SET status = 'dismissed' WHERE id = ?`, [alarm.reminder_id]);
 
-  emitToUser(userId, 'alarm:resolved', { alarmId: alarm.id, action: 'dismissed' });
-  res.json({ message: 'Alarm dismissed' });
+  if (nextTriggerAt && !Number.isNaN(new Date(nextTriggerAt).getTime())) {
+    await execute(
+      `INSERT INTO meeting_reminders (id, user_id, meeting_id, minutes_before, label, trigger_at, status)
+       VALUES (?, ?, ?, 0, 'Custom Next Alarm', ?, 'scheduled')`,
+      [uuidv4(), userId, alarm.meeting_id, new Date(nextTriggerAt).toISOString()]
+    );
+  }
+
+  emitToUser(userId, 'alarm:resolved', { alarmId: alarm.id, action: 'dismissed', nextTriggerAt });
+  res.json({ message: nextTriggerAt ? 'Alarm dismissed & next clock time scheduled' : 'Alarm dismissed' });
 });
 
 router.post('/test', requireAuth, async (req: Request, res: Response) => {

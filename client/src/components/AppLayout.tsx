@@ -54,8 +54,6 @@ const SIDEBAR_ITEMS = [
   { to: '/tasks', label: 'Tasks', icon: CheckSquare },
   { to: '/quotations', label: 'Quotations', icon: FileText },
   { to: '/invoices', label: 'Invoices', icon: Receipt },
-  { to: '/ai-assistant', label: 'AI Assistant', icon: Sparkles },
-  { to: '/analytics', label: 'Analytics', icon: BarChart3 },
   { to: '/settings', label: 'Settings', icon: Settings },
 ];
 
@@ -82,6 +80,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
     services_required: '',
     where_we_met: '',
     followup_date: '',
+    followup_time: '10:00',
     meeting_notes: '',
   });
 
@@ -100,6 +99,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
   const qrScannerRef = useRef<Html5Qrcode | null>(null);
   const [qrResolved, setQrResolved] = useState<any>(null);
   const [qrConnectedMsg, setQrConnectedMsg] = useState('');
+  const [quickQrWhereMet, setQuickQrWhereMet] = useState('');
   const [qcOcrLoading, setQcOcrLoading] = useState(false);
   const [qcOcrPreview, setQcOcrPreview] = useState<string | null>(null);
   const lastNotifIdRef = useRef<string | null>(null);
@@ -229,8 +229,11 @@ export function AppLayout({ children }: { children: ReactNode }) {
       await api('/contacts', { method: 'POST', body: JSON.stringify(qcForm) });
       queryClient.invalidateQueries({ queryKey: ['contacts'] });
       queryClient.invalidateQueries({ queryKey: ['leads'] });
+      queryClient.invalidateQueries({ queryKey: ['followups'] });
+      queryClient.invalidateQueries({ queryKey: ['meetings'] });
       queryClient.invalidateQueries({ queryKey: ['dashboard'] });
-      setQcForm({ full_name: '', phone: '', business_name: '', services_required: '', where_we_met: '', followup_date: '', meeting_notes: '' });
+      setQcForm({ full_name: '', phone: '', business_name: '', services_required: '', where_we_met: '', followup_date: '', followup_time: '10:00', meeting_notes: '' });
+      setQcOcrPreview(null);
       setQuickModal(null);
       setQuickMsg('Contact added & synced to Leads!');
       window.setTimeout(() => setQuickMsg(''), 3500);
@@ -775,12 +778,15 @@ export function AppLayout({ children }: { children: ReactNode }) {
             )}
             {quickErr && <p className="text-xs text-red-600 bg-red-50 p-2.5 rounded-xl">{quickErr}</p>}
             <form onSubmit={handleQuickContactSubmit} className="space-y-3">
-              <input required placeholder="Full Name *" value={qcForm.full_name} onChange={(e) => setQcForm({ ...qcForm, full_name: e.target.value })} className="input-field" />
-              <input required placeholder="Phone Number *" value={qcForm.phone} onChange={(e) => setQcForm({ ...qcForm, phone: e.target.value })} className="input-field" />
+              <input placeholder="Full Name" value={qcForm.full_name} onChange={(e) => setQcForm({ ...qcForm, full_name: e.target.value })} className="input-field" />
+              <input placeholder="Phone Number" value={qcForm.phone} onChange={(e) => setQcForm({ ...qcForm, phone: e.target.value })} className="input-field" />
               <input placeholder="Business Name" value={qcForm.business_name} onChange={(e) => setQcForm({ ...qcForm, business_name: e.target.value })} className="input-field" />
               <input placeholder="Requirement" value={qcForm.services_required} onChange={(e) => setQcForm({ ...qcForm, services_required: e.target.value })} className="input-field" />
               <input placeholder="Where We Met" value={qcForm.where_we_met} onChange={(e) => setQcForm({ ...qcForm, where_we_met: e.target.value })} className="input-field" />
-              <input type="date" value={qcForm.followup_date} onChange={(e) => setQcForm({ ...qcForm, followup_date: e.target.value })} className="input-field" />
+              <div className="grid grid-cols-2 gap-2">
+                <input type="date" value={qcForm.followup_date} onChange={(e) => setQcForm({ ...qcForm, followup_date: e.target.value })} className="input-field" />
+                <input type="time" value={qcForm.followup_time} onChange={(e) => setQcForm({ ...qcForm, followup_time: e.target.value })} className="input-field" />
+              </div>
               <textarea rows={2} placeholder="Notes" value={qcForm.meeting_notes} onChange={(e) => setQcForm({ ...qcForm, meeting_notes: e.target.value })} className="input-field" />
               <button type="submit" className="btn-primary w-full py-2.5 text-xs cursor-pointer">Save Contact</button>
             </form>
@@ -809,6 +815,12 @@ export function AppLayout({ children }: { children: ReactNode }) {
               <div className="p-4 rounded-2xl border-2 border-blue-600 bg-white space-y-2.5 animate-fade-up">
                 <p className="font-bold text-sm text-slate-900">{qrResolved.profile.name}</p>
                 <p className="text-xs text-blue-700">{qrResolved.profile.designation} • {qrResolved.profile.business_name}</p>
+                <input
+                  value={quickQrWhereMet}
+                  onChange={(e) => setQuickQrWhereMet(e.target.value)}
+                  placeholder="Where are you meeting? (Optional)"
+                  className="input-field text-xs"
+                />
                 {qrConnectedMsg ? (
                   <p className="text-xs font-semibold text-emerald-700">{qrConnectedMsg}</p>
                 ) : (
@@ -817,7 +829,10 @@ export function AppLayout({ children }: { children: ReactNode }) {
                     onClick={async () => {
                       await api('/network/requests', {
                         method: 'POST',
-                        body: JSON.stringify({ recipientId: qrResolved.profile.user_id }),
+                        body: JSON.stringify({
+                          recipientId: qrResolved.profile.user_id,
+                          eventName: quickQrWhereMet.trim() || undefined,
+                        }),
                       });
                       setQrConnectedMsg('Connection request sent!');
                     }}

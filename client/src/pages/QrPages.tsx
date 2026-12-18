@@ -83,6 +83,7 @@ export function QrScannerPage() {
   const [scanning, setScanning] = useState(false);
   const [torchOn, setTorchOn] = useState(false);
   const [eventId, setEventId] = useState('');
+  const [whereWeMet, setWhereWeMet] = useState('');
   const [resolved, setResolved] = useState<any>(null);
   const [error, setError] = useState('');
   const [connectedMsg, setConnectedMsg] = useState('');
@@ -216,6 +217,7 @@ export function QrScannerPage() {
         body: JSON.stringify({
           recipientId: resolved.profile.user_id,
           eventId: eventId || undefined,
+          eventName: whereWeMet.trim() || undefined,
         }),
       });
       setConnectedMsg('Connection request sent! Recipient will be notified.');
@@ -240,6 +242,16 @@ export function QrScannerPage() {
               <option key={ev.id} value={ev.id}>{ev.name}</option>
             ))}
           </select>
+        </div>
+
+        <div>
+          <label className="block text-xs font-semibold text-slate-700 mb-1">Where Are You Meeting? (Optional)</label>
+          <input
+            value={whereWeMet}
+            onChange={(e) => setWhereWeMet(e.target.value)}
+            placeholder="e.g., Coimbatore Trade Centre, Coffee Shop..."
+            className="input-field"
+          />
         </div>
 
         {cameras.length > 1 && (
