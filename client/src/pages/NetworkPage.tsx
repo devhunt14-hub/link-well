@@ -92,8 +92,8 @@ export function NetworkPage() {
     fullName?: string;
   } | null>(null);
   const [viewingProfileId, setViewingProfileId] = useState<string | null>(null);
-  const [profileSubTab, setProfileSubTab] = useState<'connections' | 'following' | 'business'>('connections');
-  const [followsModal, setFollowsModal] = useState<{ targetId: string; title: string; tab: 'connections' | 'following' } | null>(null);
+  const [profileSubTab, setProfileSubTab] = useState<'connections' | 'business'>('connections');
+  const [followsModal, setFollowsModal] = useState<{ targetId: string; title: string } | null>(null);
   const [followsSearch, setFollowsSearch] = useState('');
   const [inlineToast, setInlineToast] = useState('');
   const [editProfileOpen, setEditProfileOpen] = useState(false);
@@ -1072,12 +1072,12 @@ export function NetworkPage() {
 
                       <div className="flex-1 min-w-0 space-y-2.5">
                         <h1 className="text-base sm:text-lg font-bold text-slate-900 truncate">{displayName}</h1>
-                        <div className="grid grid-cols-2 gap-4 text-left max-w-xs">
+                        <div className="text-left">
                           <button
                             type="button"
                             onClick={() => {
                               setFollowsSearch('');
-                              setFollowsModal({ targetId: 'me', title: displayUsername, tab: 'connections' });
+                              setFollowsModal({ targetId: 'me', title: displayUsername });
                             }}
                             className="cursor-pointer group"
                           >
@@ -1085,19 +1085,6 @@ export function NetworkPage() {
                               {connections.length}
                             </p>
                             <p className="text-[11px] sm:text-xs text-slate-500">connections</p>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setFollowsSearch('');
-                              setFollowsModal({ targetId: 'me', title: displayUsername, tab: 'following' });
-                            }}
-                            className="cursor-pointer group"
-                          >
-                            <p className="text-base sm:text-lg font-extrabold text-slate-900 group-hover:text-blue-700">
-                              {p.followingCount ?? followingList.length}
-                            </p>
-                            <p className="text-[11px] sm:text-xs text-slate-500">following</p>
                           </button>
                         </div>
                       </div>
@@ -1226,11 +1213,10 @@ export function NetworkPage() {
                     </div>
                   </div>
 
-                  {/* Instagram Icon Tab Bar (Connections, Following, Business) */}
-                  <div className="grid grid-cols-3 border-t border-slate-200">
+                  {/* Instagram Icon Tab Bar (Connections, Business) */}
+                  <div className="grid grid-cols-2 border-t border-slate-200">
                     {[
                       { key: 'connections', icon: Grid3X3, label: 'Connections' },
-                      { key: 'following', icon: UserCheck, label: 'Following' },
                       { key: 'business', icon: Briefcase, label: 'Business' },
                     ].map((t) => {
                       const Icon = t.icon;
@@ -1338,70 +1324,6 @@ export function NetworkPage() {
                                     className="py-1.5 rounded-xl border border-slate-200 hover:border-blue-300 text-[11px] font-semibold text-slate-700 flex items-center justify-center gap-1 cursor-pointer"
                                   >
                                     <TrendingUp className="h-3 w-3 text-red-600" /> Lead
-                                  </button>
-                                )}
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                      )
-                    )}
-
-                    {profileSubTab === 'following' && (
-                      loadingMyFollows ? (
-                        <p className="text-xs text-slate-500 py-6 text-center">Loading following...</p>
-                      ) : followingList.length === 0 ? (
-                        <p className="text-xs text-slate-500 py-6 text-center">You are not following anyone yet.</p>
-                      ) : (
-                        <div className="bg-white rounded-2xl border border-slate-200 divide-y divide-slate-100">
-                          {followingList.map((f) => (
-                            <div
-                              key={f.id}
-                              {...longPressProps(() => setLongPressUser(f))}
-                              className="p-3 flex items-center justify-between gap-3 select-none"
-                            >
-                              <button
-                                type="button"
-                                onClick={() => setViewingProfileId(f.id)}
-                                className="flex items-center gap-3 min-w-0 flex-1 text-left cursor-pointer"
-                              >
-                                <Avatar name={f.full_name} url={f.avatar_url} ring size="sm" />
-                                <div className="min-w-0">
-                                  <p className="text-xs font-bold text-slate-900 truncate">{f.full_name}</p>
-                                  <p className="text-[11px] text-blue-700 font-semibold truncate">
-                                    @{f.username || 'member'} {f.user_code ? `• ${f.user_code}` : ''}
-                                  </p>
-                                </div>
-                              </button>
-                              <div className="flex items-center gap-2 shrink-0">
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    openChatWith({
-                                      connected_user_id: f.id,
-                                      full_name: f.full_name,
-                                      username: f.username,
-                                      avatar_url: f.avatar_url,
-                                      designation: f.designation,
-                                    })
-                                  }
-                                  className="px-3 py-1.5 rounded-xl bg-blue-50 text-blue-700 text-xs font-semibold cursor-pointer"
-                                >
-                                  Message
-                                </button>
-                                {f.connectionId && (
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      setConfirmRemove({
-                                        connectionId: f.connectionId,
-                                        username: f.username,
-                                        fullName: f.full_name,
-                                      })
-                                    }
-                                    className="px-3 py-1.5 rounded-xl bg-red-50 text-red-600 text-xs font-semibold cursor-pointer"
-                                  >
-                                    Remove
                                   </button>
                                 )}
                               </div>
@@ -1615,7 +1537,7 @@ export function NetworkPage() {
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-2 gap-3 p-3 rounded-2xl bg-slate-50 border border-slate-200 text-center">
+                    <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200 text-center">
                       <button
                         type="button"
                         onClick={() => {
@@ -1623,28 +1545,12 @@ export function NetworkPage() {
                           setFollowsModal({
                             targetId: p.id,
                             title: p.username || p.full_name,
-                            tab: 'connections',
                           });
                         }}
-                        className="cursor-pointer hover:bg-white rounded-xl py-1 transition"
+                        className="w-full cursor-pointer hover:bg-white rounded-xl py-1 transition"
                       >
                         <p className="text-base font-extrabold text-slate-900">{p.followersCount ?? 0}</p>
                         <p className="text-[11px] text-slate-500">connections</p>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setFollowsSearch('');
-                          setFollowsModal({
-                            targetId: p.id,
-                            title: p.username || p.full_name,
-                            tab: 'following',
-                          });
-                        }}
-                        className="cursor-pointer hover:bg-white rounded-xl py-1 transition"
-                      >
-                        <p className="text-base font-extrabold text-slate-900">{p.followingCount ?? 0}</p>
-                        <p className="text-[11px] text-slate-500">following</p>
                       </button>
                     </div>
 
@@ -1734,29 +1640,10 @@ export function NetworkPage() {
               </button>
             </div>
 
-            <div className="grid grid-cols-2 border-b border-slate-200">
-              <button
-                type="button"
-                onClick={() => setFollowsModal({ ...followsModal, tab: 'connections' })}
-                className={`py-2.5 text-xs font-bold border-b-2 cursor-pointer ${
-                  followsModal.tab === 'connections'
-                    ? 'border-blue-700 text-blue-700'
-                    : 'border-transparent text-slate-500'
-                }`}
-              >
+            <div className="px-4 py-2.5 border-b border-slate-200 text-center">
+              <span className="text-xs font-bold text-blue-700">
                 Connections ({modalFollowsData?.followers?.length ?? 0})
-              </button>
-              <button
-                type="button"
-                onClick={() => setFollowsModal({ ...followsModal, tab: 'following' })}
-                className={`py-2.5 text-xs font-bold border-b-2 cursor-pointer ${
-                  followsModal.tab === 'following'
-                    ? 'border-blue-700 text-blue-700'
-                    : 'border-transparent text-slate-500'
-                }`}
-              >
-                Following ({modalFollowsData?.following?.length ?? 0})
-              </button>
+              </span>
             </div>
 
             <div className="p-3 border-b border-slate-100">
@@ -1776,10 +1663,7 @@ export function NetworkPage() {
                 <p className="text-xs text-slate-500 py-8 text-center">Loading...</p>
               ) : (
                 (() => {
-                  const rawList =
-                    followsModal.tab === 'connections'
-                      ? modalFollowsData?.followers || []
-                      : modalFollowsData?.following || [];
+                  const rawList = modalFollowsData?.followers || [];
                   const q = followsSearch.trim().toLowerCase().replace(/^@/, '');
                   const filtered = q
                     ? rawList.filter(
@@ -1793,7 +1677,7 @@ export function NetworkPage() {
                   if (filtered.length === 0) {
                     return (
                       <p className="text-xs text-slate-500 py-10 text-center">
-                        No users in {followsModal.tab}.
+                        No connections found.
                       </p>
                     );
                   }
@@ -1840,7 +1724,7 @@ export function NetworkPage() {
                               Message
                             </button>
                           </div>
-                        ) : u.followsViewer || followsModal.tab === 'connections' ? (
+                        ) : u.followsViewer ? (
                           <button
                             type="button"
                             onClick={() => followBackMut.mutate(u.id)}
