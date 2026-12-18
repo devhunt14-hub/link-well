@@ -39,6 +39,7 @@ import { useAuthStore } from '../store/authStore';
 import { api } from '../lib/api';
 import { enableDevicePushNotifications, showOsNotification } from '../lib/pushNotifications';
 import { runHighAccuracyOcr } from '../lib/ocrParser';
+import { COUNTRY_CODES, getCurrentTimeStr, getTodayDateStr } from '../lib/countryCodes';
 import { CameraOcrModal } from './CameraOcrModal';
 
 const SIDEBAR_ITEMS = [
@@ -86,6 +87,8 @@ export function AppLayout({ children }: { children: ReactNode }) {
     meeting_notes: '',
   });
 
+  const [qcCountryCode, setQcCountryCode] = useState('+91');
+  const swipeStartRef = useRef<{ x: number; y: number } | null>(null);
   // Quick Quotation form
   const [qqForm, setQqForm] = useState({
     customer_name: '',
@@ -253,7 +256,10 @@ export function AppLayout({ children }: { children: ReactNode }) {
     e.preventDefault();
     setQuickErr('');
     try {
-      await api('/contacts', { method: 'POST', body: JSON.stringify(qcForm) });
+      const phoneVal = qcForm.phone.trim()
+        ? (qcForm.phone.trim().startsWith('+') ? qcForm.phone.trim() : `${qcCountryCode} ${qcForm.phone.trim()}`)
+        : '';
+      await api('/contacts', { method: 'POST', body: JSON.stringify({ ...qcForm, phone: phoneVal }) });
       queryClient.invalidateQueries({ queryKey: ['contacts'] });
       queryClient.invalidateQueries({ queryKey: ['leads'] });
       queryClient.invalidateQueries({ queryKey: ['followups'] });
@@ -327,7 +333,27 @@ export function AppLayout({ children }: { children: ReactNode }) {
   };
 
   return (
-    <div className="min-h-screen flex bg-slate-50 text-slate-900">
+    <div
+      className="min-h-screen flex bg-slate-50 text-slate-900"
+      onTouchStart={(e) => {
+        const t = e.touches[0];
+        if (t) swipeStartRef.current = { x: t.clientX, y: t.clientY };
+      }}
+      onTouchEnd={(e) => {
+        const start = swipeStartRef.current;
+        const t = e.changedTouches[0];
+        swipeStartRef.current = null;
+        if (!start || !t) return;
+        const dx = t.clientX - start.x;
+        const dy = t.clientY - start.y;
+        if (Math.abs(dy) > 65) return;
+        if (start.x <= 42 && dx > 75) {
+          navigate(-1);
+        } else if (start.x >= window.innerWidth - 42 && dx < -75) {
+          navigate(1);
+        }
+      }}
+    >
       {/* Desktop Sidebar */}
       <aside className="hidden lg:flex lg:flex-col lg:w-60 lg:fixed lg:inset-y-0 bg-white border-r border-slate-200 z-30">
         <div className="h-14 px-5 flex items-center gap-2.5 border-b border-slate-100">
@@ -830,18 +856,30 @@ export function AppLayout({ children }: { children: ReactNode }) {
             {quickErr && <p className="text-xs text-red-600 bg-red-50 p-2.5 rounded-xl">{quickErr}</p>}
             <form onSubmit={handleQuickContactSubmit} className="space-y-3">
               <input placeholder="Full Name" value={qcForm.full_name} onChange={(e) => setQcForm({ ...qcForm, full_name: e.target.value })} className="input-field" />
-              <input placeholder="Phone Number" value={qcForm.phone} onChange={(e) => setQcForm({ ...qcForm, phone: e.target.value })} className="input-field" />
+              <div className="flex gap-1.5">
+                <select
+                  value={qcCountryCode}
+                  onChange={(e) => setQcCountryCode(e.target.value)}
+                  className="input-field w-24 shrink-0 text-xs font-semibold"
+                  aria-label="Country Code"
+                >
+                  {COUNTRY_CODES.map((c) => (
+                    <option key={c.code} value={c.code}>{c.label}</option>
+                  ))}
+                </select>
+                <input placeholder="Phone Number" value={qcForm.phone} onChange={(e) => setQcForm({ ...qcForm, phone: e.target.value })} className="input-field flex-1" />
+              </div>
               <input placeholder="Business Name" value={qcForm.business_name} onChange={(e) => setQcForm({ ...qcForm, business_name: e.target.value })} className="input-field" />
               <input placeholder="Requirement" value={qcForm.services_required} onChange={(e) => setQcForm({ ...qcForm, services_required: e.target.value })} className="input-field" />
               <input placeholder="Where We Met" value={qcForm.where_we_met} onChange={(e) => setQcForm({ ...qcForm, where_we_met: e.target.value })} className="input-field" />
               <div className="grid grid-cols-2 gap-2">
                 <div>
                   <label className="block text-[11px] font-semibold text-slate-600 mb-1">Follow-up Date</label>
-                  <input type="date" value={qcForm.followup_date} onChange={(e) => setQcForm({ ...qcForm, followup_date: e.target.value })} className="input-field" />
+                  <input type="date" min={getTodayDateStr()} value={qcForm.followup_date} onChange={(e) => setQcForm({ ...qcForm, followup_date: e.target.value })} className="input-field" />
                 </div>
                 <div>
                   <label className="block text-[11px] font-semibold text-slate-600 mb-1">Follow-up Time</label>
-                  <input type="time" value={qcForm.followup_time} onChange={(e) => setQcForm({ ...qcForm, followup_time: e.target.value })} className="input-field" />
+                  <input type="time" min={qcForm.followup_date === getTodayDateStr() ? getCurrentTimeStr() : undefined} value={qcForm.followup_time} onChange={(e) => setQcForm({ ...qcForm, followup_time: e.target.value })} className="input-field" />
                 </div>
               </div>
               <textarea rows={2} placeholder="Notes" value={qcForm.meeting_notes} onChange={(e) => setQcForm({ ...qcForm, meeting_notes: e.target.value })} className="input-field" />

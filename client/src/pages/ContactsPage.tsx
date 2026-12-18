@@ -18,6 +18,7 @@ import {
   AlertTriangle,
 } from 'lucide-react';
 import { api, ApiError } from '../lib/api';
+import { COUNTRY_CODES, getCurrentTimeStr, getTodayDateStr } from '../lib/countryCodes';
 import { CameraOcrModal } from '../components/CameraOcrModal';
 
 function parseBusinessCardText(text: string) {
@@ -44,6 +45,7 @@ export function ContactsPage() {
   const [duplicates, setDuplicates] = useState<any[]>([]);
   const [ocrLoading, setOcrLoading] = useState(false);
   const [ocrCameraOpen, setOcrCameraOpen] = useState(false);
+  const [countryCode, setCountryCode] = useState('+91');
   const [ocrPreviewUrl, setOcrPreviewUrl] = useState<string | null>(null);
   const [actionMsg, setActionMsg] = useState('');
   const [error, setError] = useState('');
@@ -169,7 +171,10 @@ export function ContactsPage() {
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
     setError('');
-    createMutation.mutate(form);
+    const phoneVal = form.phone.trim()
+      ? (form.phone.trim().startsWith('+') ? form.phone.trim() : `${countryCode} ${form.phone.trim()}`)
+      : '';
+    createMutation.mutate({ ...form, phone: phoneVal });
   };
 
   const contacts = contactsData?.contacts || [];
@@ -371,7 +376,19 @@ export function ContactsPage() {
               </div>
               <div>
                 <label className="block text-xs font-semibold mb-1">Phone Number</label>
-                <input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} className="input-field" placeholder="+91 98765 43210" />
+                <div className="flex gap-1.5">
+                  <select
+                    value={countryCode}
+                    onChange={(e) => setCountryCode(e.target.value)}
+                    className="input-field w-24 shrink-0 text-xs font-semibold"
+                    aria-label="Country Code"
+                  >
+                    {COUNTRY_CODES.map((c) => (
+                      <option key={c.code} value={c.code}>{c.label}</option>
+                    ))}
+                  </select>
+                  <input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} className="input-field flex-1" placeholder="98765 43210" />
+                </div>
               </div>
               <div>
                 <label className="block text-xs font-semibold mb-1">Business Name</label>
@@ -388,11 +405,11 @@ export function ContactsPage() {
               <div className="grid grid-cols-2 gap-2">
                 <div>
                   <label className="block text-xs font-semibold mb-1">Follow-up Date</label>
-                  <input type="date" value={form.followup_date} onChange={(e) => setForm({ ...form, followup_date: e.target.value })} className="input-field" />
+                  <input type="date" min={getTodayDateStr()} value={form.followup_date} onChange={(e) => setForm({ ...form, followup_date: e.target.value })} className="input-field" />
                 </div>
                 <div>
                   <label className="block text-xs font-semibold mb-1">Follow-up Time</label>
-                  <input type="time" value={form.followup_time} onChange={(e) => setForm({ ...form, followup_time: e.target.value })} className="input-field" />
+                  <input type="time" min={form.followup_date === getTodayDateStr() ? getCurrentTimeStr() : undefined} value={form.followup_time} onChange={(e) => setForm({ ...form, followup_time: e.target.value })} className="input-field" />
                 </div>
               </div>
               <div className="sm:col-span-2">

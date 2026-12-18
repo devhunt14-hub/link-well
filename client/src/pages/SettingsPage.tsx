@@ -1,7 +1,8 @@
 import { FormEvent, useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowLeft, BellRing, Camera, Copy, Download, Save, Trash2 } from 'lucide-react';
+import { ArrowLeft, BellRing, Camera, Copy, Download, Eye, EyeOff, Save, Trash2 } from 'lucide-react';
 import { api } from '../lib/api';
+import { COUNTRY_CODES } from '../lib/countryCodes';
 import { useAuthStore } from '../store/authStore';
 import { useNavigate } from 'react-router-dom';
 import { enableDevicePushNotifications, fileToCompressedDataUrl, getDevicePushInfo, showOsNotification } from '../lib/pushNotifications';
@@ -18,6 +19,8 @@ export function SettingsPage() {
   });
 
   const [account, setAccount] = useState({ full_name: '', username: '', user_code: '', mobile: '', designation: '', bio: '', avatar_url: '', password: '' });
+  const [countryCode, setCountryCode] = useState('+91');
+  const [showNewPass, setShowNewPass] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [notif, setNotif] = useState({ notification_email: true, notification_push: true, notification_browser: true, followup_reminders: true });
   const [alarm, setAlarm] = useState({ alarm_sound: 'chime', default_snooze_minutes: 10, max_snooze_count: 5, unlimited_snooze: false, quiet_hours_start: '', quiet_hours_end: '' });
@@ -236,7 +239,19 @@ export function SettingsPage() {
             </div>
             <div>
               <label className="block text-xs font-semibold mb-1">Mobile</label>
-              <input value={account.mobile} onChange={(e) => setAccount({ ...account, mobile: e.target.value })} className="input-field" />
+              <div className="flex gap-2">
+                <select
+                  value={countryCode}
+                  onChange={(e) => setCountryCode(e.target.value)}
+                  className="input-field w-24 shrink-0 text-xs font-semibold"
+                  aria-label="Country Code"
+                >
+                  {COUNTRY_CODES.map((c) => (
+                    <option key={c.code} value={c.code}>{c.label}</option>
+                  ))}
+                </select>
+                <input value={account.mobile} onChange={(e) => setAccount({ ...account, mobile: e.target.value })} className="input-field flex-1" />
+              </div>
             </div>
             <div>
               <label className="block text-xs font-semibold mb-1">Designation</label>
@@ -248,7 +263,23 @@ export function SettingsPage() {
             </div>
             <div className="sm:col-span-2">
               <label className="block text-xs font-semibold mb-1">New Password (Optional)</label>
-              <input type="password" value={account.password} onChange={(e) => setAccount({ ...account, password: e.target.value })} className="input-field" placeholder="Leave blank to keep current" />
+              <div className="relative">
+                <input
+                  type={showNewPass ? 'text' : 'password'}
+                  value={account.password}
+                  onChange={(e) => setAccount({ ...account, password: e.target.value })}
+                  className="input-field pr-10"
+                  placeholder="Leave blank to keep current"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowNewPass(!showNewPass)}
+                  className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
+                  aria-label="Toggle password visibility"
+                >
+                  {showNewPass ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              </div>
             </div>
           </div>
           <button type="submit" className="btn-primary px-5 py-2.5 text-sm inline-flex items-center gap-1.5 cursor-pointer"><Save className="h-4 w-4" /> Save Profile</button>

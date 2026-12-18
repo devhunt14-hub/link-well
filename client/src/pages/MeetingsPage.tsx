@@ -2,6 +2,7 @@ import { FormEvent, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { BellRing, Calendar, Clock, MapPin, Plus, Trash2, X } from 'lucide-react';
 import { api } from '../lib/api';
+import { getCurrentTimeStr, getTodayDateStr } from '../lib/countryCodes';
 
 const REMINDER_PRESETS = [
   { minutes: 10080, label: '7 Days Before' },
@@ -288,11 +289,11 @@ export function MeetingsPage() {
               </div>
               <div>
                 <label className="block text-xs font-semibold mb-1">Date *</label>
-                <input type="date" required value={form.meeting_date} onChange={(e) => setForm({ ...form, meeting_date: e.target.value })} className="input-field" />
+                <input type="date" min={getTodayDateStr()} required value={form.meeting_date} onChange={(e) => setForm({ ...form, meeting_date: e.target.value })} className="input-field" />
               </div>
               <div>
                 <label className="block text-xs font-semibold mb-1">Time *</label>
-                <input type="time" required value={form.meeting_time} onChange={(e) => setForm({ ...form, meeting_time: e.target.value })} className="input-field" />
+                <input type="time" min={form.meeting_date === getTodayDateStr() ? getCurrentTimeStr() : undefined} required value={form.meeting_time} onChange={(e) => setForm({ ...form, meeting_time: e.target.value })} className="input-field" />
               </div>
 
               <div className="sm:col-span-2 space-y-2">

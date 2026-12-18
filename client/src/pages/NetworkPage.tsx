@@ -1058,7 +1058,12 @@ export function NetworkPage() {
                   {/* Profile Header: Avatar + Name + 3-column Stats */}
                   <div className="p-4 sm:p-6 space-y-4">
                     <div className="flex items-center gap-4 sm:gap-7">
-                      <div className="relative shrink-0">
+                      <div
+                        className="relative shrink-0 select-none"
+                        {...longPressProps(() => {
+                          if (p.avatar_url) setViewerPhotoUrl(p.avatar_url);
+                        })}
+                      >
                         <Avatar name={displayName} url={p.avatar_url} ring size="lg" />
                         <button
                           type="button"
@@ -1070,16 +1075,16 @@ export function NetworkPage() {
                         </button>
                       </div>
 
-                      <div className="flex-1 min-w-0 space-y-2.5">
+                      <div className="flex-1 min-w-0 space-y-2.5 text-center">
                         <h1 className="text-base sm:text-lg font-bold text-slate-900 truncate">{displayName}</h1>
-                        <div className="text-left">
+                        <div className="flex justify-center">
                           <button
                             type="button"
                             onClick={() => {
                               setFollowsSearch('');
                               setFollowsModal({ targetId: 'me', title: displayUsername });
                             }}
-                            className="cursor-pointer group"
+                            className="cursor-pointer group text-center"
                           >
                             <p className="text-base sm:text-lg font-extrabold text-slate-900 group-hover:text-blue-700">
                               {connections.length}
@@ -1522,7 +1527,14 @@ export function NetworkPage() {
                 return (
                   <div className="space-y-4">
                     <div className="flex items-center gap-4">
-                      <Avatar name={p.full_name} url={p.avatar_url} ring size="lg" />
+                      <div
+                        className="shrink-0 select-none"
+                        {...longPressProps(() => {
+                          if (p.avatar_url) setViewerPhotoUrl(p.avatar_url);
+                        })}
+                      >
+                        <Avatar name={p.full_name} url={p.avatar_url} ring size="lg" />
+                      </div>
                       <div className="min-w-0">
                         <h3 className="text-lg font-bold text-slate-900 truncate">{p.full_name}</h3>
                         <p className="text-xs font-semibold text-blue-700">

@@ -4,6 +4,8 @@ import { BellRing, Clock, MapPin, MessageCircle, User, XCircle } from 'lucide-re
 import { useAuthStore } from '../store/authStore';
 import { api } from '../lib/api';
 import { startAlarmSound, stopAlarmSound } from '../lib/alarmAudio';
+import { showOsNotification } from '../lib/pushNotifications';
+import { getCurrentTimeStr, getTodayDateStr } from '../lib/countryCodes';
 
 const SNOOZE_OPTIONS = [5, 10, 15, 20, 30];
 
@@ -26,6 +28,17 @@ export function AlarmModal() {
       setAskNextClock(false);
       setError('');
       startAlarmSound();
+      void showOsNotification(
+        current.title || 'LinkWell Alarm',
+        `${current.contactName} — ${current.purpose} (${current.meetingDate} ${current.meetingTime})`,
+        '/meetings',
+        {
+          requireInteraction: true,
+          renotify: true,
+          vibrate: [600, 250, 600, 250, 600],
+          tag: `linkwell-alarm-${current.alarmId}`,
+        }
+      );
     } else {
       stopAlarmSound();
     }
@@ -59,10 +72,20 @@ export function AlarmModal() {
     setAskNextClock(true);
   };
 
+  const todayStr = getTodayDateStr();
+  const nowTimeStr = getCurrentTimeStr();
+
   const confirmDismiss = async (withNextClock: boolean) => {
     setBusy(true);
     setError('');
     try {
+      if (withNextClock) {
+        if (!nextDate || nextDate < todayStr || (nextDate === todayStr && nextTime < nowTimeStr)) {
+          setError('Please select today or a future date and time.');
+          setBusy(false);
+          return;
+        }
+      }
       const nextTriggerAt = withNextClock && nextDate && nextTime
         ? new Date(`${nextDate}T${nextTime}:00`).toISOString()
         : undefined;
@@ -163,12 +186,14 @@ export function AlarmModal() {
               <div className="grid grid-cols-2 gap-2">
                 <input
                   type="date"
+                  min={todayStr}
                   value={nextDate}
                   onChange={(e) => setNextDate(e.target.value)}
                   className="input-field text-xs"
                 />
                 <input
                   type="time"
+                  min={nextDate === todayStr ? nowTimeStr : undefined}
                   value={nextTime}
                   onChange={(e) => setNextTime(e.target.value)}
                   className="input-field text-xs"

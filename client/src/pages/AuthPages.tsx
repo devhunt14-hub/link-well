@@ -2,6 +2,7 @@ import { FormEvent, ReactNode, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../lib/api';
 import { useAuthStore } from '../store/authStore';
+import { COUNTRY_CODES } from '../lib/countryCodes';
 import { ArrowRight, BellRing, Eye, EyeOff, Lock, Mail, Phone, QrCode, TrendingUp, User } from 'lucide-react';
 
 const SHOWCASE_CARDS = [
@@ -151,6 +152,9 @@ export function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [countryCode, setCountryCode] = useState('+91');
+  const [showPass, setShowPass] = useState(false);
+  const [showConfirmPass, setShowConfirmPass] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
@@ -287,6 +291,9 @@ export function RegisterPage() {
     password: '',
     confirmPassword: '',
   });
+  const [countryCode, setCountryCode] = useState('+91');
+  const [showPass, setShowPass] = useState(false);
+  const [showConfirmPass, setShowConfirmPass] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
@@ -301,9 +308,12 @@ export function RegisterPage() {
     }
     setLoading(true);
     try {
+      const mobileVal = form.mobile.trim().startsWith('+')
+        ? form.mobile.trim()
+        : `${countryCode} ${form.mobile.trim()}`.trim();
       const res = await api<{ token: string; user: any }>('/auth/register', {
         method: 'POST',
-        body: JSON.stringify(form),
+        body: JSON.stringify({ ...form, mobile: mobileVal }),
       });
       setAuth(res.user, res.token);
       navigate('/onboarding');
@@ -364,9 +374,21 @@ export function RegisterPage() {
 
         <div>
           <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Mobile Number</label>
-          <div className="relative">
-            <Phone className="h-4 w-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <input required value={form.mobile} onChange={(e) => setForm({ ...form, mobile: e.target.value })} className="input-field pl-10 rounded-2xl bg-slate-50 focus:bg-white" placeholder="+91 98765 43210" />
+          <div className="flex gap-2">
+            <select
+              value={countryCode}
+              onChange={(e) => setCountryCode(e.target.value)}
+              className="input-field w-28 shrink-0 rounded-2xl bg-slate-50 focus:bg-white text-xs font-semibold"
+              aria-label="Country Code"
+            >
+              {COUNTRY_CODES.map((c) => (
+                <option key={c.code} value={c.code}>{c.label}</option>
+              ))}
+            </select>
+            <div className="relative flex-1">
+              <Phone className="h-4 w-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input required value={form.mobile} onChange={(e) => setForm({ ...form, mobile: e.target.value })} className="input-field pl-10 rounded-2xl bg-slate-50 focus:bg-white" placeholder="98765 43210" />
+            </div>
           </div>
         </div>
 
@@ -374,7 +396,15 @@ export function RegisterPage() {
           <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Password</label>
           <div className="relative">
             <Lock className="h-4 w-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <input type="password" required minLength={8} value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} className="input-field pl-10 rounded-2xl bg-slate-50 focus:bg-white" placeholder="Min 8 characters" />
+            <input type={showPass ? 'text' : 'password'} required minLength={8} value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} className="input-field pl-10 pr-10 rounded-2xl bg-slate-50 focus:bg-white" placeholder="Min 8 characters" />
+            <button
+              type="button"
+              onClick={() => setShowPass(!showPass)}
+              className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
+              aria-label="Toggle password visibility"
+            >
+              {showPass ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+            </button>
           </div>
         </div>
 
@@ -382,7 +412,15 @@ export function RegisterPage() {
           <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Confirm Password</label>
           <div className="relative">
             <Lock className="h-4 w-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <input type="password" required value={form.confirmPassword} onChange={(e) => setForm({ ...form, confirmPassword: e.target.value })} className="input-field pl-10 rounded-2xl bg-slate-50 focus:bg-white" placeholder="Re-enter password" />
+            <input type={showConfirmPass ? 'text' : 'password'} required value={form.confirmPassword} onChange={(e) => setForm({ ...form, confirmPassword: e.target.value })} className="input-field pl-10 pr-10 rounded-2xl bg-slate-50 focus:bg-white" placeholder="Re-enter password" />
+            <button
+              type="button"
+              onClick={() => setShowConfirmPass(!showConfirmPass)}
+              className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
+              aria-label="Toggle confirm password visibility"
+            >
+              {showConfirmPass ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+            </button>
           </div>
         </div>
 

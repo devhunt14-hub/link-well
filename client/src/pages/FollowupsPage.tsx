@@ -2,6 +2,7 @@ import { FormEvent, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CheckCircle2, Plus, Trash2, X } from 'lucide-react';
 import { api } from '../lib/api';
+import { getCurrentTimeStr, getTodayDateStr } from '../lib/countryCodes';
 
 export function FollowupsPage() {
   const queryClient = useQueryClient();
@@ -143,11 +144,11 @@ export function FollowupsPage() {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold mb-1">Date *</label>
-                  <input type="date" required value={form.followup_date} onChange={(e) => setForm({ ...form, followup_date: e.target.value })} className="input-field" />
+                  <input type="date" min={getTodayDateStr()} required value={form.followup_date} onChange={(e) => setForm({ ...form, followup_date: e.target.value })} className="input-field" />
                 </div>
                 <div>
                   <label className="block text-xs font-semibold mb-1">Time</label>
-                  <input type="time" value={form.followup_time} onChange={(e) => setForm({ ...form, followup_time: e.target.value })} className="input-field" />
+                  <input type="time" min={form.followup_date === getTodayDateStr() ? getCurrentTimeStr() : undefined} value={form.followup_time} onChange={(e) => setForm({ ...form, followup_time: e.target.value })} className="input-field" />
                 </div>
               </div>
               <div>
