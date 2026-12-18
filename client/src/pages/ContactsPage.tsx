@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createWorker } from 'tesseract.js';
 import {
+  ArrowLeft,
   Camera,
   Download,
   Mail,
@@ -41,6 +42,8 @@ export function ContactsPage() {
   const [showModal, setShowModal] = useState(searchParams.get('add') === '1');
   const [duplicates, setDuplicates] = useState<any[]>([]);
   const [ocrLoading, setOcrLoading] = useState(false);
+  const [ocrPreviewUrl, setOcrPreviewUrl] = useState<string | null>(null);
+  const [actionMsg, setActionMsg] = useState('');
   const [error, setError] = useState('');
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -112,6 +115,9 @@ export function ContactsPage() {
   const handleOcrUpload = async (file: File) => {
     setOcrLoading(true);
     setError('');
+    const previewUrl = URL.createObjectURL(file);
+    setOcrPreviewUrl(previewUrl);
+    setShowModal(true);
     try {
       const worker = await createWorker('eng');
       const { data } = await worker.recognize(file);
@@ -122,7 +128,6 @@ export function ContactsPage() {
         ...extracted,
         source: 'ocr',
       }));
-      setShowModal(true);
     } catch {
       setError('Could not read visiting card image. Please enter details manually.');
     } finally {
@@ -156,7 +161,10 @@ export function ContactsPage() {
         event_name: c.event_name,
       }),
     });
-    navigate('/leads');
+    queryClient.invalidateQueries({ queryKey: ['leads'] });
+    queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+    setActionMsg(`${c.full_name} converted to Lead!`);
+    window.setTimeout(() => setActionMsg(''), 3500);
   };
 
   const handleSubmit = (e: FormEvent) => {
@@ -171,9 +179,19 @@ export function ContactsPage() {
   return (
     <div className="space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900">Smart Contacts</h1>
-          <p className="text-sm text-slate-500">Manage contacts, scan visiting cards, and convert into leads</p>
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={() => navigate(-1)}
+            className="p-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 cursor-pointer"
+            aria-label="Go back"
+          >
+            <ArrowLeft className="h-4 w-4" />
+          </button>
+          <div>
+            <h1 className="text-2xl font-bold text-slate-900">Smart Contacts</h1>
+            <p className="text-sm text-slate-500">Manage contacts, scan visiting cards, and convert into leads</p>
+          </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -293,6 +311,12 @@ export function ContactsPage() {
         </div>
       )}
 
+      {actionMsg && (
+        <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm font-semibold">
+          {actionMsg}
+        </div>
+      )}
+
       {/* Add Contact Modal */}
       {showModal && (
         <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4 overflow-y-auto">
@@ -303,6 +327,18 @@ export function ContactsPage() {
                 <X className="h-4 w-4" />
               </button>
             </div>
+
+            {ocrPreviewUrl && (
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-2.5 flex items-center gap-3">
+                <img src={ocrPreviewUrl} alt="Card preview" className="h-20 w-32 object-cover rounded-lg border border-slate-200 shrink-0" />
+                <div className="min-w-0">
+                  <p className="text-xs font-bold text-slate-800">
+                    {ocrLoading ? 'Reading visiting card...' : 'Visiting Card Photo Preview'}
+                  </p>
+                  <p className="text-[11px] text-slate-500">Verify extracted fields below before saving.</p>
+                </div>
+              </div>
+            )}
 
             {error && <div className="p-3 rounded-xl bg-red-50 text-red-700 text-sm">{error}</div>}
 

@@ -1,0 +1,167 @@
+import { api } from './api';
+
+export function getDevicePushInfo() {
+  const ua = typeof navigator !== 'undefined' ? navigator.userAgent : '';
+  const isIOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const isAndroid = /Android/i.test(ua);
+  const isMac = /Macintosh|Mac OS X/i.test(ua) && !isIOS;
+  const isWindows = /Windows/i.test(ua);
+  const isStandalone =
+    typeof window !== 'undefined' &&
+    (window.matchMedia('(display-mode: standalone)').matches || (window.navigator as any).standalone === true);
+
+  const platform = isIOS ? 'iPhone / iPad' : isAndroid ? 'Android' : isMac ? 'Mac' : isWindows ? 'Windows' : 'Web';
+  const supported = typeof window !== 'undefined' && 'Notification' in window;
+  const permission = supported ? Notification.permission : 'unsupported';
+
+  return {
+    platform,
+    isIOS,
+    isAndroid,
+    isMac,
+    isWindows,
+    isStandalone,
+    supported,
+    permission,
+  };
+}
+
+function urlBase64ToUint8Array(base64String: string) {
+  const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
+  const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+  const rawData = window.atob(base64);
+  const outputArray = new Uint8Array(rawData.length);
+  for (let i = 0; i < rawData.length; ++i) {
+    outputArray[i] = rawData.charCodeAt(i);
+  }
+  return outputArray;
+}
+
+export async function showOsNotification(title: string, body: string, url = '/dashboard') {
+  if (typeof window === 'undefined' || !('Notification' in window)) return;
+  if (Notification.permission !== 'granted') return;
+
+  try {
+    if ('serviceWorker' in navigator) {
+      const reg = await navigator.serviceWorker.ready;
+      if (reg && typeof reg.showNotification === 'function') {
+        await reg.showNotification(title, {
+          body,
+          icon: '/icon.svg',
+          badge: '/icon.svg',
+          data: { url },
+        });
+        return;
+      }
+    }
+  } catch {
+    // Fallback to window.Notification
+  }
+
+  try {
+    new Notification(title, { body, icon: '/icon.svg' });
+  } catch {
+    // Ignore on browsers that require ServiceWorkerRegistration.showNotification
+  }
+}
+
+export async function enableDevicePushNotifications(): Promise<{ ok: boolean; message: string }> {
+  const info = getDevicePushInfo();
+
+  if (info.isIOS && !info.isStandalone) {
+    return {
+      ok: false,
+      message: 'On iPhone/iPad: tap Share → "Add to Home Screen", then open LinkWell from your Home Screen to enable push notifications.',
+    };
+  }
+
+  if (!info.supported) {
+    return {
+      ok: false,
+      message: 'Notifications are not supported in this browser.',
+    };
+  }
+
+  const permission = await Notification.requestPermission();
+  if (permission !== 'granted') {
+    return {
+      ok: false,
+      message: 'Notification permission was denied. Please allow notifications in your browser/device settings.',
+    };
+  }
+
+  let subscriptionJson: { endpoint?: string; keys?: { p256dh?: string; auth?: string } } = {};
+
+  try {
+    if ('serviceWorker' in navigator) {
+      const reg = await navigator.serviceWorker.register('/sw.js');
+      await navigator.serviceWorker.ready;
+
+      const vapid = await api<{ publicKey: string | null }>('/settings/push-vapid').catch(() => ({ publicKey: null }));
+      if (vapid.publicKey && 'pushManager' in reg) {
+        let sub = await reg.pushManager.getSubscription();
+        if (!sub) {
+          sub = await reg.pushManager.subscribe({
+            userVisibleOnly: true,
+            applicationServerKey: urlBase64ToUint8Array(vapid.publicKey),
+          });
+        }
+        subscriptionJson = sub.toJSON() as any;
+      }
+    }
+  } catch {
+    // Continue with browser/SW notification registration
+  }
+
+  await api('/settings/push-subscribe', {
+    method: 'POST',
+    body: JSON.stringify({
+      endpoint: subscriptionJson.endpoint,
+      keys: subscriptionJson.keys,
+      platform: info.platform,
+      userAgent: navigator.userAgent,
+    }),
+  });
+
+  await showOsNotification('LinkWell Push Enabled', `Notifications are now active on your ${info.platform} device.`, '/settings');
+
+  return {
+    ok: true,
+    message: `Push notifications enabled on ${info.platform}!`,
+  };
+}
+
+export async function fileToCompressedDataUrl(file: File, maxSize = 420): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        let { width, height } = img;
+        if (width > maxSize || height > maxSize) {
+          if (width > height) {
+            height = Math.round((height * maxSize) / width);
+            width = maxSize;
+          } else {
+            width = Math.round((width * maxSize) / height);
+            height = maxSize;
+          }
+        }
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          resolve(String(reader.result));
+          return;
+        }
+        ctx.drawImage(img, 0, 0, width, height);
+        resolve(canvas.toDataURL('image/jpeg', 0.82));
+      };
+      img.onerror = () => resolve(String(reader.result));
+      img.src = String(reader.result);
+    };
+    reader.onerror = () => reject(new Error('Could not read image file'));
+    reader.readAsDataURL(file);
+  });
+}

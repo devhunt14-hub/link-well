@@ -2,13 +2,17 @@ import { FormEvent, useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  ArrowLeft,
   Briefcase,
   CalendarPlus,
+  Camera,
   Check,
   Clock,
+  Copy,
   Grid3X3,
   Image as ImageIcon,
   Lock,
+  Maximize2,
   MessageCircle,
   MessageSquare,
   Mic,
@@ -26,8 +30,10 @@ import {
   Users,
   X,
 } from 'lucide-react';
+import QRCode from 'qrcode';
 import { api } from '../lib/api';
 import { useAuthStore } from '../store/authStore';
+import { fileToCompressedDataUrl } from '../lib/pushNotifications';
 
 type NetworkTab = 'search' | 'messages' | 'profile' | 'invites';
 
@@ -85,6 +91,30 @@ export function NetworkPage() {
   const [profileSubTab, setProfileSubTab] = useState<'connections' | 'followers' | 'following' | 'business'>('connections');
   const [followsModal, setFollowsModal] = useState<{ targetId: string; title: string; tab: 'followers' | 'following' } | null>(null);
   const [followsSearch, setFollowsSearch] = useState('');
+  const [inlineToast, setInlineToast] = useState('');
+  const [editProfileOpen, setEditProfileOpen] = useState(false);
+  const [editForm, setEditForm] = useState({
+    full_name: '',
+    username: '',
+    designation: '',
+    bio: '',
+    avatar_url: '',
+    business_name: '',
+    business_category: '',
+    website: '',
+    services_offered: '',
+  });
+  const [editError, setEditError] = useState('');
+  const [savingProfile, setSavingProfile] = useState(false);
+  const [myQrOpen, setMyQrOpen] = useState(false);
+  const [myQrDataUrl, setMyQrDataUrl] = useState('');
+  const [myQrShareUrl, setMyQrShareUrl] = useState('');
+  const [fullDetailsOpen, setFullDetailsOpen] = useState(false);
+
+  const showToast = (message: string) => {
+    setInlineToast(message);
+    window.setTimeout(() => setInlineToast(''), 3200);
+  };
 
   const [activeChat, setActiveChat] = useState<any>(null);
   const [inviteModalUser, setInviteModalUser] = useState<any>(null);
@@ -226,6 +256,19 @@ export function NetworkPage() {
       queryClient.invalidateQueries({ queryKey: ['network'] });
       queryClient.invalidateQueries({ queryKey: ['network-profile'] });
       queryClient.invalidateQueries({ queryKey: ['network-follows'] });
+      showToast('Connection request sent!');
+    },
+  });
+
+  const followBackMut = useMutation({
+    mutationFn: (targetUserId: string) =>
+      api('/network/follow-back', { method: 'POST', body: JSON.stringify({ targetUserId }) }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['user-search'] });
+      queryClient.invalidateQueries({ queryKey: ['network'] });
+      queryClient.invalidateQueries({ queryKey: ['network-profile'] });
+      queryClient.invalidateQueries({ queryKey: ['network-follows'] });
+      showToast('Following!');
     },
   });
 
@@ -282,7 +325,77 @@ export function NetworkPage() {
         lead_source: 'QR Network',
       }),
     });
-    navigate('/leads');
+    queryClient.invalidateQueries({ queryKey: ['leads'] });
+    queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+    showToast(`${c.full_name} added to Leads!`);
+  };
+
+  const openEditProfileModal = () => {
+    const p = myProfileData?.profile || {};
+    setEditForm({
+      full_name: p.full_name || user?.full_name || '',
+      username: p.username || user?.username || '',
+      designation: p.designation || '',
+      bio: p.bio || '',
+      avatar_url: p.avatar_url || '',
+      business_name: p.business_name || '',
+      business_category: p.business_category || '',
+      website: p.website || '',
+      services_offered: p.services_offered || '',
+    });
+    setEditError('');
+    setEditProfileOpen(true);
+  };
+
+  const saveEditProfile = async (e: FormEvent) => {
+    e.preventDefault();
+    setEditError('');
+    setSavingProfile(true);
+    try {
+      await api('/settings/account', {
+        method: 'PUT',
+        body: JSON.stringify({
+          full_name: editForm.full_name,
+          username: editForm.username,
+          designation: editForm.designation,
+          bio: editForm.bio,
+          avatar_url: editForm.avatar_url,
+        }),
+      });
+      await api('/settings/business', {
+        method: 'PUT',
+        body: JSON.stringify({
+          business_name: editForm.business_name,
+          business_category: editForm.business_category,
+          website: editForm.website,
+          services_offered: editForm.services_offered,
+        }),
+      });
+      queryClient.invalidateQueries({ queryKey: ['network-profile'] });
+      queryClient.invalidateQueries({ queryKey: ['settings'] });
+      setEditProfileOpen(false);
+      showToast('Profile updated!');
+    } catch (err: any) {
+      setEditError(err.message || 'Could not update profile');
+    } finally {
+      setSavingProfile(false);
+    }
+  };
+
+  const openMyQrModal = async () => {
+    setMyQrOpen(true);
+    try {
+      const res = await api<{ shareUrl: string }>('/qr/my-code');
+      setMyQrShareUrl(res.shareUrl);
+      const dataUrl = await QRCode.toDataURL(res.shareUrl, {
+        width: 260,
+        margin: 2,
+        color: { dark: '#1d4ed8', light: '#ffffff' },
+      });
+      setMyQrDataUrl(dataUrl);
+    } catch {
+      showToast('Could not load QR code');
+    }
   };
 
   const openChatWith = (person: {
@@ -393,9 +506,24 @@ export function NetworkPage() {
 
   return (
     <div className="space-y-5 max-w-4xl mx-auto">
-      {/* Desktop/Tablet Section Switcher */}
+      {inlineToast && (
+        <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold animate-fade-up">
+          {inlineToast}
+        </div>
+      )}
+
+      {/* Desktop/Tablet Section Switcher with Back Icon */}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => navigate(-1)}
+            className="p-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 cursor-pointer"
+            aria-label="Go back"
+            title="Back"
+          >
+            <ArrowLeft className="h-4 w-4" />
+          </button>
           {[
             { key: 'search', label: 'Connection', icon: Search },
             { key: 'messages', label: 'Message', icon: MessageCircle },
@@ -768,15 +896,7 @@ export function NetworkPage() {
                     <div className="flex items-center gap-1.5">
                       <button
                         type="button"
-                        onClick={() => navigate('/contacts?add=1')}
-                        className="p-2 rounded-xl hover:bg-slate-100 text-slate-700 cursor-pointer"
-                        title="Add Contact"
-                      >
-                        <Plus className="h-5 w-5" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => navigate('/my-qr')}
+                        onClick={openMyQrModal}
                         className="p-2 rounded-xl hover:bg-slate-100 text-slate-700 cursor-pointer"
                         title="Share QR Profile"
                       >
@@ -784,9 +904,9 @@ export function NetworkPage() {
                       </button>
                       <button
                         type="button"
-                        onClick={() => navigate('/settings')}
+                        onClick={openEditProfileModal}
                         className="p-2 rounded-xl hover:bg-slate-100 text-slate-700 cursor-pointer"
-                        title="Settings"
+                        title="Edit Profile"
                       >
                         <SettingsIcon className="h-5 w-5" />
                       </button>
@@ -800,7 +920,7 @@ export function NetworkPage() {
                         <Avatar name={displayName} url={p.avatar_url} ring size="lg" />
                         <button
                           type="button"
-                          onClick={() => navigate('/settings')}
+                          onClick={openEditProfileModal}
                           className="absolute -bottom-0.5 -right-0.5 h-6 w-6 rounded-full bg-blue-700 text-white border-2 border-white flex items-center justify-center shadow-sm cursor-pointer"
                           title="Update profile photo"
                         >
@@ -874,18 +994,18 @@ export function NetworkPage() {
                       </div>
                     </div>
 
-                    {/* Instagram 3-Button Action Row */}
+                    {/* Instagram 3-Button Action Row (all on same page) */}
                     <div className="flex items-center gap-2">
                       <button
                         type="button"
-                        onClick={() => navigate('/settings')}
+                        onClick={openEditProfileModal}
                         className="flex-1 py-2 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-900 text-xs font-bold cursor-pointer transition"
                       >
                         Edit profile
                       </button>
                       <button
                         type="button"
-                        onClick={() => navigate('/my-qr')}
+                        onClick={openMyQrModal}
                         className="flex-1 py-2 px-3 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition"
                       >
                         <Share2 className="h-3.5 w-3.5" /> Share profile
@@ -903,10 +1023,10 @@ export function NetworkPage() {
                     {/* Story Highlights / Quick Shortcuts Row */}
                     <div className="flex items-center gap-4 overflow-x-auto pb-1 pt-1">
                       {[
-                        { label: 'New', icon: Plus, action: () => navigate('/contacts?add=1'), active: false },
-                        { label: 'Scan QR', icon: QrCode, action: () => navigate('/qr-scanner'), active: true },
-                        { label: 'My QR', icon: Share2, action: () => navigate('/my-qr'), active: true },
-                        { label: 'Leads', icon: TrendingUp, action: () => navigate('/leads'), active: true },
+                        { label: 'Search', icon: Search, action: () => setTab('search'), active: false },
+                        { label: 'My QR', icon: QrCode, action: openMyQrModal, active: true },
+                        { label: 'Edit', icon: SettingsIcon, action: openEditProfileModal, active: true },
+                        { label: 'Messages', icon: MessageSquare, action: () => setTab('messages'), active: true },
                         { label: 'Events', icon: CalendarPlus, action: () => setTab('invites'), active: true },
                       ].map((item) => {
                         const Icon = item.icon;
@@ -1062,32 +1182,34 @@ export function NetworkPage() {
                                 </div>
                               </button>
                               {f.isConnected ? (
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    openChatWith({
-                                      connected_user_id: f.id,
-                                      full_name: f.full_name,
-                                      username: f.username,
-                                      avatar_url: f.avatar_url,
-                                      designation: f.designation,
-                                    })
-                                  }
-                                  className="px-3 py-1.5 rounded-xl bg-blue-50 text-blue-700 text-xs font-semibold cursor-pointer"
-                                >
-                                  Message
-                                </button>
-                              ) : f.hasPendingRequest ? (
-                                <span className="px-3 py-1.5 rounded-xl bg-slate-100 text-slate-600 text-xs font-semibold">
-                                  Requested
-                                </span>
+                                <div className="flex items-center gap-1.5 shrink-0">
+                                  <span className="px-2.5 py-1.5 rounded-xl bg-slate-100 text-slate-700 text-xs font-semibold">
+                                    Following
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      openChatWith({
+                                        connected_user_id: f.id,
+                                        full_name: f.full_name,
+                                        username: f.username,
+                                        avatar_url: f.avatar_url,
+                                        designation: f.designation,
+                                      })
+                                    }
+                                    className="px-3 py-1.5 rounded-xl bg-blue-50 text-blue-700 text-xs font-semibold cursor-pointer"
+                                  >
+                                    Message
+                                  </button>
+                                </div>
                               ) : (
                                 <button
                                   type="button"
-                                  onClick={() => connectMut.mutate(f.id)}
-                                  className="btn-primary px-3 py-1.5 text-xs cursor-pointer"
+                                  onClick={() => followBackMut.mutate(f.id)}
+                                  disabled={followBackMut.isPending}
+                                  className="btn-primary px-3 py-1.5 text-xs cursor-pointer shrink-0"
                                 >
-                                  Connect
+                                  Connect Back
                                 </button>
                               )}
                             </div>
@@ -1158,6 +1280,17 @@ export function NetworkPage() {
 
                     {profileSubTab === 'business' && (
                       <div className="bg-white rounded-2xl border border-slate-200 p-4 space-y-2.5 text-xs">
+                        <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+                          <span className="font-bold text-sm text-slate-900">Business Details</span>
+                          <button
+                            type="button"
+                            onClick={() => setFullDetailsOpen(true)}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-semibold cursor-pointer"
+                            title="View Full User & Business Details"
+                          >
+                            <Maximize2 className="h-3.5 w-3.5" /> View Full
+                          </button>
+                        </div>
                         <div>
                           <span className="font-semibold text-slate-500">Business Name: </span>
                           <span className="font-bold text-slate-900">{p.business_name || 'Not set'}</span>
@@ -1420,6 +1553,15 @@ export function NetworkPage() {
                               </button>
                             )}
                           </>
+                        ) : p.followsViewer ? (
+                          <button
+                            type="button"
+                            onClick={() => followBackMut.mutate(p.id)}
+                            disabled={followBackMut.isPending}
+                            className="btn-primary w-full py-2.5 text-xs flex items-center justify-center gap-1.5 cursor-pointer"
+                          >
+                            <UserPlus className="h-4 w-4" /> Connect Back
+                          </button>
                         ) : p.hasPendingRequest ? (
                           <div className="w-full py-2.5 rounded-xl bg-slate-100 text-slate-600 text-xs font-semibold text-center">
                             Connection Request Sent
@@ -1544,21 +1686,35 @@ export function NetworkPage() {
 
                       {!u.isSelf && (
                         u.isConnected ? (
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <span className="px-2.5 py-1.5 rounded-xl bg-slate-100 text-slate-700 text-xs font-semibold">
+                              Following
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setFollowsModal(null);
+                                openChatWith({
+                                  connected_user_id: u.id,
+                                  full_name: u.full_name,
+                                  username: u.username,
+                                  avatar_url: u.avatar_url,
+                                  designation: u.designation,
+                                });
+                              }}
+                              className="px-3 py-1.5 rounded-xl bg-blue-50 text-blue-700 text-xs font-semibold cursor-pointer"
+                            >
+                              Message
+                            </button>
+                          </div>
+                        ) : u.followsViewer || followsModal.tab === 'followers' ? (
                           <button
                             type="button"
-                            onClick={() => {
-                              setFollowsModal(null);
-                              openChatWith({
-                                connected_user_id: u.id,
-                                full_name: u.full_name,
-                                username: u.username,
-                                avatar_url: u.avatar_url,
-                                designation: u.designation,
-                              });
-                            }}
-                            className="px-3 py-1.5 rounded-xl bg-blue-50 text-blue-700 text-xs font-semibold cursor-pointer shrink-0"
+                            onClick={() => followBackMut.mutate(u.id)}
+                            disabled={followBackMut.isPending}
+                            className="btn-primary px-3 py-1.5 text-xs cursor-pointer shrink-0"
                           >
-                            Message
+                            Connect Back
                           </button>
                         ) : u.hasPendingRequest ? (
                           <span className="px-3 py-1.5 rounded-xl bg-slate-100 text-slate-600 text-xs font-semibold shrink-0">
@@ -1578,6 +1734,143 @@ export function NetworkPage() {
                   ));
                 })()
               )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ON-PAGE EDIT PROFILE MODAL (with instant photo preview before save) */}
+      {editProfileOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4 overflow-y-auto">
+          <div className="card w-full max-w-lg p-5 sm:p-6 space-y-4 max-h-[90vh] overflow-y-auto animate-fade-up">
+            <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+              <h3 className="font-bold text-base text-slate-900">Edit Profile</h3>
+              <button type="button" onClick={() => setEditProfileOpen(false)} className="p-1.5 rounded-xl bg-slate-100 cursor-pointer">
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {editError && <p className="text-xs text-red-600 bg-red-50 p-2.5 rounded-xl">{editError}</p>}
+
+            <form onSubmit={saveEditProfile} className="space-y-3.5">
+              <div className="flex items-center gap-4">
+                <Avatar name={editForm.full_name} url={editForm.avatar_url} ring size="lg" />
+                <label className="px-3.5 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-800 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer">
+                  <Camera className="h-4 w-4" /> Choose Photo
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      if (!file) return;
+                      const previewUrl = await fileToCompressedDataUrl(file, 420);
+                      setEditForm((prev) => ({ ...prev, avatar_url: previewUrl }));
+                    }}
+                  />
+                </label>
+              </div>
+
+              <div className="grid sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold mb-1">Full Name</label>
+                  <input required value={editForm.full_name} onChange={(e) => setEditForm({ ...editForm, full_name: e.target.value })} className="input-field" />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold mb-1">Username</label>
+                  <input value={editForm.username} onChange={(e) => setEditForm({ ...editForm, username: e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, '') })} className="input-field" />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold mb-1">Designation</label>
+                  <input value={editForm.designation} onChange={(e) => setEditForm({ ...editForm, designation: e.target.value })} className="input-field" />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold mb-1">Business Name</label>
+                  <input value={editForm.business_name} onChange={(e) => setEditForm({ ...editForm, business_name: e.target.value })} className="input-field" />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold mb-1">Category</label>
+                  <input value={editForm.business_category} onChange={(e) => setEditForm({ ...editForm, business_category: e.target.value })} className="input-field" />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold mb-1">Website</label>
+                  <input value={editForm.website} onChange={(e) => setEditForm({ ...editForm, website: e.target.value })} className="input-field" />
+                </div>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold mb-1">Bio</label>
+                <textarea rows={2} value={editForm.bio} onChange={(e) => setEditForm({ ...editForm, bio: e.target.value })} className="input-field" />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold mb-1">Services Offered</label>
+                <input value={editForm.services_offered} onChange={(e) => setEditForm({ ...editForm, services_offered: e.target.value })} className="input-field" />
+              </div>
+              <button type="submit" disabled={savingProfile} className="btn-primary w-full py-2.5 text-xs cursor-pointer disabled:opacity-50">
+                {savingProfile ? 'Saving...' : 'Save Profile'}
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* ON-PAGE MY QR SHARE MODAL */}
+      {myQrOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+          <div className="card w-full max-w-sm p-6 space-y-4 text-center animate-fade-up relative">
+            <button type="button" onClick={() => setMyQrOpen(false)} className="absolute right-4 top-4 p-1.5 rounded-xl bg-slate-100 cursor-pointer">
+              <X className="h-4 w-4" />
+            </button>
+            <h3 className="font-bold text-base text-slate-900">Share Profile QR</h3>
+            {myQrDataUrl ? (
+              <img src={myQrDataUrl} alt="My LinkWell QR" className="mx-auto rounded-2xl border-4 border-blue-100" />
+            ) : (
+              <div className="py-16 text-xs text-slate-500">Generating QR code...</div>
+            )}
+            {myQrShareUrl && (
+              <button
+                type="button"
+                onClick={() => {
+                  navigator.clipboard.writeText(myQrShareUrl);
+                  showToast('Profile link copied!');
+                }}
+                className="btn-primary w-full py-2.5 text-xs flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <Copy className="h-3.5 w-3.5" /> Copy Profile Link
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* ON-PAGE VIEW FULL USER & BUSINESS DETAILS MODAL */}
+      {fullDetailsOpen && myProfileData?.profile && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4 overflow-y-auto">
+          <div className="card w-full max-w-md p-6 space-y-4 max-h-[90vh] overflow-y-auto animate-fade-up relative">
+            <button type="button" onClick={() => setFullDetailsOpen(false)} className="absolute right-4 top-4 p-1.5 rounded-xl bg-slate-100 cursor-pointer">
+              <X className="h-4 w-4" />
+            </button>
+            <div className="flex items-center gap-3.5">
+              <Avatar name={myProfileData.profile.full_name} url={myProfileData.profile.avatar_url} ring size="md" />
+              <div>
+                <h3 className="font-bold text-base text-slate-900">{myProfileData.profile.full_name}</h3>
+                <p className="text-xs font-semibold text-blue-700">
+                  @{myProfileData.profile.username} • {myProfileData.profile.user_code}
+                </p>
+              </div>
+            </div>
+            <div className="space-y-2 text-xs bg-slate-50 rounded-2xl p-4 border border-slate-200">
+              <p><span className="font-semibold text-slate-500">Designation:</span> {myProfileData.profile.designation || 'Not set'}</p>
+              <p><span className="font-semibold text-slate-500">Bio:</span> {myProfileData.profile.bio || 'Not set'}</p>
+              <p><span className="font-semibold text-slate-500">Email:</span> {myProfileData.profile.email || 'Not set'}</p>
+              <p><span className="font-semibold text-slate-500">Mobile:</span> {myProfileData.profile.mobile || 'Not set'}</p>
+              <p><span className="font-semibold text-slate-500">City:</span> {myProfileData.profile.city || 'Not set'}</p>
+              <p><span className="font-semibold text-slate-500">Business Name:</span> {myProfileData.profile.business_name || 'Not set'}</p>
+              <p><span className="font-semibold text-slate-500">Category:</span> {myProfileData.profile.business_category || 'Not set'}</p>
+              <p><span className="font-semibold text-slate-500">Services Offered:</span> {myProfileData.profile.services_offered || 'Not set'}</p>
+              <p><span className="font-semibold text-slate-500">Website:</span> {myProfileData.profile.website || 'Not set'}</p>
+              <p><span className="font-semibold text-slate-500">Address:</span> {myProfileData.profile.address || 'Not set'}</p>
+              <p><span className="font-semibold text-slate-500">GSTIN:</span> {myProfileData.profile.gstin || 'Not set'}</p>
+              <p><span className="font-semibold text-slate-500">Followers:</span> {myProfileData.profile.followersCount ?? 0} • <span className="font-semibold text-slate-500">Following:</span> {myProfileData.profile.followingCount ?? 0}</p>
             </div>
           </div>
         </div>

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'linkwell-v1';
+const CACHE_NAME = 'linkwell-v2';
 const STATIC_ASSETS = ['/', '/manifest.webmanifest', '/icon.svg'];
 
 self.addEventListener('install', (event) => {
@@ -20,13 +20,41 @@ self.addEventListener('fetch', (event) => {
 });
 
 self.addEventListener('push', (event) => {
-  const data = event.data ? event.data.json() : { title: 'LinkWell Reminder', body: 'You have an upcoming meeting.' };
+  let data = { title: 'LinkWell', body: 'You have a new notification.', url: '/dashboard' };
+  try {
+    if (event.data) {
+      data = { ...data, ...event.data.json() };
+    }
+  } catch {
+    if (event.data) {
+      data.body = event.data.text();
+    }
+  }
   event.waitUntil(
     self.registration.showNotification(data.title || 'LinkWell', {
       body: data.body || '',
       icon: '/icon.svg',
       badge: '/icon.svg',
-      requireInteraction: true,
+      data: { url: data.url || '/dashboard' },
+      requireInteraction: false,
+    })
+  );
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const targetUrl = (event.notification.data && event.notification.data.url) || '/dashboard';
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
+      for (const client of clientList) {
+        if ('focus' in client) {
+          client.focus();
+          if ('navigate' in client) return client.navigate(targetUrl);
+          return client;
+        }
+      }
+      if (self.clients.openWindow) return self.clients.openWindow(targetUrl);
+      return null;
     })
   );
 });

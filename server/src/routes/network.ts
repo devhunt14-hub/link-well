@@ -139,8 +139,9 @@ router.get('/profile/:targetId', requireAuth, async (req: Request, res: Response
 
   const profile = await queryOne<any>(
     `SELECT u.id, u.full_name, u.username, u.user_code,
+            ${targetId === viewerId ? 'u.email, u.mobile,' : ''}
             up.designation, up.bio, up.avatar_url, up.city,
-            bp.business_name, bp.business_category, bp.website, bp.services_offered
+            bp.business_name, bp.business_category, bp.website, bp.services_offered, bp.address, bp.gstin
      FROM users u
      LEFT JOIN user_profiles up ON up.user_id = u.id
      LEFT JOIN business_profiles bp ON bp.user_id = u.id
@@ -152,11 +153,12 @@ router.get('/profile/:targetId', requireAuth, async (req: Request, res: Response
     return;
   }
 
-  const [followersRow, followingRow, contactsRow, connRow, pendingRow] = await Promise.all([
+  const [followersRow, followingRow, contactsRow, connRow, followsViewerRow, pendingRow] = await Promise.all([
     queryOne<{ cnt: number }>(`SELECT COUNT(*) as cnt FROM connections WHERE connected_user_id = ?`, [targetId]),
     queryOne<{ cnt: number }>(`SELECT COUNT(*) as cnt FROM connections WHERE user_id = ?`, [targetId]),
     queryOne<{ cnt: number }>(`SELECT COUNT(*) as cnt FROM contacts WHERE user_id = ?`, [targetId]),
     queryOne<{ id: string }>(`SELECT id FROM connections WHERE user_id = ? AND connected_user_id = ?`, [viewerId, targetId]),
+    queryOne<{ id: string }>(`SELECT id FROM connections WHERE user_id = ? AND connected_user_id = ?`, [targetId, viewerId]),
     queryOne<{ id: string }>(`SELECT id FROM connection_requests WHERE sender_id = ? AND recipient_id = ? AND status = 'pending'`, [viewerId, targetId]),
   ]);
 
@@ -168,6 +170,7 @@ router.get('/profile/:targetId', requireAuth, async (req: Request, res: Response
       followingCount: Number(followingRow?.cnt ?? 0),
       connectionId: connRow?.id || null,
       isConnected: Boolean(connRow),
+      followsViewer: Boolean(followsViewerRow),
       hasPendingRequest: Boolean(pendingRow),
     },
   });
@@ -177,7 +180,7 @@ router.get('/profile/:targetId/follows', requireAuth, async (req: Request, res: 
   const viewerId = req.user!.id;
   const targetId = String(req.params.targetId) === 'me' ? viewerId : String(req.params.targetId);
 
-  const [followerRows, followingRows, viewerConns, viewerPending] = await Promise.all([
+  const [followerRows, followingRows, viewerConns, viewerFollowers, viewerPending] = await Promise.all([
     queryAll<any>(
       `SELECT u.id, u.full_name, u.username, u.user_code, up.avatar_url, up.designation, bp.business_name
        FROM connections c
@@ -202,6 +205,10 @@ router.get('/profile/:targetId/follows', requireAuth, async (req: Request, res: 
       `SELECT id, connected_user_id FROM connections WHERE user_id = ?`,
       [viewerId]
     ),
+    queryAll<{ user_id: string }>(
+      `SELECT user_id FROM connections WHERE connected_user_id = ?`,
+      [viewerId]
+    ),
     queryAll<{ recipient_id: string }>(
       `SELECT recipient_id FROM connection_requests WHERE sender_id = ? AND status = 'pending'`,
       [viewerId]
@@ -209,6 +216,7 @@ router.get('/profile/:targetId/follows', requireAuth, async (req: Request, res: 
   ]);
 
   const connMap = new Map(viewerConns.map((c) => [c.connected_user_id, c.id]));
+  const followerSet = new Set(viewerFollowers.map((f) => f.user_id));
   const pendingSet = new Set(viewerPending.map((p) => p.recipient_id));
 
   const enrich = (rows: any[]) =>
@@ -216,6 +224,7 @@ router.get('/profile/:targetId/follows', requireAuth, async (req: Request, res: 
       ...r,
       isSelf: r.id === viewerId,
       isConnected: connMap.has(r.id),
+      followsViewer: followerSet.has(r.id),
       connectionId: connMap.get(r.id) || null,
       hasPendingRequest: pendingSet.has(r.id),
     }));
@@ -224,6 +233,49 @@ router.get('/profile/:targetId/follows', requireAuth, async (req: Request, res: 
     followers: enrich(followerRows),
     following: enrich(followingRows),
   });
+});
+
+// Connect Back / Follow Back (only marks as Following once clicked)
+router.post('/follow-back', requireAuth, async (req: Request, res: Response) => {
+  const viewerId = req.user!.id;
+  const { targetUserId } = req.body as { targetUserId?: string };
+
+  if (!targetUserId || targetUserId === viewerId) {
+    res.status(400).json({ error: 'Valid targetUserId is required' });
+    return;
+  }
+
+  const existing = await queryOne<{ id: string }>(
+    `SELECT id FROM connections WHERE user_id = ? AND connected_user_id = ?`,
+    [viewerId, targetUserId]
+  );
+
+  if (!existing) {
+    await execute(
+      `INSERT OR IGNORE INTO connections (id, user_id, connected_user_id) VALUES (?, ?, ?)`,
+      [uuidv4(), viewerId, targetUserId]
+    );
+  }
+
+  await execute(
+    `UPDATE connection_requests SET status = 'accepted', responded_at = datetime('now')
+     WHERE sender_id = ? AND recipient_id = ? AND status = 'pending'`,
+    [targetUserId, viewerId]
+  );
+
+  await createNotification({
+    userId: targetUserId,
+    type: 'connection_accepted',
+    title: 'Connected Back',
+    message: `${req.user!.full_name} connected back with you on LinkWell`,
+    link: '/network?tab=profile',
+    metadata: { userId: viewerId },
+  });
+
+  emitToUser(viewerId, 'network:changed', { action: 'follow_back', targetUserId });
+  emitToUser(targetUserId, 'network:changed', { action: 'follow_back', userId: viewerId });
+
+  res.json({ message: 'Following', isConnected: true });
 });
 
 // Instagram-style user search & related users discovery

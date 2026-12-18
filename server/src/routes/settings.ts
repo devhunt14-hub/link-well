@@ -272,4 +272,68 @@ router.post('/notifications/read-all', requireAuth, async (req: Request, res: Re
   res.json({ message: 'All notifications marked as read' });
 });
 
+router.get('/push-vapid', (_req: Request, res: Response) => {
+  res.json({ publicKey: process.env.VAPID_PUBLIC_KEY || null });
+});
+
+router.post('/push-subscribe', requireAuth, async (req: Request, res: Response) => {
+  const userId = req.user!.id;
+  const { endpoint, keys, platform, userAgent } = req.body as {
+    endpoint?: string;
+    keys?: { p256dh?: string; auth?: string };
+    platform?: string;
+    userAgent?: string;
+  };
+
+  await execute(`
+    CREATE TABLE IF NOT EXISTS push_subscriptions (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL,
+      endpoint TEXT NOT NULL,
+      p256dh TEXT,
+      auth TEXT,
+      platform TEXT,
+      user_agent TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    )
+  `);
+
+  const resolvedEndpoint = endpoint || `local-browser-${platform || 'web'}-${userId}`;
+  const existing = await queryOne<{ id: string }>(
+    `SELECT id FROM push_subscriptions WHERE user_id = ? AND endpoint = ?`,
+    [userId, resolvedEndpoint]
+  );
+
+  if (existing) {
+    await execute(
+      `UPDATE push_subscriptions SET p256dh = ?, auth = ?, platform = ?, user_agent = ?, updated_at = datetime('now') WHERE id = ?`,
+      [keys?.p256dh || null, keys?.auth || null, platform || 'web', userAgent || null, existing.id]
+    );
+  } else {
+    await execute(
+      `INSERT INTO push_subscriptions (id, user_id, endpoint, p256dh, auth, platform, user_agent) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      [uuidv4(), userId, resolvedEndpoint, keys?.p256dh || null, keys?.auth || null, platform || 'web', userAgent || null]
+    );
+  }
+
+  await execute(
+    `UPDATE user_profiles SET notification_push = 1, notification_browser = 1, updated_at = datetime('now') WHERE user_id = ?`,
+    [userId]
+  );
+
+  res.json({ message: 'Push notifications enabled for this device' });
+});
+
+router.post('/push-test', requireAuth, async (req: Request, res: Response) => {
+  const userId = req.user!.id;
+  const id = uuidv4();
+  await execute(
+    `INSERT INTO notifications (id, user_id, type, title, message, link) VALUES (?, ?, 'system', ?, ?, ?)`,
+    [id, userId, 'LinkWell Push Active', 'Push notifications are enabled on this device.', '/settings']
+  );
+  emitToUser(userId, 'notifications:changed', { id, title: 'LinkWell Push Active' });
+  res.json({ message: 'Test push notification dispatched' });
+});
+
 export default router;

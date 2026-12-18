@@ -1,9 +1,10 @@
 import { FormEvent, useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Camera, Copy, Download, Save, Trash2 } from 'lucide-react';
+import { ArrowLeft, BellRing, Camera, Copy, Download, Save, Trash2 } from 'lucide-react';
 import { api } from '../lib/api';
 import { useAuthStore } from '../store/authStore';
 import { useNavigate } from 'react-router-dom';
+import { enableDevicePushNotifications, fileToCompressedDataUrl, getDevicePushInfo, showOsNotification } from '../lib/pushNotifications';
 
 export function SettingsPage() {
   const [tab, setTab] = useState<'account' | 'notifications' | 'alarms' | 'business' | 'privacy'>('account');
@@ -95,17 +96,43 @@ export function SettingsPage() {
 
   const handleAvatarUpload = async (file: File) => {
     setErrorMsg('');
-    const fd = new FormData();
-    fd.append('avatar', file);
+    setMsg('');
     try {
-      const res = await api<{ avatar_url: string }>('/settings/avatar', { method: 'POST', body: fd });
-      setAccount((a) => ({ ...a, avatar_url: res.avatar_url }));
-      await refetch();
-      setMsg('Profile photo updated!');
-    } catch (err: any) {
-      setErrorMsg(err.message || 'Failed to upload profile photo');
+      // Show instant local preview before saving
+      const previewUrl = await fileToCompressedDataUrl(file, 420);
+      setAccount((a) => ({ ...a, avatar_url: previewUrl }));
+      setMsg('Photo preview ready — click "Save Profile" to save your changes.');
+    } catch {
+      setErrorMsg('Could not preview selected image.');
     }
   };
+
+  const handleEnablePush = async () => {
+    setMsg('');
+    setErrorMsg('');
+    const result = await enableDevicePushNotifications();
+    if (result.ok) {
+      setNotif((n) => ({ ...n, notification_push: true, notification_browser: true }));
+      setMsg(result.message);
+      await refetch();
+    } else {
+      setErrorMsg(result.message);
+    }
+  };
+
+  const handleTestPush = async () => {
+    setMsg('');
+    setErrorMsg('');
+    try {
+      await api('/settings/push-test', { method: 'POST' });
+      await showOsNotification('LinkWell Test Notification', 'Push notifications are working on your device!', '/settings');
+      setMsg('Test push notification sent!');
+    } catch (err: any) {
+      setErrorMsg(err.message || 'Could not send test notification');
+    }
+  };
+
+  const pushInfo = getDevicePushInfo();
 
   const handleDeleteAccount = async () => {
     if (!confirm('Permanently delete your account and all data? This cannot be undone.')) return;
@@ -116,9 +143,19 @@ export function SettingsPage() {
 
   return (
     <div className="max-w-4xl mx-auto space-y-5">
-      <div>
-        <h1 className="text-2xl font-bold text-slate-900">Settings</h1>
-        <p className="text-sm text-slate-500">Manage account, notifications, smart alarms, business & privacy</p>
+      <div className="flex items-center gap-3">
+        <button
+          type="button"
+          onClick={() => navigate(-1)}
+          className="p-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 cursor-pointer"
+          aria-label="Go back"
+        >
+          <ArrowLeft className="h-4 w-4" />
+        </button>
+        <div>
+          <h1 className="text-2xl font-bold text-slate-900">Settings</h1>
+          <p className="text-sm text-slate-500">Manage account, notifications, smart alarms, business & privacy</p>
+        </div>
       </div>
 
       <div className="flex flex-wrap gap-2">
@@ -220,25 +257,64 @@ export function SettingsPage() {
       )}
 
       {tab === 'notifications' && (
-        <form onSubmit={(e) => saveSection(e, 'notifications', notif)} className="card p-6 space-y-3">
-          {[
-            { key: 'notification_email', label: 'Email Notifications' },
-            { key: 'notification_push', label: 'Push Notifications (FCM / Web Push)' },
-            { key: 'notification_browser', label: 'Browser Alarm Notifications' },
-            { key: 'followup_reminders', label: 'Follow-up Reminders' },
-          ].map((item) => (
-            <label key={item.key} className="flex items-center justify-between p-3 rounded-xl border border-slate-200 cursor-pointer">
-              <span className="text-sm font-medium">{item.label}</span>
-              <input
-                type="checkbox"
-                checked={(notif as any)[item.key]}
-                onChange={(e) => setNotif({ ...notif, [item.key]: e.target.checked })}
-                className="h-4 w-4 accent-blue-700"
-              />
-            </label>
-          ))}
-          <button type="submit" className="btn-primary px-5 py-2.5 text-sm inline-flex items-center gap-1.5 cursor-pointer"><Save className="h-4 w-4" /> Save Notifications</button>
-        </form>
+        <div className="space-y-4">
+          <div className="card p-5 space-y-3 border-2 border-blue-100">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                  <BellRing className="h-4 w-4 text-blue-700" /> Device Push Notifications ({pushInfo.platform})
+                </h2>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Works on Android, iPhone (Home Screen PWA), Mac, and Windows. Status:{' '}
+                  <strong className={pushInfo.permission === 'granted' ? 'text-emerald-700' : 'text-red-600'}>
+                    {pushInfo.permission === 'granted' ? 'Enabled' : pushInfo.permission}
+                  </strong>
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={handleEnablePush}
+                  className="btn-primary px-4 py-2 text-xs cursor-pointer"
+                >
+                  Enable Push on This Device
+                </button>
+                <button
+                  type="button"
+                  onClick={handleTestPush}
+                  className="px-4 py-2 rounded-xl border border-slate-200 hover:border-blue-300 text-xs font-semibold text-slate-700 cursor-pointer"
+                >
+                  Send Test Push
+                </button>
+              </div>
+            </div>
+            {pushInfo.isIOS && !pushInfo.isStandalone && (
+              <p className="text-xs text-blue-800 bg-blue-50 border border-blue-200 rounded-xl p-3">
+                iPhone/iPad tip: Tap the <strong>Share</strong> icon in Safari and select <strong>Add to Home Screen</strong>, then open LinkWell from your Home Screen to receive push notifications.
+              </p>
+            )}
+          </div>
+
+          <form onSubmit={(e) => saveSection(e, 'notifications', notif)} className="card p-6 space-y-3">
+            {[
+              { key: 'notification_email', label: 'Email Notifications' },
+              { key: 'notification_push', label: 'Push Notifications (Android, iPhone, Mac, Windows)' },
+              { key: 'notification_browser', label: 'Browser Alarm Notifications' },
+              { key: 'followup_reminders', label: 'Follow-up Reminders' },
+            ].map((item) => (
+              <label key={item.key} className="flex items-center justify-between p-3 rounded-xl border border-slate-200 cursor-pointer">
+                <span className="text-sm font-medium">{item.label}</span>
+                <input
+                  type="checkbox"
+                  checked={(notif as any)[item.key]}
+                  onChange={(e) => setNotif({ ...notif, [item.key]: e.target.checked })}
+                  className="h-4 w-4 accent-blue-700"
+                />
+              </label>
+            ))}
+            <button type="submit" className="btn-primary px-5 py-2.5 text-sm inline-flex items-center gap-1.5 cursor-pointer"><Save className="h-4 w-4" /> Save Notifications</button>
+          </form>
+        </div>
       )}
 
       {tab === 'alarms' && (

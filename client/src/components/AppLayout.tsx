@@ -1,7 +1,9 @@
-import { ReactNode, useState } from 'react';
-import { Link, NavLink, useNavigate } from 'react-router-dom';
+import { FormEvent, ReactNode, useEffect, useRef, useState } from 'react';
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Html5Qrcode } from 'html5-qrcode';
 import {
+  ArrowLeft,
   LayoutDashboard,
   Users,
   Network,
@@ -29,9 +31,12 @@ import {
   UserPlus,
   User,
   Check,
+  Upload,
+  CheckCircle2,
 } from 'lucide-react';
 import { useAuthStore } from '../store/authStore';
 import { api } from '../lib/api';
+import { showOsNotification } from '../lib/pushNotifications';
 
 const SIDEBAR_ITEMS = [
   { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
@@ -58,10 +63,49 @@ export function AppLayout({ children }: { children: ReactNode }) {
   const isConnected = useAuthStore((s) => s.isConnected);
   const logout = useAuthStore((s) => s.logout);
   const navigate = useNavigate();
+  const location = useLocation();
   const queryClient = useQueryClient();
   const [moreOpen, setMoreOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [reqOpen, setReqOpen] = useState(false);
+  const [addMenuOpen, setAddMenuOpen] = useState(false);
+  const [quickModal, setQuickModal] = useState<'contact' | 'qr' | 'quotation' | null>(null);
+  const [quickMsg, setQuickMsg] = useState('');
+  const [quickErr, setQuickErr] = useState('');
+
+  // Quick Add Contact form
+  const [qcForm, setQcForm] = useState({
+    full_name: '',
+    phone: '',
+    business_name: '',
+    services_required: '',
+    where_we_met: '',
+    followup_date: '',
+    meeting_notes: '',
+  });
+
+  // Quick Quotation form
+  const [qqForm, setQqForm] = useState({
+    customer_name: '',
+    business_name: '',
+    customer_phone: '',
+    item_name: '',
+    quantity: 1,
+    unit_price: 0,
+    tax_rate: 18,
+  });
+
+  // Quick QR Scanner state
+  const qrScannerRef = useRef<Html5Qrcode | null>(null);
+  const [qrResolved, setQrResolved] = useState<any>(null);
+  const [qrConnectedMsg, setQrConnectedMsg] = useState('');
+  const lastNotifIdRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (user && 'serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/sw.js').catch(() => {});
+    }
+  }, [user]);
 
   const { data: notifData } = useQuery({
     queryKey: ['notifications'],
@@ -87,6 +131,130 @@ export function AppLayout({ children }: { children: ReactNode }) {
   const notifications = notifData?.notifications || [];
   const unreadCount = notifications.filter((n) => !n.is_read).length;
   const receivedRequests = netData?.receivedRequests || [];
+
+  // Trigger OS-level push notification when a new unread notification arrives
+  useEffect(() => {
+    const latest = notifications[0];
+    if (!latest) return;
+    if (lastNotifIdRef.current === null) {
+      lastNotifIdRef.current = latest.id;
+      return;
+    }
+    if (latest.id !== lastNotifIdRef.current) {
+      lastNotifIdRef.current = latest.id;
+      if (!latest.is_read) {
+        void showOsNotification(latest.title || 'LinkWell', latest.message || '', latest.link || '/dashboard');
+      }
+    }
+  }, [notifications]);
+
+  // Auto-start rear camera when Quick QR modal is opened
+  useEffect(() => {
+    if (quickModal !== 'qr') return;
+    let cancelled = false;
+    setQrResolved(null);
+    setQrConnectedMsg('');
+    setQuickErr('');
+
+    const startQr = async () => {
+      try {
+        const html5Qr = new Html5Qrcode('quick-qr-reader');
+        qrScannerRef.current = html5Qr;
+        await html5Qr.start(
+          { facingMode: 'environment' },
+          { fps: 10, qrbox: { width: 220, height: 220 } },
+          async (decodedText) => {
+            await html5Qr.stop().catch(() => {});
+            try {
+              const res = await api<any>('/qr/scan-resolve', {
+                method: 'POST',
+                body: JSON.stringify({ qrValue: decodedText }),
+              });
+              if (!cancelled) setQrResolved(res);
+            } catch (err: any) {
+              if (!cancelled) setQuickErr(err.message || 'Invalid LinkWell QR code');
+            }
+          },
+          () => {}
+        );
+      } catch {
+        if (!cancelled) setQuickErr('Camera unavailable. Upload a QR image from your gallery instead.');
+      }
+    };
+
+    const t = window.setTimeout(() => void startQr(), 150);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(t);
+      if (qrScannerRef.current?.isScanning) {
+        void qrScannerRef.current.stop().catch(() => {});
+      }
+    };
+  }, [quickModal]);
+
+  const handleQuickContactSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    setQuickErr('');
+    try {
+      await api('/contacts', { method: 'POST', body: JSON.stringify(qcForm) });
+      queryClient.invalidateQueries({ queryKey: ['contacts'] });
+      queryClient.invalidateQueries({ queryKey: ['leads'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+      setQcForm({ full_name: '', phone: '', business_name: '', services_required: '', where_we_met: '', followup_date: '', meeting_notes: '' });
+      setQuickModal(null);
+      setQuickMsg('Contact added & synced to Leads!');
+      window.setTimeout(() => setQuickMsg(''), 3500);
+    } catch (err: any) {
+      setQuickErr(err.message || 'Could not save contact');
+    }
+  };
+
+  const handleQuickQuotationSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    setQuickErr('');
+    try {
+      await api('/quotations', {
+        method: 'POST',
+        body: JSON.stringify({
+          customer_name: qqForm.customer_name,
+          business_name: qqForm.business_name,
+          customer_phone: qqForm.customer_phone,
+          items: [
+            {
+              item_name: qqForm.item_name || 'Service',
+              quantity: Number(qqForm.quantity || 1),
+              unit_price: Number(qqForm.unit_price || 0),
+              tax_rate: Number(qqForm.tax_rate || 0),
+            },
+          ],
+        }),
+      });
+      queryClient.invalidateQueries({ queryKey: ['quotations'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+      setQqForm({ customer_name: '', business_name: '', customer_phone: '', item_name: '', quantity: 1, unit_price: 0, tax_rate: 18 });
+      setQuickModal(null);
+      setQuickMsg('Quotation created!');
+      window.setTimeout(() => setQuickMsg(''), 3500);
+    } catch (err: any) {
+      setQuickErr(err.message || 'Could not create quotation');
+    }
+  };
+
+  const handleQuickQrGallery = async (file: File) => {
+    setQuickErr('');
+    setQrResolved(null);
+    try {
+      const html5Qr = new Html5Qrcode('quick-qr-file');
+      const decoded = await html5Qr.scanFile(file, true);
+      const res = await api<any>('/qr/scan-resolve', {
+        method: 'POST',
+        body: JSON.stringify({ qrValue: decoded }),
+      });
+      setQrResolved(res);
+    } catch {
+      setQuickErr('No valid LinkWell QR code found in the selected image.');
+    }
+  };
 
   const handleLogout = async () => {
     await api('/auth/logout', { method: 'POST' }).catch(() => {});
@@ -165,6 +333,16 @@ export function AppLayout({ children }: { children: ReactNode }) {
         {/* Top Bar */}
         <header className="sticky top-0 z-20 h-14 bg-white/95 backdrop-blur border-b border-slate-200 px-3 sm:px-4 lg:px-7 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 lg:hidden">
+            {location.pathname !== '/dashboard' && (
+              <button
+                type="button"
+                onClick={() => navigate(-1)}
+                className="p-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer"
+                aria-label="Go back"
+              >
+                <ArrowLeft className="h-4 w-4" />
+              </button>
+            )}
             <Link to="/dashboard" className="flex items-center gap-2">
               <div className="h-7 w-7 rounded-lg bg-blue-700 border-2 border-red-600 text-white flex items-center justify-center font-bold text-xs">
                 L
@@ -174,6 +352,16 @@ export function AppLayout({ children }: { children: ReactNode }) {
           </div>
 
           <div className="hidden lg:flex items-center gap-2 text-xs font-medium">
+            {location.pathname !== '/dashboard' && (
+              <button
+                type="button"
+                onClick={() => navigate(-1)}
+                className="p-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer mr-1"
+                aria-label="Go back"
+              >
+                <ArrowLeft className="h-4 w-4" />
+              </button>
+            )}
             {isConnected ? (
               <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-blue-50 text-blue-700 border border-blue-200">
                 <Wifi className="h-3.5 w-3.5" /> Live Sync Active
@@ -186,6 +374,13 @@ export function AppLayout({ children }: { children: ReactNode }) {
           </div>
 
           <div className="flex items-center gap-1.5 sm:gap-2.5">
+            <button
+              type="button"
+              onClick={() => setAddMenuOpen((v) => !v)}
+              className="hidden lg:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-semibold transition cursor-pointer"
+            >
+              <Plus className="h-3.5 w-3.5" /> Add
+            </button>
             <button
               type="button"
               onClick={triggerTestAlarm}
@@ -351,7 +546,14 @@ export function AppLayout({ children }: { children: ReactNode }) {
         </header>
 
         {/* Page Body */}
-        <main className="flex-1 p-4 lg:p-8 max-w-7xl w-full mx-auto">{children}</main>
+        <main className="flex-1 p-4 lg:p-8 max-w-7xl w-full mx-auto">
+          {quickMsg && (
+            <div className="mb-4 p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold flex items-center gap-2 animate-fade-up">
+              <CheckCircle2 className="h-4 w-4 shrink-0" /> {quickMsg}
+            </div>
+          )}
+          {children}
+        </main>
       </div>
 
       {/* Mobile 5-Item Bottom Navigation: Home, Connection, Add, Message, Profile */}
@@ -380,15 +582,16 @@ export function AppLayout({ children }: { children: ReactNode }) {
           <span>Connection</span>
         </NavLink>
 
-        <NavLink
-          to="/contacts?add=1"
-          className="flex flex-col items-center justify-center -mt-4"
+        <button
+          type="button"
+          onClick={() => setAddMenuOpen((v) => !v)}
+          className="flex flex-col items-center justify-center -mt-4 cursor-pointer"
         >
-          <div className="h-12 w-12 rounded-2xl bg-red-600 text-white shadow-lg flex items-center justify-center">
+          <div className={`h-12 w-12 rounded-2xl bg-red-600 text-white shadow-lg flex items-center justify-center transition-transform duration-200 ${addMenuOpen ? 'rotate-45' : ''}`}>
             <Plus className="h-6 w-6" />
           </div>
           <span className="text-[10px] font-semibold text-red-600 mt-0.5">Add</span>
-        </NavLink>
+        </button>
 
         <NavLink
           to="/network?tab=messages"
@@ -414,6 +617,176 @@ export function AppLayout({ children }: { children: ReactNode }) {
           <span>Profile</span>
         </NavLink>
       </nav>
+
+      {/* 3-Option Smooth Add Menu (Add Contact, Scan QR, Quotation) */}
+      {addMenuOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-[1px] flex items-end lg:items-center justify-center p-4 pb-20 lg:pb-4"
+          onClick={() => setAddMenuOpen(false)}
+        >
+          <div
+            className="w-full max-w-sm bg-white rounded-3xl p-4 shadow-2xl border border-slate-200 space-y-2.5 animate-fade-up"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between px-1 pb-1 border-b border-slate-100">
+              <span className="text-xs font-bold uppercase tracking-wider text-slate-500">Quick Add</span>
+              <button type="button" onClick={() => setAddMenuOpen(false)} className="p-1 text-slate-400 hover:text-slate-600 cursor-pointer">
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                setAddMenuOpen(false);
+                setQuickErr('');
+                setQuickModal('contact');
+              }}
+              className="w-full p-3.5 rounded-2xl border border-slate-200 hover:border-blue-400 hover:bg-blue-50/50 flex items-center gap-3 text-left transition cursor-pointer"
+            >
+              <div className="h-10 w-10 rounded-xl bg-blue-700 text-white flex items-center justify-center shrink-0">
+                <UserPlus className="h-5 w-5" />
+              </div>
+              <div>
+                <p className="text-sm font-bold text-slate-900">Add Contact</p>
+                <p className="text-xs text-slate-500">Save contact & sync to Leads on this page</p>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setAddMenuOpen(false);
+                setQuickErr('');
+                setQuickModal('qr');
+              }}
+              className="w-full p-3.5 rounded-2xl border border-slate-200 hover:border-blue-400 hover:bg-blue-50/50 flex items-center gap-3 text-left transition cursor-pointer"
+            >
+              <div className="h-10 w-10 rounded-xl bg-red-600 text-white flex items-center justify-center shrink-0">
+                <ScanLine className="h-5 w-5" />
+              </div>
+              <div>
+                <p className="text-sm font-bold text-slate-900">Scan QR</p>
+                <p className="text-xs text-slate-500">Auto-open rear camera & connect instantly</p>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setAddMenuOpen(false);
+                setQuickErr('');
+                setQuickModal('quotation');
+              }}
+              className="w-full p-3.5 rounded-2xl border border-slate-200 hover:border-blue-400 hover:bg-blue-50/50 flex items-center gap-3 text-left transition cursor-pointer"
+            >
+              <div className="h-10 w-10 rounded-xl bg-blue-50 text-blue-700 border border-blue-200 flex items-center justify-center shrink-0">
+                <FileText className="h-5 w-5" />
+              </div>
+              <div>
+                <p className="text-sm font-bold text-slate-900">Quotation</p>
+                <p className="text-xs text-slate-500">Create a quick quotation without leaving</p>
+              </div>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* ON-PAGE QUICK ADD CONTACT MODAL */}
+      {quickModal === 'contact' && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4 overflow-y-auto">
+          <div className="card w-full max-w-md p-5 space-y-3.5 animate-fade-up">
+            <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+              <h3 className="font-bold text-base text-slate-900">Add Contact</h3>
+              <button type="button" onClick={() => setQuickModal(null)} className="p-1.5 rounded-xl bg-slate-100 cursor-pointer">
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            {quickErr && <p className="text-xs text-red-600 bg-red-50 p-2.5 rounded-xl">{quickErr}</p>}
+            <form onSubmit={handleQuickContactSubmit} className="space-y-3">
+              <input required placeholder="Full Name *" value={qcForm.full_name} onChange={(e) => setQcForm({ ...qcForm, full_name: e.target.value })} className="input-field" />
+              <input required placeholder="Phone Number *" value={qcForm.phone} onChange={(e) => setQcForm({ ...qcForm, phone: e.target.value })} className="input-field" />
+              <input placeholder="Business Name" value={qcForm.business_name} onChange={(e) => setQcForm({ ...qcForm, business_name: e.target.value })} className="input-field" />
+              <input placeholder="Requirement" value={qcForm.services_required} onChange={(e) => setQcForm({ ...qcForm, services_required: e.target.value })} className="input-field" />
+              <input placeholder="Where We Met" value={qcForm.where_we_met} onChange={(e) => setQcForm({ ...qcForm, where_we_met: e.target.value })} className="input-field" />
+              <input type="date" value={qcForm.followup_date} onChange={(e) => setQcForm({ ...qcForm, followup_date: e.target.value })} className="input-field" />
+              <textarea rows={2} placeholder="Notes" value={qcForm.meeting_notes} onChange={(e) => setQcForm({ ...qcForm, meeting_notes: e.target.value })} className="input-field" />
+              <button type="submit" className="btn-primary w-full py-2.5 text-xs cursor-pointer">Save Contact</button>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* ON-PAGE QUICK QR SCANNER MODAL */}
+      {quickModal === 'qr' && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4 overflow-y-auto">
+          <div className="card w-full max-w-md p-5 space-y-3.5 animate-fade-up">
+            <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+              <h3 className="font-bold text-base text-slate-900">Scan QR</h3>
+              <button type="button" onClick={() => setQuickModal(null)} className="p-1.5 rounded-xl bg-slate-100 cursor-pointer">
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div id="quick-qr-reader" className="w-full rounded-2xl overflow-hidden bg-slate-100 min-h-[240px]" />
+            <div id="quick-qr-file" className="hidden" />
+            <label className="w-full py-2.5 px-4 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 flex items-center justify-center gap-1.5 cursor-pointer">
+              <Upload className="h-4 w-4 text-blue-700" /> Upload QR Image
+              <input type="file" accept="image/*" className="hidden" onChange={(e) => e.target.files?.[0] && void handleQuickQrGallery(e.target.files[0])} />
+            </label>
+            {quickErr && <p className="text-xs text-red-600 bg-red-50 p-2.5 rounded-xl">{quickErr}</p>}
+            {qrResolved?.profile && (
+              <div className="p-4 rounded-2xl border-2 border-blue-600 bg-white space-y-2.5 animate-fade-up">
+                <p className="font-bold text-sm text-slate-900">{qrResolved.profile.name}</p>
+                <p className="text-xs text-blue-700">{qrResolved.profile.designation} • {qrResolved.profile.business_name}</p>
+                {qrConnectedMsg ? (
+                  <p className="text-xs font-semibold text-emerald-700">{qrConnectedMsg}</p>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await api('/network/requests', {
+                        method: 'POST',
+                        body: JSON.stringify({ recipientId: qrResolved.profile.user_id }),
+                      });
+                      setQrConnectedMsg('Connection request sent!');
+                    }}
+                    className="btn-primary w-full py-2 text-xs cursor-pointer"
+                  >
+                    Connect
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* ON-PAGE QUICK QUOTATION MODAL */}
+      {quickModal === 'quotation' && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4 overflow-y-auto">
+          <div className="card w-full max-w-md p-5 space-y-3.5 animate-fade-up">
+            <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+              <h3 className="font-bold text-base text-slate-900">Quick Quotation</h3>
+              <button type="button" onClick={() => setQuickModal(null)} className="p-1.5 rounded-xl bg-slate-100 cursor-pointer">
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            {quickErr && <p className="text-xs text-red-600 bg-red-50 p-2.5 rounded-xl">{quickErr}</p>}
+            <form onSubmit={handleQuickQuotationSubmit} className="space-y-3">
+              <input required placeholder="Customer Name *" value={qqForm.customer_name} onChange={(e) => setQqForm({ ...qqForm, customer_name: e.target.value })} className="input-field" />
+              <input placeholder="Business Name" value={qqForm.business_name} onChange={(e) => setQqForm({ ...qqForm, business_name: e.target.value })} className="input-field" />
+              <input placeholder="Phone Number" value={qqForm.customer_phone} onChange={(e) => setQqForm({ ...qqForm, customer_phone: e.target.value })} className="input-field" />
+              <input required placeholder="Service / Product Item *" value={qqForm.item_name} onChange={(e) => setQqForm({ ...qqForm, item_name: e.target.value })} className="input-field" />
+              <div className="grid grid-cols-3 gap-2">
+                <input type="number" min={1} placeholder="Qty" value={qqForm.quantity} onChange={(e) => setQqForm({ ...qqForm, quantity: Number(e.target.value) })} className="input-field" />
+                <input type="number" min={0} placeholder="Price" value={qqForm.unit_price} onChange={(e) => setQqForm({ ...qqForm, unit_price: Number(e.target.value) })} className="input-field" />
+                <input type="number" min={0} placeholder="GST %" value={qqForm.tax_rate} onChange={(e) => setQqForm({ ...qqForm, tax_rate: Number(e.target.value) })} className="input-field" />
+              </div>
+              <button type="submit" className="btn-primary w-full py-2.5 text-xs cursor-pointer">Create Quotation</button>
+            </form>
+          </div>
+        </div>
+      )}
 
       {/* More Modules Drawer (opened from Header) */}
       {moreOpen && (
