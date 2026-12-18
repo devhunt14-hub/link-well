@@ -4,51 +4,117 @@ import { api } from '../lib/api';
 import { useAuthStore } from '../store/authStore';
 import { ArrowRight, BellRing, Eye, EyeOff, Lock, Mail, Phone, QrCode, TrendingUp, User } from 'lucide-react';
 
+const SHOWCASE_CARDS = [
+  {
+    id: 'leads',
+    badge: 'LEADS',
+    subtitle: 'Sales Pipeline',
+    title: 'New Lead → Won',
+    desc: 'Convert contacts into customers',
+    footer: 'Tap for next • 1 / 3',
+    icon: TrendingUp,
+  },
+  {
+    id: 'qr',
+    badge: 'SMART QR',
+    subtitle: 'Instant Connect',
+    title: 'Digital Card',
+    desc: 'Scan & save contacts in 1 tap',
+    footer: 'Tap for next • 2 / 3',
+    icon: QrCode,
+  },
+  {
+    id: 'alarms',
+    badge: 'ALARM',
+    subtitle: '10:00 AM Reminder',
+    title: 'Meeting Alerts',
+    desc: 'Snooze & never miss a follow-up',
+    footer: 'Tap for next • 3 / 3',
+    icon: BellRing,
+  },
+];
+
 function ShowcaseCollage({ compact = false }: { compact?: boolean }) {
+  const [activeIndex, setActiveIndex] = useState(0);
+
+  const handleCardClick = (idx: number) => {
+    if (idx === activeIndex) {
+      setActiveIndex((prev) => (prev + 1) % SHOWCASE_CARDS.length);
+    } else {
+      setActiveIndex(idx);
+    }
+  };
+
   return (
-    <div
-      className={`relative flex items-center justify-center mx-auto animate-fade-up-d2 ${
-        compact ? 'h-48 w-64 scale-90' : 'h-64 w-80'
-      }`}
-    >
-      {/* Left Tilted Card: Smart QR */}
-      <div className="absolute left-1 top-5 w-36 h-48 sm:w-40 sm:h-52 rounded-3xl bg-white border border-slate-200 shadow-lg p-3.5 -rotate-12 flex flex-col justify-between transition-transform hover:-rotate-6">
-        <div className="h-8 w-8 rounded-xl bg-red-50 text-red-600 flex items-center justify-center">
-          <QrCode className="h-4 w-4" />
-        </div>
-        <div className="text-left">
-          <p className="text-[10px] font-bold uppercase text-red-600">Smart QR</p>
-          <p className="text-xs font-bold text-slate-900 mt-0.5">Instant Connect</p>
-          <p className="text-[10px] text-slate-500">Scan & save in 1 tap</p>
-        </div>
+    <div className="flex flex-col items-center gap-2.5 animate-fade-up-d2 select-none">
+      <div
+        className={`relative flex items-center justify-center mx-auto ${
+          compact ? 'h-48 w-64 scale-90' : 'h-64 w-80'
+        }`}
+      >
+        {SHOWCASE_CARDS.map((card, idx) => {
+          const offset = (idx - activeIndex + SHOWCASE_CARDS.length) % SHOWCASE_CARDS.length;
+          const isCenter = offset === 0;
+          const isRight = offset === 1;
+          const Icon = card.icon;
+
+          const positionClasses = isCenter
+            ? 'z-20 translate-x-0 translate-y-0 rotate-0 scale-100 bg-gradient-to-b from-blue-700 to-blue-900 text-white shadow-2xl shadow-blue-900/25 border-transparent'
+            : isRight
+            ? 'z-10 translate-x-16 sm:translate-x-20 translate-y-3 rotate-12 scale-90 bg-white text-slate-900 border-slate-200 shadow-lg hover:rotate-6'
+            : 'z-10 -translate-x-16 sm:-translate-x-20 translate-y-3 -rotate-12 scale-90 bg-white text-slate-900 border-slate-200 shadow-lg hover:-rotate-6';
+
+          return (
+            <button
+              key={card.id}
+              type="button"
+              onClick={() => handleCardClick(idx)}
+              className={`absolute w-40 h-52 sm:w-44 sm:h-56 rounded-3xl border p-4 flex flex-col justify-between text-left cursor-pointer transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${positionClasses}`}
+            >
+              <div className="flex items-center justify-between w-full">
+                <span
+                  className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                    isCenter ? 'bg-red-600 text-white' : 'bg-blue-50 text-blue-700'
+                  }`}
+                >
+                  {card.badge}
+                </span>
+                <Icon className={`h-4 w-4 ${isCenter ? 'text-blue-100' : 'text-red-600'}`} />
+              </div>
+
+              <div className="space-y-0.5">
+                <p className={`text-[10px] font-semibold ${isCenter ? 'text-blue-200' : 'text-slate-400'}`}>
+                  {card.subtitle}
+                </p>
+                <p className="text-sm font-extrabold leading-snug">{card.title}</p>
+                <p className={`text-[10px] ${isCenter ? 'text-blue-100' : 'text-slate-500'}`}>{card.desc}</p>
+              </div>
+
+              <div
+                className={`py-1.5 px-2 rounded-xl text-[10px] font-bold text-center ${
+                  isCenter ? 'bg-white/15 text-white' : 'bg-slate-100 text-slate-600'
+                }`}
+              >
+                {card.footer}
+              </div>
+            </button>
+          );
+        })}
       </div>
 
-      {/* Right Tilted Card: Lead Pipeline */}
-      <div className="absolute right-1 top-5 w-36 h-48 sm:w-40 sm:h-52 rounded-3xl bg-white border border-slate-200 shadow-lg p-3.5 rotate-12 flex flex-col justify-between transition-transform hover:rotate-6">
-        <div className="h-8 w-8 rounded-xl bg-blue-50 text-blue-700 flex items-center justify-center ml-auto">
-          <TrendingUp className="h-4 w-4" />
-        </div>
-        <div className="text-left">
-          <p className="text-[10px] font-bold uppercase text-blue-700">CRM Pipeline</p>
-          <p className="text-xs font-bold text-slate-900 mt-0.5">Quote to Invoice</p>
-          <p className="text-[10px] text-slate-500">Convert deals faster</p>
-        </div>
-      </div>
-
-      {/* Center Front Card: Meeting Alarm */}
-      <div className="relative z-10 w-40 h-52 sm:w-44 sm:h-56 rounded-3xl bg-gradient-to-b from-blue-700 to-blue-900 text-white shadow-2xl shadow-blue-900/25 p-4 flex flex-col justify-between animate-float-slow">
-        <div className="flex items-center justify-between">
-          <span className="px-2 py-0.5 rounded-full bg-red-600 text-[10px] font-bold uppercase">Live</span>
-          <BellRing className="h-4 w-4 text-blue-100" />
-        </div>
-        <div className="text-left space-y-0.5">
-          <p className="text-[10px] text-blue-200 font-medium">10:00 AM Meeting</p>
-          <p className="text-sm font-extrabold leading-snug">Rajesh Textiles</p>
-          <p className="text-[10px] text-blue-100">Ecommerce Proposal</p>
-        </div>
-        <div className="py-1.5 rounded-xl bg-white/15 text-[10px] font-bold text-center">
-          Snooze • Dismiss
-        </div>
+      {/* Interactive Carousel Dots */}
+      <div className="flex items-center gap-1.5">
+        {SHOWCASE_CARDS.map((card, idx) => (
+          <button
+            key={card.id}
+            type="button"
+            aria-label={`Show ${card.badge}`}
+            onClick={() => setActiveIndex(idx)}
+            className={`h-1.5 rounded-full transition-all duration-300 cursor-pointer ${
+              idx === activeIndex ? 'w-5 bg-gradient-to-r from-red-600 to-blue-700' : 'w-1.5 bg-slate-300 hover:bg-slate-400'
+            }`}
+          />
+        ))}
       </div>
     </div>
   );
