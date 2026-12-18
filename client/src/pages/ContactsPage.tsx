@@ -66,7 +66,7 @@ export function ContactsPage() {
     meeting_date: '',
     meeting_notes: '',
     followup_date: '',
-    followup_time: '10:00',
+    followup_time: '',
     category: 'General',
     source: 'manual' as 'manual' | 'ocr',
   });

@@ -82,7 +82,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
     services_required: '',
     where_we_met: '',
     followup_date: '',
-    followup_time: '10:00',
+    followup_time: '',
     meeting_notes: '',
   });
 
@@ -259,7 +259,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
       queryClient.invalidateQueries({ queryKey: ['followups'] });
       queryClient.invalidateQueries({ queryKey: ['meetings'] });
       queryClient.invalidateQueries({ queryKey: ['dashboard'] });
-      setQcForm({ full_name: '', phone: '', business_name: '', services_required: '', where_we_met: '', followup_date: '', followup_time: '10:00', meeting_notes: '' });
+      setQcForm({ full_name: '', phone: '', business_name: '', services_required: '', where_we_met: '', followup_date: '', followup_time: '', meeting_notes: '' });
       setQcOcrPreview(null);
       setQuickModal(null);
       setQuickMsg('Contact added & synced to Leads!');
