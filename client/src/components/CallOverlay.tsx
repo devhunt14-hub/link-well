@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Mic, MicOff, Phone, PhoneOff, Volume1, Volume2 } from 'lucide-react';
 import { api } from '../lib/api';
 import { useAuthStore } from '../store/authStore';
-import { startAlarmSound, stopAlarmSound } from '../lib/alarmAudio';
+import { startAlarmSound, startRingbackSound, stopAlarmSound, stopRingbackSound } from '../lib/alarmAudio';
 import { showOsNotification } from '../lib/pushNotifications';
 
 interface CallTarget {
@@ -24,7 +24,7 @@ export function startInAppCall(target: CallTarget) {
 
 export function CallOverlay() {
   const user = useAuthStore((s) => s.user);
-  const [callState, setCallState] = useState<'idle' | 'calling' | 'incoming' | 'active'>('idle');
+  const [callState, setCallState] = useState<'idle' | 'calling' | 'incoming' | 'active' | 'declined'>('idle');
   const [callId, setCallId] = useState<string | null>(null);
   const [peerInfo, setPeerInfo] = useState<{ name: string; avatar?: string | null }>({ name: '' });
   const [muted, setMuted] = useState(false);
@@ -43,6 +43,7 @@ export function CallOverlay() {
 
   const stopRingAndVibrate = () => {
     stopAlarmSound();
+    stopRingbackSound();
     if (vibrateIntervalRef.current !== null) {
       window.clearInterval(vibrateIntervalRef.current);
       vibrateIntervalRef.current = null;
@@ -120,9 +121,11 @@ export function CallOverlay() {
     }
   };
 
-  // Ring & vibrate + background push notification on incoming call
+  // Ring & vibrate + background push notification on incoming/outgoing call + 90s (1.5 min) auto-end
   useEffect(() => {
-    if (callState === 'incoming') {
+    if (callState === 'calling') {
+      startRingbackSound();
+    } else if (callState === 'incoming') {
       startAlarmSound();
       if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
         navigator.vibrate([500, 300, 500, 300, 500]);
@@ -144,7 +147,18 @@ export function CallOverlay() {
     } else {
       stopRingAndVibrate();
     }
-    return () => stopRingAndVibrate();
+
+    let autoEndTimer: number | null = null;
+    if (callState === 'calling' || callState === 'incoming') {
+      autoEndTimer = window.setTimeout(() => {
+        void endCall('ended');
+      }, 90_000); // 1.30 mins (90 seconds)
+    }
+
+    return () => {
+      stopRingAndVibrate();
+      if (autoEndTimer !== null) window.clearTimeout(autoEndTimer);
+    };
   }, [callState, callId, peerInfo.name]);
 
   // Outgoing call trigger from chat header
@@ -258,10 +272,17 @@ export function CallOverlay() {
       try {
         const res = await api<{ call: any }>(`/network/calls/${callId}`);
         const c = res.call;
-        if (!c || c.status === 'ended' || c.status === 'rejected') {
+        if (!c || c.status === 'ended') {
           cleanupMedia();
           setCallState('idle');
           setCallId(null);
+          return;
+        }
+        if (c.status === 'rejected') {
+          cleanupMedia();
+          setCallId(null);
+          setCallState('declined');
+          window.setTimeout(() => setCallState('idle'), 2200);
           return;
         }
 
@@ -383,18 +404,26 @@ export function CallOverlay() {
 
         <div className="space-y-1">
           <h3 className="text-lg font-bold text-slate-900">{peerInfo.name}</h3>
-          <p className="text-xs font-semibold text-blue-700">
+          <p className={`text-xs font-semibold ${callState === 'declined' ? 'text-red-600' : 'text-blue-700'}`}>
             {callState === 'calling'
-              ? 'Calling...'
+              ? 'Ringing...'
               : callState === 'incoming'
               ? 'Incoming Voice Call...'
+              : callState === 'declined'
+              ? 'Call Declined'
               : `Connected • ${formatDuration(seconds)}`}
           </p>
         </div>
 
         {callError && <p className="text-xs text-red-600 bg-red-50 p-2 rounded-xl">{callError}</p>}
 
-        {callState === 'incoming' ? (
+        {callState === 'declined' ? (
+          <div className="pt-2">
+            <span className="inline-block px-4 py-2 rounded-full bg-red-50 text-red-600 text-xs font-bold">
+              Declined
+            </span>
+          </div>
+        ) : callState === 'incoming' ? (
           <div className="flex items-center justify-center gap-4 pt-2">
             <button
               type="button"

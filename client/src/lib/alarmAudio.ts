@@ -45,3 +45,49 @@ export function stopAlarmSound() {
     ringInterval = null;
   }
 }
+
+let ringbackInterval: number | null = null;
+
+function playRingbackPulse() {
+  try {
+    const AudioContextClass = window.AudioContext || (window as any).webkitAudioContext;
+    if (!AudioContextClass) return;
+    if (!audioCtx) {
+      audioCtx = new AudioContextClass();
+    }
+    if (audioCtx.state === 'suspended') {
+      void audioCtx.resume();
+    }
+    const now = audioCtx.currentTime;
+    [440, 480].forEach((freq) => {
+      if (!audioCtx) return;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, now);
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.exponentialRampToValueAtTime(0.08, now + 0.05);
+      gain.gain.setValueAtTime(0.08, now + 0.9);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 1.1);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 1.15);
+    });
+  } catch {
+    // Ignore autoplay restrictions
+  }
+}
+
+export function startRingbackSound() {
+  stopRingbackSound();
+  playRingbackPulse();
+  ringbackInterval = window.setInterval(playRingbackPulse, 3000);
+}
+
+export function stopRingbackSound() {
+  if (ringbackInterval !== null) {
+    clearInterval(ringbackInterval);
+    ringbackInterval = null;
+  }
+}
