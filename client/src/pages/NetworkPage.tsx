@@ -2,10 +2,13 @@ import { FormEvent, useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  Briefcase,
   CalendarPlus,
   Check,
   Clock,
+  Grid3X3,
   Image as ImageIcon,
+  Lock,
   MessageCircle,
   MessageSquare,
   Mic,
@@ -14,8 +17,10 @@ import {
   Search,
   Send,
   Settings as SettingsIcon,
+  Share2,
   Square,
   TrendingUp,
+  UserCheck,
   UserMinus,
   UserPlus,
   Users,
@@ -77,6 +82,9 @@ export function NetworkPage() {
     fullName?: string;
   } | null>(null);
   const [viewingProfileId, setViewingProfileId] = useState<string | null>(null);
+  const [profileSubTab, setProfileSubTab] = useState<'connections' | 'followers' | 'following' | 'business'>('connections');
+  const [followsModal, setFollowsModal] = useState<{ targetId: string; title: string; tab: 'followers' | 'following' } | null>(null);
+  const [followsSearch, setFollowsSearch] = useState('');
 
   const [activeChat, setActiveChat] = useState<any>(null);
   const [inviteModalUser, setInviteModalUser] = useState<any>(null);
@@ -172,6 +180,18 @@ export function NetworkPage() {
     enabled: Boolean(viewingProfileId),
   });
 
+  const { data: myFollowsData, isLoading: loadingMyFollows } = useQuery({
+    queryKey: ['network-follows', 'me'],
+    queryFn: () => api<{ followers: any[]; following: any[] }>('/network/profile/me/follows'),
+    enabled: tab === 'profile',
+  });
+
+  const { data: modalFollowsData, isLoading: loadingModalFollows } = useQuery({
+    queryKey: ['network-follows', followsModal?.targetId],
+    queryFn: () => api<{ followers: any[]; following: any[] }>(`/network/profile/${followsModal!.targetId}/follows`),
+    enabled: Boolean(followsModal?.targetId),
+  });
+
   const { data: eventsData } = useQuery({
     queryKey: ['events'],
     queryFn: () => api<{ events: any[] }>('/events'),
@@ -205,6 +225,7 @@ export function NetworkPage() {
       queryClient.invalidateQueries({ queryKey: ['user-search'] });
       queryClient.invalidateQueries({ queryKey: ['network'] });
       queryClient.invalidateQueries({ queryKey: ['network-profile'] });
+      queryClient.invalidateQueries({ queryKey: ['network-follows'] });
     },
   });
 
@@ -217,6 +238,7 @@ export function NetworkPage() {
       queryClient.invalidateQueries({ queryKey: ['user-search'] });
       queryClient.invalidateQueries({ queryKey: ['network-conversations'] });
       queryClient.invalidateQueries({ queryKey: ['network-profile'] });
+      queryClient.invalidateQueries({ queryKey: ['network-follows'] });
     },
   });
 
@@ -715,151 +737,456 @@ export function NetworkPage() {
         </div>
       )}
 
-      {/* TAB 3: PROFILE (Instagram-style Profile: Name, ID, Bio, Followers/Connections, Following) */}
+      {/* TAB 3: PROFILE (Instagram-style Profile Layout) */}
       {tab === 'profile' && (
-        <div className="space-y-5">
+        <div className="space-y-4">
           {loadingMyProfile ? (
             <div className="card p-6 text-sm text-slate-500">Loading profile...</div>
           ) : (
-            <div className="card p-5 sm:p-6 space-y-5">
-              <div className="flex flex-col sm:flex-row sm:items-center gap-5">
-                <Avatar
-                  name={myProfileData?.profile?.full_name || user?.full_name}
-                  url={myProfileData?.profile?.avatar_url}
-                  ring
-                  size="lg"
-                />
+            (() => {
+              const p = myProfileData?.profile || {};
+              const displayName = p.full_name || user?.full_name || 'Member';
+              const displayUsername = p.username || user?.username || 'member';
+              const displayCode = p.user_code || user?.user_code || '';
+              const followersList = myFollowsData?.followers || [];
+              const followingList = myFollowsData?.following || [];
 
-                <div className="flex-1 space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                      <h1 className="text-xl font-bold text-slate-900">
-                        {myProfileData?.profile?.full_name || user?.full_name}
-                      </h1>
-                      <p className="text-xs font-semibold text-blue-700">
-                        @{myProfileData?.profile?.username || user?.username || 'member'} • ID:{' '}
-                        <span className="text-slate-700">{myProfileData?.profile?.user_code || user?.user_code}</span>
-                      </p>
+              return (
+                <div className="card overflow-hidden">
+                  {/* Top Instagram-style Username Bar */}
+                  <div className="px-4 sm:px-6 py-3 border-b border-slate-100 flex items-center justify-between">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <Lock className="h-3.5 w-3.5 text-slate-500 shrink-0" />
+                      <span className="font-extrabold text-base text-slate-900 truncate">{displayUsername}</span>
+                      <span className="h-2 w-2 rounded-full bg-red-600 shrink-0" />
+                      {displayCode && (
+                        <span className="ml-1.5 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200 shrink-0">
+                          {displayCode}
+                        </span>
+                      )}
                     </div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-1.5">
                       <button
                         type="button"
-                        onClick={() => navigate('/settings')}
-                        className="px-3 py-1.5 rounded-xl border border-slate-200 hover:border-blue-300 text-xs font-semibold text-slate-700 flex items-center gap-1.5 cursor-pointer"
+                        onClick={() => navigate('/contacts?add=1')}
+                        className="p-2 rounded-xl hover:bg-slate-100 text-slate-700 cursor-pointer"
+                        title="Add Contact"
                       >
-                        <SettingsIcon className="h-3.5 w-3.5" /> Edit Profile
+                        <Plus className="h-5 w-5" />
                       </button>
                       <button
                         type="button"
                         onClick={() => navigate('/my-qr')}
-                        className="btn-primary px-3 py-1.5 text-xs flex items-center gap-1.5 cursor-pointer"
+                        className="p-2 rounded-xl hover:bg-slate-100 text-slate-700 cursor-pointer"
+                        title="Share QR Profile"
                       >
-                        <QrCode className="h-3.5 w-3.5" /> My QR
+                        <QrCode className="h-5 w-5 text-blue-700" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => navigate('/settings')}
+                        className="p-2 rounded-xl hover:bg-slate-100 text-slate-700 cursor-pointer"
+                        title="Settings"
+                      >
+                        <SettingsIcon className="h-5 w-5" />
                       </button>
                     </div>
                   </div>
 
-                  {/* Instagram-style stats: Connections (Followers) & Following */}
-                  <div className="flex items-center gap-6 pt-1">
-                    <div>
-                      <p className="text-lg font-extrabold text-slate-900">
-                        {myProfileData?.profile?.followersCount ?? connections.length}
-                      </p>
-                      <p className="text-xs text-slate-500">Connections (Followers)</p>
+                  {/* Profile Header: Avatar + Name + 3-column Stats */}
+                  <div className="p-4 sm:p-6 space-y-4">
+                    <div className="flex items-center gap-4 sm:gap-7">
+                      <div className="relative shrink-0">
+                        <Avatar name={displayName} url={p.avatar_url} ring size="lg" />
+                        <button
+                          type="button"
+                          onClick={() => navigate('/settings')}
+                          className="absolute -bottom-0.5 -right-0.5 h-6 w-6 rounded-full bg-blue-700 text-white border-2 border-white flex items-center justify-center shadow-sm cursor-pointer"
+                          title="Update profile photo"
+                        >
+                          <Plus className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+
+                      <div className="flex-1 min-w-0 space-y-2.5">
+                        <h1 className="text-base sm:text-lg font-bold text-slate-900 truncate">{displayName}</h1>
+                        <div className="grid grid-cols-3 gap-2 text-left">
+                          <button
+                            type="button"
+                            onClick={() => setProfileSubTab('connections')}
+                            className="cursor-pointer group"
+                          >
+                            <p className="text-base sm:text-lg font-extrabold text-slate-900 group-hover:text-blue-700">
+                              {connections.length}
+                            </p>
+                            <p className="text-[11px] sm:text-xs text-slate-500">connections</p>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setFollowsSearch('');
+                              setFollowsModal({ targetId: 'me', title: displayUsername, tab: 'followers' });
+                            }}
+                            className="cursor-pointer group"
+                          >
+                            <p className="text-base sm:text-lg font-extrabold text-slate-900 group-hover:text-blue-700">
+                              {p.followersCount ?? followersList.length}
+                            </p>
+                            <p className="text-[11px] sm:text-xs text-slate-500">followers</p>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setFollowsSearch('');
+                              setFollowsModal({ targetId: 'me', title: displayUsername, tab: 'following' });
+                            }}
+                            className="cursor-pointer group"
+                          >
+                            <p className="text-base sm:text-lg font-extrabold text-slate-900 group-hover:text-blue-700">
+                              {p.followingCount ?? followingList.length}
+                            </p>
+                            <p className="text-[11px] sm:text-xs text-slate-500">following</p>
+                          </button>
+                        </div>
+                      </div>
                     </div>
-                    <div>
-                      <p className="text-lg font-extrabold text-slate-900">
-                        {myProfileData?.profile?.followingCount ?? 0}
+
+                    {/* Bio & Pills */}
+                    <div className="space-y-2">
+                      <p className="text-xs sm:text-sm text-slate-700 leading-relaxed">
+                        {p.bio || 'Add a bio in Edit profile to share what you do.'}
                       </p>
-                      <p className="text-xs text-slate-500">Following</p>
+                      <div className="flex flex-wrap gap-1.5">
+                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-100 text-slate-800 text-[11px] font-semibold">
+                          @{displayUsername}
+                        </span>
+                        {(p.designation || p.business_name) && (
+                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-blue-50 text-blue-800 text-[11px] font-semibold">
+                            {p.designation}
+                            {p.business_name ? ` • ${p.business_name}` : ''}
+                          </span>
+                        )}
+                        {p.city && (
+                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-red-50 text-red-700 text-[11px] font-semibold">
+                            {p.city}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Instagram 3-Button Action Row */}
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => navigate('/settings')}
+                        className="flex-1 py-2 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-900 text-xs font-bold cursor-pointer transition"
+                      >
+                        Edit profile
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => navigate('/my-qr')}
+                        className="flex-1 py-2 px-3 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition"
+                      >
+                        <Share2 className="h-3.5 w-3.5" /> Share profile
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setTab('search')}
+                        className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-900 cursor-pointer transition"
+                        title="Discover people"
+                      >
+                        <UserPlus className="h-4 w-4" />
+                      </button>
+                    </div>
+
+                    {/* Story Highlights / Quick Shortcuts Row */}
+                    <div className="flex items-center gap-4 overflow-x-auto pb-1 pt-1">
+                      {[
+                        { label: 'New', icon: Plus, action: () => navigate('/contacts?add=1'), active: false },
+                        { label: 'Scan QR', icon: QrCode, action: () => navigate('/qr-scanner'), active: true },
+                        { label: 'My QR', icon: Share2, action: () => navigate('/my-qr'), active: true },
+                        { label: 'Leads', icon: TrendingUp, action: () => navigate('/leads'), active: true },
+                        { label: 'Events', icon: CalendarPlus, action: () => setTab('invites'), active: true },
+                      ].map((item) => {
+                        const Icon = item.icon;
+                        return (
+                          <button
+                            key={item.label}
+                            type="button"
+                            onClick={item.action}
+                            className="flex flex-col items-center gap-1.5 shrink-0 cursor-pointer group"
+                          >
+                            <div
+                              className={`h-14 w-14 rounded-full flex items-center justify-center transition ${
+                                item.active
+                                  ? 'border-2 border-red-600 bg-blue-50 text-blue-700 group-hover:bg-blue-100'
+                                  : 'border-2 border-slate-300 bg-white text-slate-700 group-hover:border-blue-600'
+                              }`}
+                            >
+                              <Icon className="h-5 w-5" />
+                            </div>
+                            <span className="text-[11px] font-medium text-slate-700">{item.label}</span>
+                          </button>
+                        );
+                      })}
                     </div>
                   </div>
 
-                  {/* Bio & Business Details */}
-                  <div className="space-y-1 text-xs text-slate-700">
-                    {(myProfileData?.profile?.designation || myProfileData?.profile?.business_name) && (
-                      <p className="font-semibold text-slate-800">
-                        {myProfileData?.profile?.designation}
-                        {myProfileData?.profile?.business_name ? ` at ${myProfileData.profile.business_name}` : ''}
-                      </p>
+                  {/* Instagram Icon Tab Bar */}
+                  <div className="grid grid-cols-4 border-t border-slate-200">
+                    {[
+                      { key: 'connections', icon: Grid3X3, label: 'Connections' },
+                      { key: 'followers', icon: Users, label: 'Followers' },
+                      { key: 'following', icon: UserCheck, label: 'Following' },
+                      { key: 'business', icon: Briefcase, label: 'Business' },
+                    ].map((t) => {
+                      const Icon = t.icon;
+                      const active = profileSubTab === t.key;
+                      return (
+                        <button
+                          key={t.key}
+                          type="button"
+                          onClick={() => setProfileSubTab(t.key as any)}
+                          className={`py-3 flex flex-col items-center justify-center gap-1 border-b-2 transition cursor-pointer ${
+                            active
+                              ? 'border-blue-700 text-blue-700 bg-blue-50/40'
+                              : 'border-transparent text-slate-400 hover:text-slate-700'
+                          }`}
+                          title={t.label}
+                        >
+                          <Icon className="h-4 w-4" />
+                          <span className="text-[10px] font-semibold">{t.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {/* Sub-Tab Content */}
+                  <div className="p-4 sm:p-5 bg-slate-50/60">
+                    {profileSubTab === 'connections' && (
+                      connections.length === 0 ? (
+                        <div className="py-8 text-center space-y-2">
+                          <Users className="h-8 w-8 text-slate-300 mx-auto" />
+                          <p className="text-sm font-semibold text-slate-700">No connections yet</p>
+                          <p className="text-xs text-slate-500">
+                            Search people in Connection or scan a QR code to build your network.
+                          </p>
+                        </div>
+                      ) : (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
+                          {connections.map((c) => (
+                            <div key={c.id} className="p-3.5 rounded-2xl border border-slate-200 bg-white space-y-3">
+                              <div className="flex items-start justify-between gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => setViewingProfileId(c.connected_user_id)}
+                                  className="flex items-center gap-2.5 min-w-0 text-left cursor-pointer"
+                                >
+                                  <Avatar name={c.full_name} url={c.avatar_url} ring size="sm" />
+                                  <div className="min-w-0">
+                                    <h3 className="font-bold text-xs text-slate-900 truncate">{c.full_name}</h3>
+                                    <p className="text-[11px] text-blue-700 font-semibold truncate">
+                                      @{c.username || 'member'}
+                                    </p>
+                                    <p className="text-[10px] text-slate-500 truncate">
+                                      {c.business_name || c.designation}
+                                    </p>
+                                  </div>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setConfirmRemove({
+                                      connectionId: c.id,
+                                      username: c.username,
+                                      fullName: c.full_name,
+                                    })
+                                  }
+                                  className="p-1 text-slate-400 hover:text-red-600 cursor-pointer"
+                                  title="Remove connection"
+                                >
+                                  <UserMinus className="h-3.5 w-3.5" />
+                                </button>
+                              </div>
+
+                              <div className="grid grid-cols-3 gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => openChatWith(c)}
+                                  className="btn-primary py-1.5 text-[11px] flex items-center justify-center gap-1 cursor-pointer"
+                                >
+                                  <MessageSquare className="h-3 w-3" /> Chat
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setInviteModalUser(c)}
+                                  className="py-1.5 rounded-xl border border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100 text-[11px] font-semibold flex items-center justify-center gap-1 cursor-pointer"
+                                >
+                                  <CalendarPlus className="h-3 w-3" /> Invite
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => convertConnectionToLead(c)}
+                                  className="py-1.5 rounded-xl border border-slate-200 hover:border-blue-300 text-[11px] font-semibold text-slate-700 flex items-center justify-center gap-1 cursor-pointer"
+                                >
+                                  <TrendingUp className="h-3 w-3 text-red-600" /> Lead
+                                </button>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )
                     )}
-                    <p className="text-slate-600">
-                      {myProfileData?.profile?.bio || 'Add a bio in Edit Profile to tell people about your work.'}
-                    </p>
+
+                    {profileSubTab === 'followers' && (
+                      loadingMyFollows ? (
+                        <p className="text-xs text-slate-500 py-6 text-center">Loading followers...</p>
+                      ) : followersList.length === 0 ? (
+                        <p className="text-xs text-slate-500 py-6 text-center">No followers yet.</p>
+                      ) : (
+                        <div className="bg-white rounded-2xl border border-slate-200 divide-y divide-slate-100">
+                          {followersList.map((f) => (
+                            <div key={f.id} className="p-3 flex items-center justify-between gap-3">
+                              <button
+                                type="button"
+                                onClick={() => setViewingProfileId(f.id)}
+                                className="flex items-center gap-3 min-w-0 flex-1 text-left cursor-pointer"
+                              >
+                                <Avatar name={f.full_name} url={f.avatar_url} ring size="sm" />
+                                <div className="min-w-0">
+                                  <p className="text-xs font-bold text-slate-900 truncate">{f.full_name}</p>
+                                  <p className="text-[11px] text-blue-700 font-semibold truncate">
+                                    @{f.username || 'member'} {f.user_code ? `• ${f.user_code}` : ''}
+                                  </p>
+                                </div>
+                              </button>
+                              {f.isConnected ? (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    openChatWith({
+                                      connected_user_id: f.id,
+                                      full_name: f.full_name,
+                                      username: f.username,
+                                      avatar_url: f.avatar_url,
+                                      designation: f.designation,
+                                    })
+                                  }
+                                  className="px-3 py-1.5 rounded-xl bg-blue-50 text-blue-700 text-xs font-semibold cursor-pointer"
+                                >
+                                  Message
+                                </button>
+                              ) : f.hasPendingRequest ? (
+                                <span className="px-3 py-1.5 rounded-xl bg-slate-100 text-slate-600 text-xs font-semibold">
+                                  Requested
+                                </span>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => connectMut.mutate(f.id)}
+                                  className="btn-primary px-3 py-1.5 text-xs cursor-pointer"
+                                >
+                                  Connect
+                                </button>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      )
+                    )}
+
+                    {profileSubTab === 'following' && (
+                      loadingMyFollows ? (
+                        <p className="text-xs text-slate-500 py-6 text-center">Loading following...</p>
+                      ) : followingList.length === 0 ? (
+                        <p className="text-xs text-slate-500 py-6 text-center">You are not following anyone yet.</p>
+                      ) : (
+                        <div className="bg-white rounded-2xl border border-slate-200 divide-y divide-slate-100">
+                          {followingList.map((f) => (
+                            <div key={f.id} className="p-3 flex items-center justify-between gap-3">
+                              <button
+                                type="button"
+                                onClick={() => setViewingProfileId(f.id)}
+                                className="flex items-center gap-3 min-w-0 flex-1 text-left cursor-pointer"
+                              >
+                                <Avatar name={f.full_name} url={f.avatar_url} ring size="sm" />
+                                <div className="min-w-0">
+                                  <p className="text-xs font-bold text-slate-900 truncate">{f.full_name}</p>
+                                  <p className="text-[11px] text-blue-700 font-semibold truncate">
+                                    @{f.username || 'member'} {f.user_code ? `• ${f.user_code}` : ''}
+                                  </p>
+                                </div>
+                              </button>
+                              <div className="flex items-center gap-2 shrink-0">
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    openChatWith({
+                                      connected_user_id: f.id,
+                                      full_name: f.full_name,
+                                      username: f.username,
+                                      avatar_url: f.avatar_url,
+                                      designation: f.designation,
+                                    })
+                                  }
+                                  className="px-3 py-1.5 rounded-xl bg-blue-50 text-blue-700 text-xs font-semibold cursor-pointer"
+                                >
+                                  Message
+                                </button>
+                                {f.connectionId && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setConfirmRemove({
+                                        connectionId: f.connectionId,
+                                        username: f.username,
+                                        fullName: f.full_name,
+                                      })
+                                    }
+                                    className="px-3 py-1.5 rounded-xl bg-red-50 text-red-600 text-xs font-semibold cursor-pointer"
+                                  >
+                                    Remove
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )
+                    )}
+
+                    {profileSubTab === 'business' && (
+                      <div className="bg-white rounded-2xl border border-slate-200 p-4 space-y-2.5 text-xs">
+                        <div>
+                          <span className="font-semibold text-slate-500">Business Name: </span>
+                          <span className="font-bold text-slate-900">{p.business_name || 'Not set'}</span>
+                        </div>
+                        <div>
+                          <span className="font-semibold text-slate-500">Category: </span>
+                          <span className="text-slate-800">{p.business_category || 'Not set'}</span>
+                        </div>
+                        <div>
+                          <span className="font-semibold text-slate-500">Services Offered: </span>
+                          <span className="text-slate-800">{p.services_offered || 'Not set'}</span>
+                        </div>
+                        <div>
+                          <span className="font-semibold text-slate-500">Website: </span>
+                          {p.website ? (
+                            <a href={p.website} target="_blank" rel="noreferrer" className="text-blue-700 underline">
+                              {p.website}
+                            </a>
+                          ) : (
+                            <span className="text-slate-500">Not set</span>
+                          )}
+                        </div>
+                      </div>
+                    )}
                   </div>
                 </div>
-              </div>
-            </div>
+              );
+            })()
           )}
-
-          {/* Connected People List */}
-          <div className="card p-5 space-y-3">
-            <h2 className="text-sm font-bold text-slate-900">Connections ({connections.length})</h2>
-            {connections.length === 0 ? (
-              <p className="text-xs text-slate-500 py-4">
-                No connections yet. Search people in Connection or scan their QR code!
-              </p>
-            ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                {connections.map((c) => (
-                  <div key={c.id} className="p-4 rounded-2xl border border-slate-200 bg-white space-y-3">
-                    <div className="flex items-start justify-between gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setViewingProfileId(c.connected_user_id)}
-                        className="flex items-center gap-3 min-w-0 text-left cursor-pointer"
-                      >
-                        <Avatar name={c.full_name} url={c.avatar_url} ring />
-                        <div className="min-w-0">
-                          <h3 className="font-bold text-sm text-slate-900 truncate">{c.full_name}</h3>
-                          <p className="text-xs text-blue-700 font-semibold truncate">@{c.username || 'member'}</p>
-                          <p className="text-[11px] text-slate-500 truncate">{c.business_name || c.designation}</p>
-                        </div>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setConfirmRemove({
-                            connectionId: c.id,
-                            username: c.username,
-                            fullName: c.full_name,
-                          })
-                        }
-                        className="p-1.5 text-slate-400 hover:text-red-600 cursor-pointer"
-                        title="Remove connection"
-                      >
-                        <UserMinus className="h-4 w-4" />
-                      </button>
-                    </div>
-
-                    <div className="grid grid-cols-3 gap-2">
-                      <button
-                        type="button"
-                        onClick={() => openChatWith(c)}
-                        className="btn-primary py-2 text-xs flex items-center justify-center gap-1 cursor-pointer"
-                      >
-                        <MessageSquare className="h-3.5 w-3.5" /> Message
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setInviteModalUser(c)}
-                        className="py-2 rounded-xl border border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100 text-xs font-semibold flex items-center justify-center gap-1 cursor-pointer"
-                      >
-                        <CalendarPlus className="h-3.5 w-3.5" /> Invite
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => convertConnectionToLead(c)}
-                        className="py-2 rounded-xl border border-slate-200 hover:border-blue-300 text-xs font-semibold text-slate-700 flex items-center justify-center gap-1 cursor-pointer"
-                      >
-                        <TrendingUp className="h-3.5 w-3.5 text-red-600" /> To Lead
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
         </div>
       )}
 
@@ -1023,14 +1350,36 @@ export function NetworkPage() {
                     </div>
 
                     <div className="grid grid-cols-2 gap-3 p-3 rounded-2xl bg-slate-50 border border-slate-200 text-center">
-                      <div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setFollowsSearch('');
+                          setFollowsModal({
+                            targetId: p.id,
+                            title: p.username || p.full_name,
+                            tab: 'followers',
+                          });
+                        }}
+                        className="cursor-pointer hover:bg-white rounded-xl py-1 transition"
+                      >
                         <p className="text-base font-extrabold text-slate-900">{p.followersCount ?? 0}</p>
-                        <p className="text-[11px] text-slate-500">Connections (Followers)</p>
-                      </div>
-                      <div>
+                        <p className="text-[11px] text-slate-500">followers</p>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setFollowsSearch('');
+                          setFollowsModal({
+                            targetId: p.id,
+                            title: p.username || p.full_name,
+                            tab: 'following',
+                          });
+                        }}
+                        className="cursor-pointer hover:bg-white rounded-xl py-1 transition"
+                      >
                         <p className="text-base font-extrabold text-slate-900">{p.followingCount ?? 0}</p>
-                        <p className="text-[11px] text-slate-500">Following</p>
-                      </div>
+                        <p className="text-[11px] text-slate-500">following</p>
+                      </button>
                     </div>
 
                     {p.bio && <p className="text-xs text-slate-600 leading-relaxed">{p.bio}</p>}
@@ -1091,6 +1440,145 @@ export function NetworkPage() {
                 );
               })()
             )}
+          </div>
+        </div>
+      )}
+
+      {/* FOLLOWERS / FOLLOWING LIST MODAL */}
+      {followsModal && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-end sm:items-center justify-center sm:p-4">
+          <div className="bg-white w-full sm:max-w-md h-[78vh] sm:h-[560px] sm:rounded-3xl rounded-t-3xl flex flex-col overflow-hidden shadow-2xl border border-slate-200 animate-fade-up">
+            <div className="px-4 py-3 border-b border-slate-200 flex items-center justify-between">
+              <span className="font-bold text-sm text-slate-900">@{followsModal.title}</span>
+              <button
+                type="button"
+                onClick={() => setFollowsModal(null)}
+                className="p-1.5 rounded-xl hover:bg-slate-100 text-slate-500 cursor-pointer"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 border-b border-slate-200">
+              <button
+                type="button"
+                onClick={() => setFollowsModal({ ...followsModal, tab: 'followers' })}
+                className={`py-2.5 text-xs font-bold border-b-2 cursor-pointer ${
+                  followsModal.tab === 'followers'
+                    ? 'border-blue-700 text-blue-700'
+                    : 'border-transparent text-slate-500'
+                }`}
+              >
+                Followers ({modalFollowsData?.followers?.length ?? 0})
+              </button>
+              <button
+                type="button"
+                onClick={() => setFollowsModal({ ...followsModal, tab: 'following' })}
+                className={`py-2.5 text-xs font-bold border-b-2 cursor-pointer ${
+                  followsModal.tab === 'following'
+                    ? 'border-blue-700 text-blue-700'
+                    : 'border-transparent text-slate-500'
+                }`}
+              >
+                Following ({modalFollowsData?.following?.length ?? 0})
+              </button>
+            </div>
+
+            <div className="p-3 border-b border-slate-100">
+              <div className="relative">
+                <Search className="h-3.5 w-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  value={followsSearch}
+                  onChange={(e) => setFollowsSearch(e.target.value)}
+                  placeholder="Search"
+                  className="input-field pl-8 py-2 text-xs"
+                />
+              </div>
+            </div>
+
+            <div className="flex-1 overflow-y-auto divide-y divide-slate-100 px-4">
+              {loadingModalFollows ? (
+                <p className="text-xs text-slate-500 py-8 text-center">Loading...</p>
+              ) : (
+                (() => {
+                  const rawList =
+                    followsModal.tab === 'followers'
+                      ? modalFollowsData?.followers || []
+                      : modalFollowsData?.following || [];
+                  const q = followsSearch.trim().toLowerCase().replace(/^@/, '');
+                  const filtered = q
+                    ? rawList.filter(
+                        (u) =>
+                          u.full_name?.toLowerCase().includes(q) ||
+                          u.username?.toLowerCase().includes(q) ||
+                          u.user_code?.toLowerCase().includes(q)
+                      )
+                    : rawList;
+
+                  if (filtered.length === 0) {
+                    return (
+                      <p className="text-xs text-slate-500 py-10 text-center">
+                        No users in {followsModal.tab}.
+                      </p>
+                    );
+                  }
+
+                  return filtered.map((u) => (
+                    <div key={u.id} className="py-3 flex items-center justify-between gap-3">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setFollowsModal(null);
+                          setViewingProfileId(u.id);
+                        }}
+                        className="flex items-center gap-3 min-w-0 flex-1 text-left cursor-pointer"
+                      >
+                        <Avatar name={u.full_name} url={u.avatar_url} ring size="sm" />
+                        <div className="min-w-0">
+                          <p className="text-xs font-bold text-slate-900 truncate">{u.full_name}</p>
+                          <p className="text-[11px] text-blue-700 font-semibold truncate">
+                            @{u.username || 'member'} {u.user_code ? `• ${u.user_code}` : ''}
+                          </p>
+                        </div>
+                      </button>
+
+                      {!u.isSelf && (
+                        u.isConnected ? (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setFollowsModal(null);
+                              openChatWith({
+                                connected_user_id: u.id,
+                                full_name: u.full_name,
+                                username: u.username,
+                                avatar_url: u.avatar_url,
+                                designation: u.designation,
+                              });
+                            }}
+                            className="px-3 py-1.5 rounded-xl bg-blue-50 text-blue-700 text-xs font-semibold cursor-pointer shrink-0"
+                          >
+                            Message
+                          </button>
+                        ) : u.hasPendingRequest ? (
+                          <span className="px-3 py-1.5 rounded-xl bg-slate-100 text-slate-600 text-xs font-semibold shrink-0">
+                            Requested
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => connectMut.mutate(u.id)}
+                            className="btn-primary px-3 py-1.5 text-xs cursor-pointer shrink-0"
+                          >
+                            Connect
+                          </button>
+                        )
+                      )}
+                    </div>
+                  ));
+                })()
+              )}
+            </div>
           </div>
         </div>
       )}

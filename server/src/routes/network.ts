@@ -152,9 +152,10 @@ router.get('/profile/:targetId', requireAuth, async (req: Request, res: Response
     return;
   }
 
-  const [followersRow, followingRow, connRow, pendingRow] = await Promise.all([
+  const [followersRow, followingRow, contactsRow, connRow, pendingRow] = await Promise.all([
     queryOne<{ cnt: number }>(`SELECT COUNT(*) as cnt FROM connections WHERE connected_user_id = ?`, [targetId]),
     queryOne<{ cnt: number }>(`SELECT COUNT(*) as cnt FROM connections WHERE user_id = ?`, [targetId]),
+    queryOne<{ cnt: number }>(`SELECT COUNT(*) as cnt FROM contacts WHERE user_id = ?`, [targetId]),
     queryOne<{ id: string }>(`SELECT id FROM connections WHERE user_id = ? AND connected_user_id = ?`, [viewerId, targetId]),
     queryOne<{ id: string }>(`SELECT id FROM connection_requests WHERE sender_id = ? AND recipient_id = ? AND status = 'pending'`, [viewerId, targetId]),
   ]);
@@ -162,12 +163,66 @@ router.get('/profile/:targetId', requireAuth, async (req: Request, res: Response
   res.json({
     profile: {
       ...profile,
+      contactsCount: Number(contactsRow?.cnt ?? 0),
       followersCount: Number(followersRow?.cnt ?? 0),
       followingCount: Number(followingRow?.cnt ?? 0),
       connectionId: connRow?.id || null,
       isConnected: Boolean(connRow),
       hasPendingRequest: Boolean(pendingRow),
     },
+  });
+});
+
+router.get('/profile/:targetId/follows', requireAuth, async (req: Request, res: Response) => {
+  const viewerId = req.user!.id;
+  const targetId = String(req.params.targetId) === 'me' ? viewerId : String(req.params.targetId);
+
+  const [followerRows, followingRows, viewerConns, viewerPending] = await Promise.all([
+    queryAll<any>(
+      `SELECT u.id, u.full_name, u.username, u.user_code, up.avatar_url, up.designation, bp.business_name
+       FROM connections c
+       JOIN users u ON u.id = c.user_id
+       LEFT JOIN user_profiles up ON up.user_id = u.id
+       LEFT JOIN business_profiles bp ON bp.user_id = u.id
+       WHERE c.connected_user_id = ?
+       ORDER BY u.full_name ASC`,
+      [targetId]
+    ),
+    queryAll<any>(
+      `SELECT u.id, u.full_name, u.username, u.user_code, up.avatar_url, up.designation, bp.business_name
+       FROM connections c
+       JOIN users u ON u.id = c.connected_user_id
+       LEFT JOIN user_profiles up ON up.user_id = u.id
+       LEFT JOIN business_profiles bp ON bp.user_id = u.id
+       WHERE c.user_id = ?
+       ORDER BY u.full_name ASC`,
+      [targetId]
+    ),
+    queryAll<{ id: string; connected_user_id: string }>(
+      `SELECT id, connected_user_id FROM connections WHERE user_id = ?`,
+      [viewerId]
+    ),
+    queryAll<{ recipient_id: string }>(
+      `SELECT recipient_id FROM connection_requests WHERE sender_id = ? AND status = 'pending'`,
+      [viewerId]
+    ),
+  ]);
+
+  const connMap = new Map(viewerConns.map((c) => [c.connected_user_id, c.id]));
+  const pendingSet = new Set(viewerPending.map((p) => p.recipient_id));
+
+  const enrich = (rows: any[]) =>
+    rows.map((r) => ({
+      ...r,
+      isSelf: r.id === viewerId,
+      isConnected: connMap.has(r.id),
+      connectionId: connMap.get(r.id) || null,
+      hasPendingRequest: pendingSet.has(r.id),
+    }));
+
+  res.json({
+    followers: enrich(followerRows),
+    following: enrich(followingRows),
   });
 });
 
