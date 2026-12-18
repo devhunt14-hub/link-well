@@ -196,6 +196,7 @@ export function NetworkPage() {
     queryKey: ['network-conversations'],
     queryFn: () => api<{ recentConversations: any[]; suggestions: any[] }>('/network/conversations'),
     enabled: tab === 'messages',
+    refetchInterval: tab === 'messages' ? 3500 : false,
   });
 
   const { data: myProfileData, isLoading: loadingMyProfile } = useQuery({
@@ -242,6 +243,7 @@ export function NetworkPage() {
     queryKey: ['chat-messages', activeChat?.connected_user_id],
     queryFn: () => api<{ messages: any[] }>(`/network/messages/${activeChat.connected_user_id}`),
     enabled: Boolean(activeChat?.connected_user_id),
+    refetchInterval: activeChat?.connected_user_id ? 1500 : false,
   });
 
   useEffect(() => {
@@ -412,17 +414,39 @@ export function NetworkPage() {
   const sendTextMessage = async (e: FormEvent) => {
     e.preventDefault();
     if (!activeChat || !textInput.trim() || sending) return;
+    const textToSend = textInput.trim();
+    const otherId = activeChat.connected_user_id;
+    const tempId = `temp-${Date.now()}`;
+    const optimisticMsg = {
+      id: tempId,
+      sender_id: user?.id,
+      recipient_id: otherId,
+      message_type: 'text',
+      text_content: textToSend,
+      created_at: new Date().toISOString().replace('T', ' ').slice(0, 19),
+    };
+
     setChatError('');
+    setTextInput('');
     setSending(true);
+
+    const prevData = queryClient.getQueryData<{ messages: any[] }>(['chat-messages', otherId]);
+    queryClient.setQueryData<{ messages: any[] }>(['chat-messages', otherId], (old) => ({
+      messages: [...(old?.messages || []), optimisticMsg],
+    }));
+
     try {
-      await api(`/network/messages/${activeChat.connected_user_id}`, {
+      await api(`/network/messages/${otherId}`, {
         method: 'POST',
-        body: JSON.stringify({ message_type: 'text', text_content: textInput.trim() }),
+        body: JSON.stringify({ message_type: 'text', text_content: textToSend }),
       });
-      setTextInput('');
-      queryClient.invalidateQueries({ queryKey: ['chat-messages', activeChat.connected_user_id] });
+      queryClient.invalidateQueries({ queryKey: ['chat-messages', otherId] });
       queryClient.invalidateQueries({ queryKey: ['network-conversations'] });
     } catch (err: any) {
+      if (prevData) {
+        queryClient.setQueryData(['chat-messages', otherId], prevData);
+      }
+      setTextInput(textToSend);
       setChatError(err.message || 'Failed to send message');
     } finally {
       setSending(false);

@@ -618,23 +618,17 @@ export function AppLayout({ children }: { children: ReactNode }) {
         </NavLink>
       </nav>
 
-      {/* 3-Option Smooth Add Menu (Add Contact, Scan QR, Quotation) */}
+      {/* 3-Option Rounded Arc Add Menu (Left, Middle, Right above + button) */}
       {addMenuOpen && (
         <div
-          className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-[1px] flex items-end lg:items-center justify-center p-4 pb-20 lg:pb-4"
+          className="fixed inset-0 z-50 bg-slate-900/35 backdrop-blur-[1px] flex items-end lg:items-center justify-center pb-24 lg:pb-0"
           onClick={() => setAddMenuOpen(false)}
         >
           <div
-            className="w-full max-w-sm bg-white rounded-3xl p-4 shadow-2xl border border-slate-200 space-y-2.5 animate-fade-up"
+            className="flex items-end justify-center gap-6 sm:gap-8 px-4 animate-fade-up"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between px-1 pb-1 border-b border-slate-100">
-              <span className="text-xs font-bold uppercase tracking-wider text-slate-500">Quick Add</span>
-              <button type="button" onClick={() => setAddMenuOpen(false)} className="p-1 text-slate-400 hover:text-slate-600 cursor-pointer">
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
+            {/* Left Option: Add Contact */}
             <button
               type="button"
               onClick={() => {
@@ -642,17 +636,17 @@ export function AppLayout({ children }: { children: ReactNode }) {
                 setQuickErr('');
                 setQuickModal('contact');
               }}
-              className="w-full p-3.5 rounded-2xl border border-slate-200 hover:border-blue-400 hover:bg-blue-50/50 flex items-center gap-3 text-left transition cursor-pointer"
+              className="flex flex-col items-center gap-1.5 group cursor-pointer translate-y-2 transition-transform duration-200 hover:scale-105"
             >
-              <div className="h-10 w-10 rounded-xl bg-blue-700 text-white flex items-center justify-center shrink-0">
-                <UserPlus className="h-5 w-5" />
+              <div className="h-14 w-14 rounded-full bg-blue-700 text-white shadow-xl border-4 border-white flex items-center justify-center">
+                <UserPlus className="h-6 w-6" />
               </div>
-              <div>
-                <p className="text-sm font-bold text-slate-900">Add Contact</p>
-                <p className="text-xs text-slate-500">Save contact & sync to Leads on this page</p>
-              </div>
+              <span className="px-2.5 py-0.5 rounded-full bg-white text-slate-900 text-[11px] font-bold shadow">
+                Add Contact
+              </span>
             </button>
 
+            {/* Middle Option (elevated arc): Scan QR */}
             <button
               type="button"
               onClick={() => {
@@ -660,17 +654,17 @@ export function AppLayout({ children }: { children: ReactNode }) {
                 setQuickErr('');
                 setQuickModal('qr');
               }}
-              className="w-full p-3.5 rounded-2xl border border-slate-200 hover:border-blue-400 hover:bg-blue-50/50 flex items-center gap-3 text-left transition cursor-pointer"
+              className="flex flex-col items-center gap-1.5 group cursor-pointer -translate-y-4 transition-transform duration-200 hover:scale-105"
             >
-              <div className="h-10 w-10 rounded-xl bg-red-600 text-white flex items-center justify-center shrink-0">
-                <ScanLine className="h-5 w-5" />
+              <div className="h-16 w-16 rounded-full bg-red-600 text-white shadow-xl border-4 border-white flex items-center justify-center">
+                <ScanLine className="h-7 w-7" />
               </div>
-              <div>
-                <p className="text-sm font-bold text-slate-900">Scan QR</p>
-                <p className="text-xs text-slate-500">Auto-open rear camera & connect instantly</p>
-              </div>
+              <span className="px-2.5 py-0.5 rounded-full bg-white text-slate-900 text-[11px] font-bold shadow">
+                Scan QR
+              </span>
             </button>
 
+            {/* Right Option: Quotation */}
             <button
               type="button"
               onClick={() => {
@@ -678,15 +672,14 @@ export function AppLayout({ children }: { children: ReactNode }) {
                 setQuickErr('');
                 setQuickModal('quotation');
               }}
-              className="w-full p-3.5 rounded-2xl border border-slate-200 hover:border-blue-400 hover:bg-blue-50/50 flex items-center gap-3 text-left transition cursor-pointer"
+              className="flex flex-col items-center gap-1.5 group cursor-pointer translate-y-2 transition-transform duration-200 hover:scale-105"
             >
-              <div className="h-10 w-10 rounded-xl bg-blue-50 text-blue-700 border border-blue-200 flex items-center justify-center shrink-0">
-                <FileText className="h-5 w-5" />
+              <div className="h-14 w-14 rounded-full bg-white text-blue-700 shadow-xl border-4 border-blue-700 flex items-center justify-center">
+                <FileText className="h-6 w-6" />
               </div>
-              <div>
-                <p className="text-sm font-bold text-slate-900">Quotation</p>
-                <p className="text-xs text-slate-500">Create a quick quotation without leaving</p>
-              </div>
+              <span className="px-2.5 py-0.5 rounded-full bg-white text-slate-900 text-[11px] font-bold shadow">
+                Quotation
+              </span>
             </button>
           </div>
         </div>

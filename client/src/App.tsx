@@ -34,9 +34,10 @@ const AdminPage = lazy(() => import('./pages/AdminPage').then((m) => ({ default:
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
-      staleTime: 5000,
-      refetchOnWindowFocus: true,
-      refetchInterval: 15000,
+      staleTime: 15000,
+      gcTime: 300000,
+      refetchOnWindowFocus: false,
+      refetchInterval: 20000,
       retry: 1,
     },
   },
@@ -60,7 +61,7 @@ function AppRoutes() {
   const [showSplash, setShowSplash] = useState(true);
 
   useEffect(() => {
-    const t = setTimeout(() => setShowSplash(false), 900);
+    const t = setTimeout(() => setShowSplash(false), 350);
     return () => clearTimeout(t);
   }, []);
 
@@ -93,16 +94,7 @@ function AppRoutes() {
           <span style={{ fontSize: 11, fontWeight: 600, color: '#64748b', letterSpacing: '0.06em', textTransform: 'uppercase' }}>
             from
           </span>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <svg width="24" height="24" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
-              <rect width="32" height="32" rx="8" fill="#DC2626" />
-              <path d="M8 10H24V13.5H17.8V23H14.2V13.5H8V10Z" fill="white" />
-              <circle cx="22.5" cy="21" r="2.5" fill="#1D4ED8" />
-            </svg>
-            <span style={{ fontSize: 15, fontWeight: 800, color: '#1d4ed8', letterSpacing: '-0.02em' }}>
-              Techkey Monk
-            </span>
-          </div>
+          <img src="/techkey-monk-logo.png" alt="Techkey Monk" style={{ height: 42, width: 'auto', objectFit: 'contain' }} />
         </div>
       </div>
     );
