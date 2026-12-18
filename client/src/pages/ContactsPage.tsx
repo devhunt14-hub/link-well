@@ -1,7 +1,7 @@
 import { FormEvent, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { createWorker } from 'tesseract.js';
+import { runHighAccuracyOcr } from '../lib/ocrParser';
 import {
   ArrowLeft,
   Camera,
@@ -121,10 +121,7 @@ export function ContactsPage() {
     setOcrPreviewUrl(previewUrl);
     setShowModal(true);
     try {
-      const worker = await createWorker('eng');
-      const { data } = await worker.recognize(file);
-      await worker.terminate();
-      const extracted = parseBusinessCardText(data.text);
+      const extracted = await runHighAccuracyOcr(file);
       setForm((prev) => ({
         ...prev,
         ...extracted,

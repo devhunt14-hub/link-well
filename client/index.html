@@ -17,12 +17,16 @@
     <title>LinkWell — Smart Networking & CRM</title>
     <style>
       .lw-boot-splash {
-        min-height: 100vh;
+        height: 100dvh;
+        min-height: 100svh;
+        width: 100%;
+        box-sizing: border-box;
+        overflow: hidden;
         display: flex;
         flex-direction: column;
         align-items: center;
         justify-content: space-between;
-        padding: 40px 20px;
+        padding: max(24px, env(safe-area-inset-top)) 20px max(24px, env(safe-area-inset-bottom));
         background: #ffffff;
         font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
       }

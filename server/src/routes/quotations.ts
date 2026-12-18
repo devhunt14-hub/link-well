@@ -407,10 +407,48 @@ router.post('/:id/revise', requireAuth, async (req: Request, res: Response) => {
   res.status(201).json({ quotation: created, items: calc.items });
 });
 
+async function notifyQuotationReceiver(params: {
+  senderId: string;
+  senderName: string;
+  quotationNumber: string;
+  shareToken: string;
+  email?: string | null;
+  phone?: string | null;
+  customerName?: string | null;
+}) {
+  const { senderId, senderName, quotationNumber, shareToken, email, phone, customerName } = params;
+  const receiver = await queryOne<{ id: string }>(
+    `SELECT id FROM users
+     WHERE id != ? AND (
+       (? IS NOT NULL AND LOWER(email) = LOWER(?))
+       OR (? IS NOT NULL AND mobile = ?)
+       OR (? IS NOT NULL AND LOWER(full_name) = LOWER(?))
+     )
+     LIMIT 1`,
+    [
+      senderId,
+      email || null, email || null,
+      phone || null, phone || null,
+      customerName || null, customerName || null,
+    ]
+  );
+
+  if (receiver) {
+    await createNotification({
+      userId: receiver.id,
+      type: 'quotation',
+      title: 'Quotation Received',
+      message: `${senderName} sent you quotation ${quotationNumber}`,
+      link: `/q/${shareToken}`,
+    });
+    emitToUser(receiver.id, 'notifications:changed', { title: 'Quotation Received' });
+  }
+}
+
 router.post('/:id/send', requireAuth, async (req: Request, res: Response) => {
   const userId = req.user!.id;
-  const q = await queryOne<{ id: string; quotation_number: string; email: string | null; customer_name: string; share_token: string }>(
-    `SELECT id, quotation_number, email, customer_name, share_token FROM quotations WHERE id = ? AND user_id = ?`,
+  const q = await queryOne<{ id: string; quotation_number: string; email: string | null; phone: string | null; customer_name: string; share_token: string }>(
+    `SELECT id, quotation_number, email, phone, customer_name, share_token FROM quotations WHERE id = ? AND user_id = ?`,
     [String(req.params.id), userId]
   );
   if (!q) {
@@ -422,6 +460,16 @@ router.post('/:id/send', requireAuth, async (req: Request, res: Response) => {
     `UPDATE quotations SET status = 'sent', sent_at = COALESCE(sent_at, datetime('now')), updated_at = datetime('now') WHERE id = ?`,
     [q.id]
   );
+
+  await notifyQuotationReceiver({
+    senderId: userId,
+    senderName: req.user!.full_name,
+    quotationNumber: q.quotation_number,
+    shareToken: q.share_token,
+    email: q.email,
+    phone: q.phone,
+    customerName: q.customer_name,
+  });
 
   const shareUrl = `${env.CLIENT_URL}/q/${q.share_token}`;
   if (req.body.sendEmail && q.email) {

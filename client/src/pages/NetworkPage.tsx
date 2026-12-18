@@ -1110,6 +1110,47 @@ export function NetworkPage() {
                       </div>
                     </div>
 
+                    {/* Profile Setup Percentage (hidden automatically at 100%) */}
+                    {(() => {
+                      const fields = [
+                        p.full_name,
+                        p.username,
+                        p.avatar_url,
+                        p.designation,
+                        p.bio,
+                        p.business_name,
+                        p.business_category,
+                        p.services_offered,
+                        p.website,
+                        p.city,
+                      ];
+                      const filled = fields.filter((v) => Boolean(String(v || '').trim())).length;
+                      const pct = Math.round((filled / fields.length) * 100);
+                      if (pct >= 100) return null;
+                      return (
+                        <div className="rounded-2xl bg-blue-50 border border-blue-200 p-3 space-y-2">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-xs font-bold text-slate-900">
+                              Profile Setup: {pct}% Completed
+                            </span>
+                            <button
+                              type="button"
+                              onClick={openEditProfileModal}
+                              className="text-[11px] font-bold text-blue-700 hover:underline cursor-pointer"
+                            >
+                              Complete Profile
+                            </button>
+                          </div>
+                          <div className="h-2 w-full rounded-full bg-white overflow-hidden border border-blue-100">
+                            <div
+                              className="h-full bg-blue-700 rounded-full transition-all duration-300"
+                              style={{ width: `${pct}%` }}
+                            />
+                          </div>
+                        </div>
+                      );
+                    })()}
+
                     {/* Instagram 3-Button Action Row (all on same page) */}
                     <div className="flex items-center gap-2">
                       <button

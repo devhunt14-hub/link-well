@@ -38,6 +38,7 @@ import {
 import { useAuthStore } from '../store/authStore';
 import { api } from '../lib/api';
 import { showOsNotification } from '../lib/pushNotifications';
+import { runHighAccuracyOcr } from '../lib/ocrParser';
 import { CameraOcrModal } from './CameraOcrModal';
 
 const SIDEBAR_ITEMS = [
@@ -111,18 +112,12 @@ export function AppLayout({ children }: { children: ReactNode }) {
     setQcOcrPreview(URL.createObjectURL(file));
     setQcOcrLoading(true);
     try {
-      const { createWorker } = await import('tesseract.js');
-      const worker = await createWorker('eng');
-      const { data } = await worker.recognize(file);
-      await worker.terminate();
-      const text = data.text || '';
-      const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
-      const phoneMatch = text.match(/(?:\+?\d{1,3}[\s-]?)?\(?\d{3,5}\)?[\s.-]?\d{3,5}[\s.-]?\d{3,5}/);
+      const extracted = await runHighAccuracyOcr(file);
       setQcForm((prev) => ({
         ...prev,
-        full_name: prev.full_name || lines[0] || '',
-        business_name: prev.business_name || lines[2] || lines[1] || '',
-        phone: prev.phone || phoneMatch?.[0] || '',
+        full_name: prev.full_name || extracted.full_name || '',
+        business_name: prev.business_name || extracted.business_name || '',
+        phone: prev.phone || extracted.phone || '',
       }));
     } catch {
       setQuickErr('Could not read visiting card image. Please enter details manually.');
@@ -780,8 +775,14 @@ export function AppLayout({ children }: { children: ReactNode }) {
               <input placeholder="Requirement" value={qcForm.services_required} onChange={(e) => setQcForm({ ...qcForm, services_required: e.target.value })} className="input-field" />
               <input placeholder="Where We Met" value={qcForm.where_we_met} onChange={(e) => setQcForm({ ...qcForm, where_we_met: e.target.value })} className="input-field" />
               <div className="grid grid-cols-2 gap-2">
-                <input type="date" value={qcForm.followup_date} onChange={(e) => setQcForm({ ...qcForm, followup_date: e.target.value })} className="input-field" />
-                <input type="time" value={qcForm.followup_time} onChange={(e) => setQcForm({ ...qcForm, followup_time: e.target.value })} className="input-field" />
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-600 mb-1">Follow-up Date</label>
+                  <input type="date" value={qcForm.followup_date} onChange={(e) => setQcForm({ ...qcForm, followup_date: e.target.value })} className="input-field" />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-600 mb-1">Follow-up Time</label>
+                  <input type="time" value={qcForm.followup_time} onChange={(e) => setQcForm({ ...qcForm, followup_time: e.target.value })} className="input-field" />
+                </div>
               </div>
               <textarea rows={2} placeholder="Notes" value={qcForm.meeting_notes} onChange={(e) => setQcForm({ ...qcForm, meeting_notes: e.target.value })} className="input-field" />
               <button type="submit" className="btn-primary w-full py-2.5 text-xs cursor-pointer">Save Contact</button>

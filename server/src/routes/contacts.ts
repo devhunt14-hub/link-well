@@ -170,53 +170,54 @@ router.post('/', requireAuth, async (req: Request, res: Response) => {
       );
     }
 
-    // Auto-create followup record + 2-day & 1-day ringing alarm reminders if followup_date is provided
-    if (d.followup_date) {
-      const fTime = (d.followup_time || '09:00').slice(0, 5);
-      const fPurpose = d.business_requirements || d.services_required || 'Follow-up Reminder';
+    // Auto-create followup record + 2-day & 1-day ringing alarm reminders automatically when contact is added
+    const effectiveFollowupDate =
+      d.followup_date || new Date(Date.now() + 2 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    const fTime = (d.followup_time || '10:00').slice(0, 5);
+    const fPurpose = d.business_requirements || d.services_required || 'Follow-up Reminder';
+
+    await execute(
+      `INSERT INTO followups (id, user_id, contact_id, contact_name, purpose, followup_date, followup_time, notes)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      [uuidv4(), userId, id, contactName, fPurpose, effectiveFollowupDate, fTime, d.meeting_notes || null]
+    );
+
+    const baseDate = new Date(`${effectiveFollowupDate}T${fTime}:00`);
+    if (!Number.isNaN(baseDate.getTime())) {
+      const meetingId = uuidv4();
       await execute(
-        `INSERT INTO followups (id, user_id, contact_id, contact_name, purpose, followup_date, followup_time, notes)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-        [uuidv4(), userId, id, contactName, fPurpose, d.followup_date, fTime, d.meeting_notes || null]
+        `INSERT INTO meetings (id, user_id, contact_id, contact_name, business_name, contact_phone, purpose, meeting_type, meeting_date, meeting_time, scheduled_at, location, notes, status)
+         VALUES (?, ?, ?, ?, ?, ?, ?, 'Follow-up Meeting', ?, ?, ?, ?, ?, 'upcoming')`,
+        [
+          meetingId,
+          userId,
+          id,
+          contactName,
+          d.business_name || null,
+          d.phone || null,
+          fPurpose,
+          effectiveFollowupDate,
+          fTime,
+          baseDate.toISOString(),
+          d.where_we_met || 'Follow-up Call',
+          d.meeting_notes || null,
+        ]
       );
 
-      const baseDate = new Date(`${d.followup_date}T${fTime}:00`);
-      if (!Number.isNaN(baseDate.getTime())) {
-        const meetingId = uuidv4();
+      const nowMs = Date.now();
+      const twoDaysBefore = new Date(baseDate.getTime() - 2 * 24 * 60 * 60 * 1000);
+      const oneDayBefore = new Date(baseDate.getTime() - 1 * 24 * 60 * 60 * 1000);
+
+      for (const rem of [
+        { dt: twoDaysBefore, mins: 2880, label: '2 Days Before Follow-up' },
+        { dt: oneDayBefore, mins: 1440, label: '1 Day Before Follow-up' },
+      ]) {
+        const triggerIso = (rem.dt.getTime() > nowMs ? rem.dt : new Date(nowMs + 60 * 1000)).toISOString();
         await execute(
-          `INSERT INTO meetings (id, user_id, contact_id, contact_name, business_name, contact_phone, purpose, meeting_type, meeting_date, meeting_time, scheduled_at, location, notes, status)
-           VALUES (?, ?, ?, ?, ?, ?, ?, 'Follow-up Meeting', ?, ?, ?, ?, ?, 'upcoming')`,
-          [
-            meetingId,
-            userId,
-            id,
-            contactName,
-            d.business_name || null,
-            d.phone || null,
-            fPurpose,
-            d.followup_date,
-            fTime,
-            baseDate.toISOString(),
-            d.where_we_met || 'Follow-up Call',
-            d.meeting_notes || null,
-          ]
+          `INSERT INTO meeting_reminders (id, user_id, meeting_id, minutes_before, label, trigger_at, status)
+           VALUES (?, ?, ?, ?, ?, ?, 'scheduled')`,
+          [uuidv4(), userId, meetingId, rem.mins, rem.label, triggerIso]
         );
-
-        const nowMs = Date.now();
-        const twoDaysBefore = new Date(baseDate.getTime() - 2 * 24 * 60 * 60 * 1000);
-        const oneDayBefore = new Date(baseDate.getTime() - 1 * 24 * 60 * 60 * 1000);
-
-        for (const rem of [
-          { dt: twoDaysBefore, mins: 2880, label: '2 Days Before Follow-up' },
-          { dt: oneDayBefore, mins: 1440, label: '1 Day Before Follow-up' },
-        ]) {
-          const triggerIso = (rem.dt.getTime() > nowMs ? rem.dt : new Date(nowMs + 60 * 1000)).toISOString();
-          await execute(
-            `INSERT INTO meeting_reminders (id, user_id, meeting_id, minutes_before, label, trigger_at, status)
-             VALUES (?, ?, ?, ?, ?, ?, 'scheduled')`,
-            [uuidv4(), userId, meetingId, rem.mins, rem.label, triggerIso]
-          );
-        }
       }
     }
 
