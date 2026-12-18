@@ -20,6 +20,7 @@ export function LeadsPage() {
   const [view, setView] = useState<'kanban' | 'list'>('kanban');
   const [search, setSearch] = useState('');
   const [showModal, setShowModal] = useState(false);
+  const [confirmDeleteLead, setConfirmDeleteLead] = useState<{ id: string; lead_name: string } | null>(null);
   const [form, setForm] = useState({
     lead_name: '',
     business_name: '',
@@ -73,7 +74,11 @@ export function LeadsPage() {
 
   const deleteMut = useMutation({
     mutationFn: (id: string) => api(`/leads/${id}`, { method: 'DELETE' }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['leads'] }),
+    onSuccess: () => {
+      setConfirmDeleteLead(null);
+      queryClient.invalidateQueries({ queryKey: ['leads'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+    },
   });
 
   const leads = data?.leads || [];
@@ -129,7 +134,7 @@ export function LeadsPage() {
                           <p className="font-bold text-sm text-slate-900">{l.lead_name}</p>
                           {l.business_name && <p className="text-xs text-slate-500">{l.business_name}</p>}
                         </div>
-                        <button type="button" onClick={() => deleteMut.mutate(l.id)} className="text-slate-400 hover:text-red-600">
+                        <button type="button" onClick={() => setConfirmDeleteLead({ id: l.id, lead_name: l.lead_name })} className="text-slate-400 hover:text-red-600 cursor-pointer">
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
                       </div>
@@ -194,12 +199,42 @@ export function LeadsPage() {
                   </td>
                   <td className="p-3.5 text-right">
                     <button type="button" onClick={() => navigate(`/quotations?leadId=${l.id}`)} className="text-xs text-blue-700 font-semibold hover:underline mr-3">Quote</button>
-                    <button type="button" onClick={() => deleteMut.mutate(l.id)} className="text-xs text-red-600 hover:underline">Delete</button>
+                    <button type="button" onClick={() => setConfirmDeleteLead({ id: l.id, lead_name: l.lead_name })} className="text-xs text-red-600 hover:underline cursor-pointer">Delete</button>
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
+        </div>
+      )}
+
+      {confirmDeleteLead && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
+          <div className="card w-full max-w-sm p-6 space-y-4 animate-fade-up">
+            <div className="space-y-1.5">
+              <h3 className="text-base font-bold text-slate-900">Delete Lead</h3>
+              <p className="text-sm text-slate-600">
+                Are you sure you want to delete <strong className="text-slate-900">{confirmDeleteLead.lead_name}</strong>?
+              </p>
+            </div>
+            <div className="flex gap-2.5">
+              <button
+                type="button"
+                onClick={() => setConfirmDeleteLead(null)}
+                className="flex-1 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => deleteMut.mutate(confirmDeleteLead.id)}
+                disabled={deleteMut.isPending}
+                className="flex-1 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
+              >
+                {deleteMut.isPending ? 'Deleting...' : 'Delete'}
+              </button>
+            </div>
+          </div>
         </div>
       )}
 

@@ -115,8 +115,9 @@ export function AppLayout({ children }: { children: ReactNode }) {
 
   const { data: netData } = useQuery({
     queryKey: ['network'],
-    queryFn: () => api<{ receivedRequests: any[] }>('/network'),
+    queryFn: () => api<{ receivedRequests: any[]; unreadMessagesCount?: number }>('/network'),
     enabled: Boolean(user),
+    refetchInterval: 4000,
   });
 
   const respondReqMut = useMutation({
@@ -131,6 +132,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
   const notifications = notifData?.notifications || [];
   const unreadCount = notifications.filter((n) => !n.is_read).length;
   const receivedRequests = netData?.receivedRequests || [];
+  const unreadMessagesCount = Number(netData?.unreadMessagesCount ?? 0);
 
   // Trigger OS-level push notification when a new unread notification arrives
   useEffect(() => {
@@ -296,7 +298,17 @@ export function AppLayout({ children }: { children: ReactNode }) {
                 }
               >
                 <Icon className="h-4 w-4 shrink-0" />
-                <span>{item.label}</span>
+                <span className="flex-1">{item.label}</span>
+                {item.to === '/network?tab=messages' && unreadMessagesCount > 0 && (
+                  <span className="h-5 min-w-5 px-1.5 rounded-full bg-red-600 text-white text-[10px] font-bold flex items-center justify-center">
+                    {unreadMessagesCount}
+                  </span>
+                )}
+                {item.to === '/network?tab=search' && receivedRequests.length > 0 && (
+                  <span className="h-5 min-w-5 px-1.5 rounded-full bg-red-600 text-white text-[10px] font-bold flex items-center justify-center">
+                    {receivedRequests.length}
+                  </span>
+                )}
               </NavLink>
             );
           })}
@@ -573,12 +585,19 @@ export function AppLayout({ children }: { children: ReactNode }) {
         <NavLink
           to="/network?tab=search"
           className={({ isActive }) =>
-            `flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium py-1 rounded-xl ${
+            `relative flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium py-1 rounded-xl ${
               isActive ? 'text-blue-700 font-semibold' : 'text-slate-500'
             }`
           }
         >
-          <Network className="h-5 w-5 shrink-0" />
+          <div className="relative">
+            <Network className="h-5 w-5 shrink-0" />
+            {receivedRequests.length > 0 && (
+              <span className="absolute -top-1.5 -right-2 h-4 min-w-4 px-1 rounded-full bg-red-600 text-white text-[9px] font-bold flex items-center justify-center">
+                {receivedRequests.length}
+              </span>
+            )}
+          </div>
           <span>Connection</span>
         </NavLink>
 
@@ -596,12 +615,19 @@ export function AppLayout({ children }: { children: ReactNode }) {
         <NavLink
           to="/network?tab=messages"
           className={({ isActive }) =>
-            `flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium py-1 rounded-xl ${
+            `relative flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium py-1 rounded-xl ${
               isActive ? 'text-blue-700 font-semibold' : 'text-slate-500'
             }`
           }
         >
-          <MessageSquare className="h-5 w-5 shrink-0" />
+          <div className="relative">
+            <MessageSquare className="h-5 w-5 shrink-0" />
+            {unreadMessagesCount > 0 && (
+              <span className="absolute -top-1.5 -right-2 h-4 min-w-4 px-1 rounded-full bg-red-600 text-white text-[9px] font-bold flex items-center justify-center">
+                {unreadMessagesCount}
+              </span>
+            )}
+          </div>
           <span>Message</span>
         </NavLink>
 

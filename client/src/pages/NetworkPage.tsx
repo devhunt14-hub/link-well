@@ -110,6 +110,7 @@ export function NetworkPage() {
   const [myQrDataUrl, setMyQrDataUrl] = useState('');
   const [myQrShareUrl, setMyQrShareUrl] = useState('');
   const [fullDetailsOpen, setFullDetailsOpen] = useState(false);
+  const [leadMovedModal, setLeadMovedModal] = useState<string | null>(null);
 
   const showToast = (message: string) => {
     setInlineToast(message);
@@ -248,7 +249,11 @@ export function NetworkPage() {
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [chatData?.messages?.length, activeChat?.connected_user_id]);
+    if (activeChat?.connected_user_id) {
+      queryClient.invalidateQueries({ queryKey: ['network'] });
+      queryClient.invalidateQueries({ queryKey: ['network-conversations'] });
+    }
+  }, [chatData?.messages?.length, activeChat?.connected_user_id, queryClient]);
 
   const connectMut = useMutation({
     mutationFn: (recipientId: string) =>
@@ -329,7 +334,7 @@ export function NetworkPage() {
     });
     queryClient.invalidateQueries({ queryKey: ['leads'] });
     queryClient.invalidateQueries({ queryKey: ['dashboard'] });
-    showToast(`${c.full_name} added to Leads!`);
+    setLeadMovedModal(c.full_name || 'Connection');
   };
 
   const openEditProfileModal = () => {
@@ -811,7 +816,14 @@ export function NetworkPage() {
                         <Avatar name={c.full_name} url={c.avatar_url} ring />
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center justify-between gap-2">
-                            <p className="text-sm font-bold text-slate-900 truncate">{c.full_name}</p>
+                            <p className="text-sm font-bold text-slate-900 truncate flex items-center gap-2">
+                              {c.full_name}
+                              {Number(c.unreadCount || 0) > 0 && (
+                                <span className="h-4 min-w-4 px-1 rounded-full bg-red-600 text-white text-[9px] font-bold inline-flex items-center justify-center">
+                                  {c.unreadCount}
+                                </span>
+                              )}
+                            </p>
                             {last?.created_at && (
                               <span className="text-[11px] text-slate-400 shrink-0">
                                 {new Date(last.created_at + 'Z').toLocaleTimeString([], {
@@ -1830,6 +1842,30 @@ export function NetworkPage() {
         </div>
       )}
 
+      {/* CONNECTION MOVED TO LEAD POPUP */}
+      {leadMovedModal && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+          <div className="card w-full max-w-sm p-6 text-center space-y-4 animate-fade-up">
+            <div className="h-12 w-12 rounded-full bg-emerald-50 text-emerald-700 mx-auto flex items-center justify-center">
+              <Check className="h-6 w-6" />
+            </div>
+            <div className="space-y-1">
+              <h3 className="text-base font-bold text-slate-900">Connection Moved to Lead</h3>
+              <p className="text-xs text-slate-600">
+                <strong>{leadMovedModal}</strong> has been moved to your Leads pipeline.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setLeadMovedModal(null)}
+              className="btn-primary w-full py-2.5 text-xs cursor-pointer"
+            >
+              OK
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* INVITE TO EVENT MODAL */}
       {inviteModalUser && (
         <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
@@ -1980,6 +2016,7 @@ export function NetworkPage() {
                             hour: '2-digit',
                             minute: '2-digit',
                           })}
+                          {isMine && Boolean(m.is_read) && ' • Seen'}
                         </p>
                       </div>
                     </div>

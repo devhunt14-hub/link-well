@@ -10,6 +10,17 @@ import { createNotification, logActivity } from '../services/activity.js';
 import { emitToUser } from '../services/realtime.js';
 
 const router = Router();
+let checkedMessageReadCol = false;
+
+async function ensureMessageReadColumn() {
+  if (checkedMessageReadCol) return;
+  try {
+    await execute(`ALTER TABLE connection_messages ADD COLUMN is_read INTEGER NOT NULL DEFAULT 0`);
+  } catch {
+    // Column already exists
+  }
+  checkedMessageReadCol = true;
+}
 
 const chatUploadDir = process.env.VERCEL
   ? '/tmp/uploads/chat'
@@ -33,8 +44,9 @@ const chatUpload = multer({
 
 router.get('/', requireAuth, async (req: Request, res: Response) => {
   const userId = req.user!.id;
+  await ensureMessageReadColumn();
 
-  const [connections, sentRequests, receivedRequests, rejectedRequests] = await Promise.all([
+  const [connections, sentRequests, receivedRequests, rejectedRequests, unreadRow] = await Promise.all([
     queryAll(
       `SELECT c.id, c.connected_user_id, c.event_id, c.event_name, c.meeting_notes, c.created_at,
               u.full_name, u.username, u.user_code, up.designation, up.bio, up.avatar_url, bp.business_name, bp.business_category, bp.website, bp.services_offered,
@@ -79,13 +91,24 @@ router.get('/', requireAuth, async (req: Request, res: Response) => {
        ORDER BY cr.responded_at DESC`,
       [userId, userId, userId]
     ),
+    queryOne<{ cnt: number }>(
+      `SELECT COUNT(*) as cnt FROM connection_messages WHERE recipient_id = ? AND COALESCE(is_read, 0) = 0`,
+      [userId]
+    ),
   ]);
 
-  res.json({ connections, sentRequests, receivedRequests, rejectedRequests });
+  res.json({
+    connections,
+    sentRequests,
+    receivedRequests,
+    rejectedRequests,
+    unreadMessagesCount: Number(unreadRow?.cnt ?? 0),
+  });
 });
 
 router.get('/conversations', requireAuth, async (req: Request, res: Response) => {
   const userId = req.user!.id;
+  await ensureMessageReadColumn();
   const connections = await queryAll<any>(
     `SELECT c.id, c.connected_user_id, u.full_name, u.username, u.user_code, up.avatar_url, up.designation, up.bio, bp.business_name
      FROM connections c
@@ -104,10 +127,14 @@ router.get('/conversations', requireAuth, async (req: Request, res: Response) =>
   );
 
   const latestByUser = new Map<string, any>();
+  const unreadByUser = new Map<string, number>();
   for (const m of allMsgs) {
     const otherId = m.sender_id === userId ? m.recipient_id : m.sender_id;
     if (!latestByUser.has(otherId)) {
       latestByUser.set(otherId, m);
+    }
+    if (m.recipient_id === userId && !m.is_read) {
+      unreadByUser.set(otherId, (unreadByUser.get(otherId) || 0) + 1);
     }
   }
 
@@ -117,7 +144,11 @@ router.get('/conversations', requireAuth, async (req: Request, res: Response) =>
   for (const conn of connections) {
     const lastMsg = latestByUser.get(conn.connected_user_id);
     if (lastMsg) {
-      recentConversations.push({ ...conn, lastMessage: lastMsg });
+      recentConversations.push({
+        ...conn,
+        lastMessage: lastMsg,
+        unreadCount: unreadByUser.get(conn.connected_user_id) || 0,
+      });
     } else {
       suggestions.push(conn);
     }
@@ -503,6 +534,7 @@ router.delete('/connections/:id', requireAuth, async (req: Request, res: Respons
 router.get('/messages/:otherUserId', requireAuth, async (req: Request, res: Response) => {
   const userId = req.user!.id;
   const otherId = String(req.params.otherUserId);
+  await ensureMessageReadColumn();
 
   const conn = await queryOne(
     `SELECT id FROM connections WHERE user_id = ? AND connected_user_id = ?`,
@@ -511,6 +543,20 @@ router.get('/messages/:otherUserId', requireAuth, async (req: Request, res: Resp
   if (!conn) {
     res.status(403).json({ error: 'You can only message accepted connections' });
     return;
+  }
+
+  const unreadCheck = await queryOne<{ cnt: number }>(
+    `SELECT COUNT(*) as cnt FROM connection_messages WHERE sender_id = ? AND recipient_id = ? AND COALESCE(is_read, 0) = 0`,
+    [otherId, userId]
+  );
+
+  if (Number(unreadCheck?.cnt ?? 0) > 0) {
+    await execute(
+      `UPDATE connection_messages SET is_read = 1 WHERE sender_id = ? AND recipient_id = ? AND COALESCE(is_read, 0) = 0`,
+      [otherId, userId]
+    );
+    emitToUser(otherId, 'chat:seen', { viewerId: userId });
+    emitToUser(userId, 'network:changed', { action: 'messages_seen', otherId });
   }
 
   const messages = await queryAll(
