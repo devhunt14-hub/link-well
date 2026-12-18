@@ -14,8 +14,27 @@ interface CallTarget {
 const ICE_SERVERS: RTCIceServer[] = [
   { urls: 'stun:stun.l.google.com:19302' },
   { urls: 'stun:stun1.l.google.com:19302' },
-  { urls: 'stun:stun2.l.google.com:19302' },
-  { urls: 'stun:global.stun.twilio.com:3478' },
+  { urls: 'stun:stun.relay.metered.ca:80' },
+  {
+    urls: 'turn:global.relay.metered.ca:80',
+    username: 'e8dd65b92f6dde43e6126c18',
+    credential: 'uWdWNmkhvyqTWx38',
+  },
+  {
+    urls: 'turn:global.relay.metered.ca:80?transport=tcp',
+    username: 'e8dd65b92f6dde43e6126c18',
+    credential: 'uWdWNmkhvyqTWx38',
+  },
+  {
+    urls: 'turn:global.relay.metered.ca:443',
+    username: 'e8dd65b92f6dde43e6126c18',
+    credential: 'uWdWNmkhvyqTWx38',
+  },
+  {
+    urls: 'turns:global.relay.metered.ca:443?transport=tcp',
+    username: 'e8dd65b92f6dde43e6126c18',
+    credential: 'uWdWNmkhvyqTWx38',
+  },
 ];
 
 export function startInAppCall(target: CallTarget) {
@@ -29,6 +48,7 @@ export function CallOverlay() {
   const [peerInfo, setPeerInfo] = useState<{ name: string; avatar?: string | null }>({ name: '' });
   const [muted, setMuted] = useState(false);
   const [speakerOn, setSpeakerOn] = useState(true);
+  const [audioConnected, setAudioConnected] = useState(false);
   const [seconds, setSeconds] = useState(0);
   const [callError, setCallError] = useState('');
 
@@ -70,6 +90,7 @@ export function CallOverlay() {
     incomingOfferRef.current = null;
     setMuted(false);
     setSpeakerOn(true);
+    setAudioConnected(false);
     setSeconds(0);
     secondsRef.current = 0;
   };
@@ -186,7 +207,19 @@ export function CallOverlay() {
         const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
         pcRef.current = pc;
 
-        stream.getTracks().forEach((track) => pc.addTrack(track, stream));
+        pc.oniceconnectionstatechange = () => {
+          const st = pc.iceConnectionState;
+          if (st === 'connected' || st === 'completed') {
+            setAudioConnected(true);
+          } else if (st === 'failed') {
+            setCallError('Audio connection failed (network firewall).');
+          }
+        };
+
+        stream.getAudioTracks().forEach((track) => {
+          track.enabled = true;
+          pc.addTrack(track, stream);
+        });
         pc.ontrack = (event) => {
           const remoteStream = event.streams[0] || new MediaStream([event.track]);
           attachRemoteAudio(remoteStream);
@@ -343,7 +376,19 @@ export function CallOverlay() {
       const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
       pcRef.current = pc;
 
-      stream.getTracks().forEach((track) => pc.addTrack(track, stream));
+      pc.oniceconnectionstatechange = () => {
+        const st = pc.iceConnectionState;
+        if (st === 'connected' || st === 'completed') {
+          setAudioConnected(true);
+        } else if (st === 'failed') {
+          setCallError('Audio connection failed (network firewall).');
+        }
+      };
+
+      stream.getAudioTracks().forEach((track) => {
+        track.enabled = true;
+        pc.addTrack(track, stream);
+      });
       pc.ontrack = (event) => {
         const remoteStream = event.streams[0] || new MediaStream([event.track]);
         attachRemoteAudio(remoteStream);
@@ -388,108 +433,112 @@ export function CallOverlay() {
     return `${mins}:${secs}`;
   };
 
-  if (callState === 'idle') return <audio ref={remoteAudioRef} autoPlay playsInline className="sr-only" />;
-
   return (
-    <div className="fixed inset-0 z-[80] bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <>
       <audio ref={remoteAudioRef} autoPlay playsInline className="sr-only" />
-      <div className="card w-full max-w-xs p-6 text-center space-y-5 animate-fade-up border-2 border-blue-600">
-        <div className="h-20 w-20 rounded-full bg-blue-100 text-blue-800 font-extrabold text-2xl mx-auto flex items-center justify-center overflow-hidden border-4 border-blue-600">
-          {peerInfo.avatar ? (
-            <img src={peerInfo.avatar} alt={peerInfo.name} className="h-full w-full object-cover" />
-          ) : (
-            peerInfo.name?.charAt(0)?.toUpperCase() || 'U'
-          )}
+      {callState !== 'idle' && (
+        <div className="fixed inset-0 z-[80] bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="card w-full max-w-xs p-6 text-center space-y-5 animate-fade-up border-2 border-blue-600">
+            <div className="h-20 w-20 rounded-full bg-blue-100 text-blue-800 font-extrabold text-2xl mx-auto flex items-center justify-center overflow-hidden border-4 border-blue-600">
+              {peerInfo.avatar ? (
+                <img src={peerInfo.avatar} alt={peerInfo.name} className="h-full w-full object-cover" />
+              ) : (
+                peerInfo.name?.charAt(0)?.toUpperCase() || 'U'
+              )}
+            </div>
+
+            <div className="space-y-1">
+              <h3 className="text-lg font-bold text-slate-900">{peerInfo.name}</h3>
+              <p className={`text-xs font-semibold ${callState === 'declined' ? 'text-red-600' : 'text-blue-700'}`}>
+                {callState === 'calling'
+                  ? 'Ringing...'
+                  : callState === 'incoming'
+                  ? 'Incoming Voice Call...'
+                  : callState === 'declined'
+                  ? 'Call Declined'
+                  : audioConnected
+                  ? `Connected • ${formatDuration(seconds)}`
+                  : `Connecting audio... • ${formatDuration(seconds)}`}
+              </p>
+            </div>
+
+            {callError && <p className="text-xs text-red-600 bg-red-50 p-2 rounded-xl">{callError}</p>}
+
+            {callState === 'declined' ? (
+              <div className="pt-2">
+                <span className="inline-block px-4 py-2 rounded-full bg-red-50 text-red-600 text-xs font-bold">
+                  Declined
+                </span>
+              </div>
+            ) : callState === 'incoming' ? (
+              <div className="flex items-center justify-center gap-4 pt-2">
+                <button
+                  type="button"
+                  onClick={() => void endCall('rejected')}
+                  className="h-14 w-14 rounded-full bg-red-600 hover:bg-red-700 text-white flex items-center justify-center shadow-lg cursor-pointer"
+                  title="Decline"
+                >
+                  <PhoneOff className="h-6 w-6" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void acceptIncomingCall()}
+                  className="h-14 w-14 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white flex items-center justify-center shadow-lg cursor-pointer animate-pulse"
+                  title="Accept Call"
+                >
+                  <Phone className="h-6 w-6" />
+                </button>
+              </div>
+            ) : (
+              <div className="flex items-center justify-center gap-4 pt-2">
+                <button
+                  type="button"
+                  onClick={toggleMute}
+                  className="flex flex-col items-center gap-1 cursor-pointer"
+                  title={muted ? 'Unmute' : 'Mute'}
+                >
+                  <div
+                    className={`h-12 w-12 rounded-full flex items-center justify-center border ${
+                      muted ? 'bg-slate-900 text-white border-slate-900' : 'bg-slate-100 text-slate-700 border-slate-200'
+                    }`}
+                  >
+                    {muted ? <MicOff className="h-5 w-5" /> : <Mic className="h-5 w-5" />}
+                  </div>
+                  <span className="text-[10px] font-semibold text-slate-600">{muted ? 'Muted' : 'Mute'}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => void toggleSpeaker()}
+                  className="flex flex-col items-center gap-1 cursor-pointer"
+                  title={speakerOn ? 'Switch to Earpiece' : 'Switch to Speaker'}
+                >
+                  <div
+                    className={`h-12 w-12 rounded-full flex items-center justify-center border ${
+                      speakerOn ? 'bg-blue-700 text-white border-blue-700' : 'bg-slate-100 text-slate-700 border-slate-200'
+                    }`}
+                  >
+                    {speakerOn ? <Volume2 className="h-5 w-5" /> : <Volume1 className="h-5 w-5" />}
+                  </div>
+                  <span className="text-[10px] font-semibold text-slate-600">{speakerOn ? 'Speaker' : 'Earpiece'}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => void endCall('ended')}
+                  className="flex flex-col items-center gap-1 cursor-pointer"
+                  title="End Call"
+                >
+                  <div className="h-14 w-14 rounded-full bg-red-600 hover:bg-red-700 text-white flex items-center justify-center shadow-lg">
+                    <PhoneOff className="h-6 w-6" />
+                  </div>
+                  <span className="text-[10px] font-semibold text-red-600">End</span>
+                </button>
+              </div>
+            )}
+          </div>
         </div>
-
-        <div className="space-y-1">
-          <h3 className="text-lg font-bold text-slate-900">{peerInfo.name}</h3>
-          <p className={`text-xs font-semibold ${callState === 'declined' ? 'text-red-600' : 'text-blue-700'}`}>
-            {callState === 'calling'
-              ? 'Ringing...'
-              : callState === 'incoming'
-              ? 'Incoming Voice Call...'
-              : callState === 'declined'
-              ? 'Call Declined'
-              : `Connected • ${formatDuration(seconds)}`}
-          </p>
-        </div>
-
-        {callError && <p className="text-xs text-red-600 bg-red-50 p-2 rounded-xl">{callError}</p>}
-
-        {callState === 'declined' ? (
-          <div className="pt-2">
-            <span className="inline-block px-4 py-2 rounded-full bg-red-50 text-red-600 text-xs font-bold">
-              Declined
-            </span>
-          </div>
-        ) : callState === 'incoming' ? (
-          <div className="flex items-center justify-center gap-4 pt-2">
-            <button
-              type="button"
-              onClick={() => void endCall('rejected')}
-              className="h-14 w-14 rounded-full bg-red-600 hover:bg-red-700 text-white flex items-center justify-center shadow-lg cursor-pointer"
-              title="Decline"
-            >
-              <PhoneOff className="h-6 w-6" />
-            </button>
-            <button
-              type="button"
-              onClick={() => void acceptIncomingCall()}
-              className="h-14 w-14 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white flex items-center justify-center shadow-lg cursor-pointer animate-pulse"
-              title="Accept Call"
-            >
-              <Phone className="h-6 w-6" />
-            </button>
-          </div>
-        ) : (
-          <div className="flex items-center justify-center gap-4 pt-2">
-            <button
-              type="button"
-              onClick={toggleMute}
-              className="flex flex-col items-center gap-1 cursor-pointer"
-              title={muted ? 'Unmute' : 'Mute'}
-            >
-              <div
-                className={`h-12 w-12 rounded-full flex items-center justify-center border ${
-                  muted ? 'bg-slate-900 text-white border-slate-900' : 'bg-slate-100 text-slate-700 border-slate-200'
-                }`}
-              >
-                {muted ? <MicOff className="h-5 w-5" /> : <Mic className="h-5 w-5" />}
-              </div>
-              <span className="text-[10px] font-semibold text-slate-600">{muted ? 'Muted' : 'Mute'}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => void toggleSpeaker()}
-              className="flex flex-col items-center gap-1 cursor-pointer"
-              title={speakerOn ? 'Switch to Earpiece' : 'Switch to Speaker'}
-            >
-              <div
-                className={`h-12 w-12 rounded-full flex items-center justify-center border ${
-                  speakerOn ? 'bg-blue-700 text-white border-blue-700' : 'bg-slate-100 text-slate-700 border-slate-200'
-                }`}
-              >
-                {speakerOn ? <Volume2 className="h-5 w-5" /> : <Volume1 className="h-5 w-5" />}
-              </div>
-              <span className="text-[10px] font-semibold text-slate-600">{speakerOn ? 'Speaker' : 'Earpiece'}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => void endCall('ended')}
-              className="flex flex-col items-center gap-1 cursor-pointer"
-              title="End Call"
-            >
-              <div className="h-14 w-14 rounded-full bg-red-600 hover:bg-red-700 text-white flex items-center justify-center shadow-lg">
-                <PhoneOff className="h-6 w-6" />
-              </div>
-              <span className="text-[10px] font-semibold text-red-600">End</span>
-            </button>
-          </div>
-        )}
-      </div>
-    </div>
+      )}
+    </>
   );
 }
