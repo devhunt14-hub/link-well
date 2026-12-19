@@ -550,13 +550,35 @@ export function AdminPage() {
               <Search className="h-4 w-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input value={userSearch} onChange={(e) => setUserSearch(e.target.value)} placeholder="Search users by name, @username, email..." className="input-field pl-10" />
             </div>
-            <button
-              type="button"
-              onClick={() => { setError(''); setUserModal({ full_name: '', email: '', username: '', mobile: '', password: '', role: 'user', plan_id: 'plan_free' }); }}
-              className="btn-primary px-4 py-2.5 text-xs inline-flex items-center gap-1.5 cursor-pointer"
-            >
-              <Plus className="h-4 w-4" /> Create User
-            </button>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={async () => {
+                  try {
+                    const res = await api<{ users: any[]; totalUsers: number }>('/admin/users-with-data');
+                    const blob = new Blob([JSON.stringify(res, null, 2)], { type: 'application/json' });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = `linkwell-all-users-data-${new Date().toISOString().slice(0, 10)}.json`;
+                    a.click();
+                    URL.revokeObjectURL(url);
+                  } catch (err: any) {
+                    setError(err?.message || 'Failed to export users data');
+                  }
+                }}
+                className="btn-secondary px-4 py-2.5 text-xs inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                Export All Users Data
+              </button>
+              <button
+                type="button"
+                onClick={() => { setError(''); setUserModal({ full_name: '', email: '', username: '', mobile: '', password: '', role: 'user', plan_id: 'plan_free' }); }}
+                className="btn-primary px-4 py-2.5 text-xs inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <Plus className="h-4 w-4" /> Create User
+              </button>
+            </div>
           </div>
 
           <div className="card overflow-x-auto">

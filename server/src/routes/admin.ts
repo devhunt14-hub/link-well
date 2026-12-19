@@ -148,6 +148,102 @@ router.get('/users', async (_req: Request, res: Response) => {
   res.json({ users });
 });
 
+router.get('/users-with-data', async (_req: Request, res: Response) => {
+  const [
+    users,
+    userProfiles,
+    businessProfiles,
+    publicProfiles,
+    contacts,
+    events,
+    meetings,
+    followups,
+    leads,
+    customers,
+    tasks,
+    products,
+    quotations,
+    invoices,
+    notifications,
+  ] = await Promise.all([
+    queryAll<any>(
+      `SELECT u.id, u.full_name, u.email, u.username, u.user_code, u.mobile, u.role, u.is_verified, u.is_active, u.is_suspended, u.onboarding_completed, u.last_login_at, u.created_at,
+              sp.name as plan_name, s.status as subscription_status, COALESCE(s.plan_id, 'plan_free') as plan_id
+       FROM users u
+       LEFT JOIN subscriptions s ON s.user_id = u.id
+       LEFT JOIN subscription_plans sp ON sp.id = s.plan_id
+       ORDER BY u.created_at DESC`
+    ),
+    queryAll<any>(`SELECT * FROM user_profiles`),
+    queryAll<any>(`SELECT * FROM business_profiles`),
+    queryAll<any>(`SELECT * FROM public_profiles`),
+    queryAll<any>(`SELECT * FROM contacts`),
+    queryAll<any>(`SELECT * FROM networking_events`),
+    queryAll<any>(`SELECT * FROM meetings`),
+    queryAll<any>(`SELECT * FROM followups`),
+    queryAll<any>(`SELECT * FROM leads`),
+    queryAll<any>(`SELECT * FROM customers`),
+    queryAll<any>(`SELECT * FROM tasks`),
+    queryAll<any>(`SELECT * FROM products_services`),
+    queryAll<any>(`SELECT * FROM quotations`),
+    queryAll<any>(`SELECT * FROM invoices`),
+    queryAll<any>(`SELECT * FROM notifications`),
+  ]);
+
+  const groupByUser = (rows: any[]) => {
+    const map = new Map<string, any[]>();
+    for (const r of rows) {
+      const list = map.get(r.user_id) || [];
+      list.push(r);
+      map.set(r.user_id, list);
+    }
+    return map;
+  };
+
+  const singleByUser = (rows: any[]) => {
+    const map = new Map<string, any>();
+    for (const r of rows) map.set(r.user_id, r);
+    return map;
+  };
+
+  const upMap = singleByUser(userProfiles);
+  const bpMap = singleByUser(businessProfiles);
+  const ppMap = singleByUser(publicProfiles);
+  const cMap = groupByUser(contacts);
+  const eMap = groupByUser(events);
+  const mMap = groupByUser(meetings);
+  const fMap = groupByUser(followups);
+  const lMap = groupByUser(leads);
+  const cuMap = groupByUser(customers);
+  const tMap = groupByUser(tasks);
+  const pMap = groupByUser(products);
+  const qMap = groupByUser(quotations);
+  const iMap = groupByUser(invoices);
+  const nMap = groupByUser(notifications);
+
+  const enriched = users.map((u) => ({
+    ...u,
+    userProfile: upMap.get(u.id) || null,
+    businessProfile: bpMap.get(u.id) || null,
+    publicProfile: ppMap.get(u.id) || null,
+    data: {
+      contacts: cMap.get(u.id) || [],
+      events: eMap.get(u.id) || [],
+      meetings: mMap.get(u.id) || [],
+      followups: fMap.get(u.id) || [],
+      leads: lMap.get(u.id) || [],
+      customers: cuMap.get(u.id) || [],
+      tasks: tMap.get(u.id) || [],
+      products: pMap.get(u.id) || [],
+      quotations: qMap.get(u.id) || [],
+      invoices: iMap.get(u.id) || [],
+      notifications: nMap.get(u.id) || [],
+    },
+  }));
+
+  res.json({ users: enriched, totalUsers: enriched.length });
+});
+
 router.post('/users', async (req: Request, res: Response) => {
   const { full_name, email, username, mobile, password, role, plan_id } = req.body as Record<string, string>;
   if (!full_name || !email || !password) {
