@@ -1,5 +1,9 @@
-import webpush from 'web-push';
+import { createRequire } from 'module';
+import type webpushType from 'web-push';
 import { execute, queryAll, queryOne } from '../db/client.js';
+
+const require = createRequire(import.meta.url);
+const webpush = require('web-push') as typeof webpushType;
 
 let cachedVapid: { publicKey: string; privateKey: string } | null = null;
 let vapidInitPromise: Promise<{ publicKey: string; privateKey: string }> | null = null;
