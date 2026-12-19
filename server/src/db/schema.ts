@@ -101,10 +101,12 @@ const SCHEMA_STATEMENTS = [
     name TEXT NOT NULL,
     event_type TEXT DEFAULT 'Conference',
     event_date TEXT NOT NULL,
+    event_time TEXT,
     location TEXT,
     organizer TEXT,
     description TEXT,
     notes TEXT,
+    reminder_sent INTEGER NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     updated_at TEXT NOT NULL DEFAULT (datetime('now')),
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
@@ -727,6 +729,12 @@ export async function initializeDatabase(): Promise<void> {
   try {
     await db.execute(`SELECT 1 FROM event_invites LIMIT 1`);
     await db.execute(`SELECT 1 FROM connection_messages LIMIT 1`);
+    try {
+      await db.execute(`SELECT event_time, reminder_sent FROM networking_events LIMIT 1`);
+    } catch {
+      try { await db.execute(`ALTER TABLE networking_events ADD COLUMN event_time TEXT`); } catch {}
+      try { await db.execute(`ALTER TABLE networking_events ADD COLUMN reminder_sent INTEGER NOT NULL DEFAULT 0`); } catch {}
+    }
     await ensureDefaultAdmin(db);
     return;
   } catch {
@@ -746,6 +754,8 @@ export async function initializeDatabase(): Promise<void> {
   }
 
   // Safe migrations for existing databases
+  try { await db.execute(`ALTER TABLE networking_events ADD COLUMN event_time TEXT`); } catch {}
+  try { await db.execute(`ALTER TABLE networking_events ADD COLUMN reminder_sent INTEGER NOT NULL DEFAULT 0`); } catch {}
   try { await db.execute(`ALTER TABLE users ADD COLUMN username TEXT`); } catch {}
   try { await db.execute(`ALTER TABLE users ADD COLUMN user_code TEXT`); } catch {}
   try { await db.execute(`ALTER TABLE users ADD COLUMN is_online INTEGER NOT NULL DEFAULT 0`); } catch {}

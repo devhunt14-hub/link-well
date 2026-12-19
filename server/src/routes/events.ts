@@ -13,6 +13,7 @@ const eventSchema = z.object({
   name: z.string().min(1, 'Event name is required').max(150),
   event_type: z.string().max(80).default('Conference'),
   event_date: z.string().min(1, 'Event date is required'),
+  event_time: z.string().max(40).optional().nullable(),
   location: z.string().max(200).optional().nullable(),
   organizer: z.string().max(150).optional().nullable(),
   description: z.string().max(2000).optional().nullable(),
@@ -35,7 +36,7 @@ router.get('/', requireAuth, async (req: Request, res: Response) => {
 
 router.get('/invites/received', requireAuth, async (req: Request, res: Response) => {
   const invites = await queryAll(
-    `SELECT ei.*, ne.name as event_name, ne.event_type, ne.event_date, ne.location as event_location, ne.description as event_description,
+    `SELECT ei.*, ne.name as event_name, ne.event_type, ne.event_date, ne.event_time, ne.location as event_location, ne.description as event_description,
             u.full_name as sender_name, u.username as sender_username, up.avatar_url as sender_avatar
      FROM event_invites ei
      JOIN networking_events ne ON ne.id = ei.event_id
@@ -50,7 +51,7 @@ router.get('/invites/received', requireAuth, async (req: Request, res: Response)
 
 router.get('/invites/sent', requireAuth, async (req: Request, res: Response) => {
   const invites = await queryAll(
-    `SELECT ei.*, ne.name as event_name, ne.event_date,
+    `SELECT ei.*, ne.name as event_name, ne.event_type, ne.event_date, ne.event_time, ne.location as event_location,
             u.full_name as recipient_name, u.username as recipient_username, up.avatar_url as recipient_avatar
      FROM event_invites ei
      JOIN networking_events ne ON ne.id = ei.event_id
@@ -73,8 +74,8 @@ router.post('/:id/invite', requireAuth, async (req: Request, res: Response) => {
     return;
   }
 
-  const event = await queryOne<{ id: string; name: string; event_date: string }>(
-    `SELECT id, name, event_date FROM networking_events WHERE id = ? AND user_id = ?`,
+  const event = await queryOne<{ id: string; name: string; event_date: string; event_time: string | null; location: string | null }>(
+    `SELECT id, name, event_date, event_time, location FROM networking_events WHERE id = ? AND user_id = ?`,
     [eventId, senderId]
   );
   if (!event) {
@@ -106,8 +107,8 @@ router.post('/:id/invite', requireAuth, async (req: Request, res: Response) => {
       userId: recipientId,
       type: 'system',
       title: 'Event Invitation',
-      message: `${req.user!.full_name} invited you to "${event.name}" on ${event.event_date}`,
-      link: '/network',
+      message: `${req.user!.full_name} invited you to "${event.name}" on ${event.event_date}${event.event_time ? ` at ${event.event_time}` : ''}${event.location ? ` (${event.location})` : ''}`,
+      link: '/network?tab=invites',
     });
     emitToUser(recipientId, 'events:changed', { action: 'invite_received', inviteId });
     invitedCount++;
@@ -165,9 +166,9 @@ router.post('/', requireAuth, async (req: Request, res: Response) => {
   const userId = req.user!.id;
   const id = uuidv4();
   await execute(
-    `INSERT INTO networking_events (id, user_id, name, event_type, event_date, location, organizer, description, notes)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    [id, userId, d.name, d.event_type, d.event_date, d.location || null, d.organizer || null, d.description || null, d.notes || null]
+    `INSERT INTO networking_events (id, user_id, name, event_type, event_date, event_time, location, organizer, description, notes)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [id, userId, d.name, d.event_type, d.event_date, d.event_time || null, d.location || null, d.organizer || null, d.description || null, d.notes || null]
   );
   const created = await queryOne(`SELECT * FROM networking_events WHERE id = ?`, [id]);
   emitToUser(userId, 'events:changed', { action: 'created', event: created });
@@ -233,13 +234,14 @@ router.put('/:id', requireAuth, async (req: Request, res: Response) => {
       name = COALESCE(?, name),
       event_type = COALESCE(?, event_type),
       event_date = COALESCE(?, event_date),
+      event_time = COALESCE(?, event_time),
       location = COALESCE(?, location),
       organizer = COALESCE(?, organizer),
       description = COALESCE(?, description),
       notes = COALESCE(?, notes),
       updated_at = datetime('now')
      WHERE id = ? AND user_id = ?`,
-    [d.name ?? null, d.event_type ?? null, d.event_date ?? null, d.location ?? null, d.organizer ?? null, d.description ?? null, d.notes ?? null, String(req.params.id), userId]
+    [d.name ?? null, d.event_type ?? null, d.event_date ?? null, d.event_time ?? null, d.location ?? null, d.organizer ?? null, d.description ?? null, d.notes ?? null, String(req.params.id), userId]
   );
   const updated = await queryOne(`SELECT * FROM networking_events WHERE id = ? AND user_id = ?`, [String(req.params.id), userId]);
   emitToUser(userId, 'events:changed', { action: 'updated', event: updated });
@@ -273,9 +275,37 @@ router.get('/:id/export', requireAuth, async (req: Request, res: Response) => {
 });
 
 router.delete('/:id', requireAuth, async (req: Request, res: Response) => {
-  await execute(`DELETE FROM networking_events WHERE id = ? AND user_id = ?`, [String(req.params.id), req.user!.id]);
-  emitToUser(req.user!.id, 'events:changed', { action: 'deleted', id: String(req.params.id) });
-  res.json({ message: 'Event deleted' });
+  const userId = req.user!.id;
+  const eventId = String(req.params.id);
+  const event = await queryOne<{ id: string; name: string; event_date: string; event_time: string | null; location: string | null }>(
+    `SELECT id, name, event_date, event_time, location FROM networking_events WHERE id = ? AND user_id = ?`,
+    [eventId, userId]
+  );
+  if (!event) {
+    res.status(404).json({ error: 'Event not found' });
+    return;
+  }
+
+  const invitesToNotify = await queryAll<{ recipient_id: string; status: string }>(
+    `SELECT recipient_id, status FROM event_invites WHERE event_id = ? AND status IN ('pending', 'accepted')`,
+    [eventId]
+  );
+
+  await execute(`DELETE FROM networking_events WHERE id = ? AND user_id = ?`, [eventId, userId]);
+
+  for (const inv of invitesToNotify) {
+    await createNotification({
+      userId: inv.recipient_id,
+      type: 'system',
+      title: 'Event Cancelled',
+      message: `"${event.name}" scheduled for ${event.event_date}${event.event_time ? ` at ${event.event_time}` : ''} was cancelled by ${req.user!.full_name}.`,
+      link: '/network?tab=invites',
+    });
+    emitToUser(inv.recipient_id, 'events:changed', { action: 'cancelled', id: eventId });
+  }
+
+  emitToUser(userId, 'events:changed', { action: 'deleted', id: eventId });
+  res.json({ message: 'Event deleted and invitees notified' });
 });
 
 export default router;

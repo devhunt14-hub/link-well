@@ -18,6 +18,7 @@ export function LeadsPage() {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const [view, setView] = useState<'kanban' | 'list'>('kanban');
+  const [showAllLeads, setShowAllLeads] = useState(false);
   const [search, setSearch] = useState('');
   const [showModal, setShowModal] = useState(false);
   const [confirmDeleteLead, setConfirmDeleteLead] = useState<{ id: string; lead_name: string } | null>(null);
@@ -127,7 +128,7 @@ export function LeadsPage() {
                   <span className="px-2 py-0.5 rounded-full bg-white text-xs font-bold text-blue-700">{stageLeads.length}</span>
                 </div>
                 <div className="space-y-2.5">
-                  {stageLeads.map((l) => (
+                  {(showAllLeads ? stageLeads : stageLeads.slice(0, 3)).map((l) => (
                     <div key={l.id} className="card p-3.5 space-y-2">
                       <div className="flex items-start justify-between gap-2">
                         <div>
@@ -161,6 +162,15 @@ export function LeadsPage() {
                     </div>
                   ))}
                 </div>
+                {stageLeads.length > 3 && (
+                  <button
+                    type="button"
+                    onClick={() => setShowAllLeads((v) => !v)}
+                    className="w-full py-2 rounded-xl bg-white hover:bg-blue-50 text-blue-700 text-xs font-semibold border border-slate-200 cursor-pointer"
+                  >
+                    {showAllLeads ? 'Show Less' : `Show More (${stageLeads.length - 3} more)`}
+                  </button>
+                )}
               </div>
             );
           })}
@@ -178,7 +188,7 @@ export function LeadsPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {leads.map((l) => (
+              {(showAllLeads ? leads : leads.slice(0, 3)).map((l) => (
                 <tr key={l.id}>
                   <td className="p-3.5">
                     <p className="font-semibold text-slate-900">{l.lead_name}</p>
@@ -205,6 +215,17 @@ export function LeadsPage() {
               ))}
             </tbody>
           </table>
+          {leads.length > 3 && (
+            <div className="p-3 border-t border-slate-100 text-center">
+              <button
+                type="button"
+                onClick={() => setShowAllLeads((v) => !v)}
+                className="px-4 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-semibold cursor-pointer"
+              >
+                {showAllLeads ? 'Show Less' : `Show More (${leads.length - 3} more)`}
+              </button>
+            </div>
+          )}
         </div>
       )}
 

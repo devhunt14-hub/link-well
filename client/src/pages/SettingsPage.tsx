@@ -196,10 +196,8 @@ export function SettingsPage() {
 
       {tab === 'account' && (
         <form onSubmit={(e) => saveSection(e, 'account', account)} className="card overflow-hidden">
-          {/* Unique Red-Blue-White Profile Cover Banner */}
-          <div className="h-24 bg-blue-700 relative" />
-          <div className="px-6 pb-6 space-y-5">
-            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 -mt-10 pb-4 border-b border-slate-100">
+          <div className="p-5 sm:p-6 space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100">
               <div className="flex items-end gap-4">
                 <div className="ig-ring shrink-0 shadow-lg">
                   <div className="relative h-20 w-20 rounded-full bg-white text-blue-800 flex items-center justify-center font-bold text-2xl overflow-hidden border-2 border-white">

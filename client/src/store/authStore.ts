@@ -25,6 +25,9 @@ export interface AlarmPayload {
   purpose: string;
   meetingDate: string;
   meetingTime: string;
+  meetingType?: string;
+  notes?: string;
+  label?: string | null;
   location: string;
   snoozeCount: number;
   defaultSnoozeMinutes: number;

@@ -3,6 +3,8 @@
 @layer base {
   html, body {
     overscroll-behavior-x: none;
+    overflow-x: hidden;
+    max-width: 100%;
   }
 
   body {
@@ -131,6 +133,59 @@
   background-color: #1d4ed8;
   border-color: #1d4ed8;
   color: #ffffff;
+}
+
+@keyframes lwPhonePeReveal {
+  0% {
+    opacity: 0;
+    transform: perspective(900px) translateY(28px) scale(0.86) rotateX(12deg);
+  }
+  65% {
+    opacity: 1;
+    transform: perspective(900px) translateY(-4px) scale(1.02) rotateX(-2deg);
+  }
+  100% {
+    opacity: 1;
+    transform: perspective(900px) translateY(0) scale(1) rotateX(0deg);
+  }
+}
+
+@keyframes lwRingPop {
+  0% {
+    transform: scale(0.4);
+    opacity: 0;
+  }
+  60% {
+    transform: scale(1.12);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes lwScanLaser {
+  0%, 100% {
+    transform: translateY(10px);
+    opacity: 0.75;
+  }
+  50% {
+    transform: translateY(220px);
+    opacity: 1;
+  }
+}
+
+.animate-phonepe-reveal {
+  animation: lwPhonePeReveal 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-ring-pop {
+  animation: lwRingPop 0.45s cubic-bezier(0.22, 1, 0.36, 1) 0.1s both;
+}
+
+.animate-scan-laser {
+  animation: lwScanLaser 2.1s ease-in-out infinite;
 }
 
 .animate-float-slow {

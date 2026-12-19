@@ -133,7 +133,8 @@ export function MeetingsPage() {
       setFormError('Please select a future date and time (past dates and times are disabled).');
       return;
     }
-    const scheduled_at = new Date(`${form.meeting_date}T${form.meeting_time}:00`).toISOString();
+    const cleanTime = form.meeting_time.length === 5 ? `${form.meeting_time}:00` : form.meeting_time;
+    const scheduled_at = new Date(`${form.meeting_date}T${cleanTime}`).toISOString();
     const payload = { ...form, scheduled_at };
     if (editingId) {
       updateMut.mutate({ id: editingId, payload });
@@ -305,10 +306,21 @@ export function MeetingsPage() {
                 </div>
               </div>
               <p className="text-sm text-slate-700 font-medium">{m.purpose}</p>
-              <div className="space-y-1 text-xs text-slate-600">
-                <p className="flex items-center gap-1.5"><Calendar className="h-3.5 w-3.5 text-blue-700" /> {m.meeting_date} at {m.meeting_time} ({m.duration_minutes}m)</p>
-                {m.location && <p className="flex items-center gap-1.5"><MapPin className="h-3.5 w-3.5 text-blue-700" /> {m.location}</p>}
-                <p className="flex items-center gap-1.5"><Clock className="h-3.5 w-3.5 text-blue-700" /> {(m.reminders || []).length} Alarm(s) set</p>
+              <div className="space-y-1.5 text-xs text-slate-600">
+                <p className="flex items-start gap-1.5 min-w-0">
+                  <Calendar className="h-3.5 w-3.5 text-blue-700 shrink-0 mt-0.5" />
+                  <span className="tabular-nums break-words">{m.meeting_date} • {m.meeting_time} ({m.duration_minutes}m)</span>
+                </p>
+                {m.location && (
+                  <p className="flex items-start gap-1.5 min-w-0">
+                    <MapPin className="h-3.5 w-3.5 text-blue-700 shrink-0 mt-0.5" />
+                    <span className="break-words">{m.location}</span>
+                  </p>
+                )}
+                <p className="flex items-center gap-1.5">
+                  <Clock className="h-3.5 w-3.5 text-blue-700 shrink-0" />
+                  <span>{(m.reminders || []).length} Alarm(s) set</span>
+                </p>
               </div>
 
               <div className="pt-2 border-t border-slate-100 flex items-center justify-between gap-2">

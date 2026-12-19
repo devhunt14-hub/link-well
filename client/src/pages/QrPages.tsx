@@ -101,20 +101,19 @@ export function QrScannerPage() {
         const devices = await Html5Qrcode.getCameras();
         if (cancelled) return;
         setCameras(devices);
-        const back = devices.find((d) => /back|rear|environment/i.test(d.label));
-        if (back) setSelectedCam(back.id);
-        else if (devices[0]) setSelectedCam(devices[0].id);
-      } catch {
-        // Ignore camera enumeration failure; facingMode: 'environment' will still be attempted
-      }
+        // Pick the primary main rear camera (avoiding ultra-wide/macro/telephoto when labeled)
+        const primaryBack =
+          devices.find((d) => /back|rear|environment/i.test(d.label) && !/ultra|wide|macro|tele|0\.5|2x|3x/i.test(d.label)) ||
+          devices.find((d) => /back|rear|environment/i.test(d.label)) ||
+          devices[0];
+        if (primaryBack) setSelectedCam(primaryBack.id);
 
-      if (cancelled) return;
-      try {
+        if (cancelled) return;
         const html5Qr = new Html5Qrcode('qr-reader-box');
         scannerRef.current = html5Qr;
         await html5Qr.start(
-          { facingMode: 'environment' },
-          { fps: 10, qrbox: { width: 240, height: 240 } },
+          primaryBack ? primaryBack.id : { facingMode: { ideal: 'environment' } },
+          { fps: 12, qrbox: { width: 240, height: 240 } },
           (decodedText) => {
             void html5Qr.stop().then(() => setScanning(false));
             void resolveQrValue(decodedText);
@@ -124,8 +123,25 @@ export function QrScannerPage() {
         if (!cancelled) setScanning(true);
         else if (html5Qr.isScanning) await html5Qr.stop().catch(() => {});
       } catch {
-        if (!cancelled) {
-          setError('Camera access denied or unavailable. You can upload a QR image from your gallery instead.');
+        if (cancelled) return;
+        try {
+          const html5Qr = new Html5Qrcode('qr-reader-box');
+          scannerRef.current = html5Qr;
+          await html5Qr.start(
+            { facingMode: 'environment' },
+            { fps: 12, qrbox: { width: 240, height: 240 } },
+            (decodedText) => {
+              void html5Qr.stop().then(() => setScanning(false));
+              void resolveQrValue(decodedText);
+            },
+            () => {}
+          );
+          if (!cancelled) setScanning(true);
+          else if (html5Qr.isScanning) await html5Qr.stop().catch(() => {});
+        } catch {
+          if (!cancelled) {
+            setError('Camera access denied or unavailable. You can upload a QR image from your gallery instead.');
+          }
         }
       }
     };
@@ -265,74 +281,99 @@ export function QrScannerPage() {
           </div>
         )}
 
-        <div
-          id="qr-reader-box"
-          className={`w-full rounded-2xl overflow-hidden bg-slate-100 min-h-[260px] flex items-center justify-center transition-all duration-300 ${
-            resolved?.profile ? 'hidden' : ''
-          }`}
-        />
+        <div className={`relative w-full rounded-2xl overflow-hidden bg-slate-950 min-h-[260px] ${resolved?.profile ? 'hidden' : ''}`}>
+          <div id="qr-reader-box" className="w-full min-h-[260px] flex items-center justify-center" />
+          {scanning && (
+            <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+              <div className="relative h-56 w-56 rounded-2xl border-2 border-blue-400/50">
+                <span className="absolute -top-0.5 -left-0.5 h-6 w-6 border-t-4 border-l-4 border-blue-400 rounded-tl-xl" />
+                <span className="absolute -top-0.5 -right-0.5 h-6 w-6 border-t-4 border-r-4 border-blue-400 rounded-tr-xl" />
+                <span className="absolute -bottom-0.5 -left-0.5 h-6 w-6 border-b-4 border-l-4 border-blue-400 rounded-bl-xl" />
+                <span className="absolute -bottom-0.5 -right-0.5 h-6 w-6 border-b-4 border-r-4 border-blue-400 rounded-br-xl" />
+                <div className="animate-scan-laser mx-2 h-0.5 rounded-full bg-gradient-to-r from-transparent via-blue-400 to-transparent shadow-[0_0_12px_#60a5fa]" />
+              </div>
+            </div>
+          )}
+        </div>
         <div id="qr-file-temp" className="hidden" />
 
         {resolved?.profile ? (
-          <div className="p-5 rounded-2xl border-2 border-blue-600 bg-white space-y-4 shadow-lg animate-fade-up">
-            <div className="flex items-center gap-3.5">
-              <div className="h-16 w-16 rounded-full bg-blue-700 text-white text-xl font-bold flex items-center justify-center overflow-hidden border-2 border-blue-600 shrink-0">
-                {resolved.profile.avatar_url ? (
-                  <img src={resolved.profile.avatar_url} alt={resolved.profile.name} className="h-full w-full object-cover" />
-                ) : (
-                  resolved.profile.name?.charAt(0)?.toUpperCase()
-                )}
+          <div className="animate-phonepe-reveal rounded-2xl border-2 border-blue-600 bg-white overflow-hidden shadow-xl">
+            <div className="bg-gradient-to-r from-blue-700 via-blue-600 to-indigo-700 px-5 py-3.5 text-white flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <div className="animate-ring-pop h-8 w-8 rounded-full bg-emerald-400 text-slate-950 flex items-center justify-center shadow-md">
+                  <CheckCircle2 className="h-5 w-5" />
+                </div>
+                <div>
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-blue-100">QR Verified</p>
+                  <p className="text-xs font-extrabold">LinkWell Member Profile</p>
+                </div>
               </div>
-              <div className="min-w-0 flex-1">
-                <h2 className="font-bold text-lg text-slate-900 truncate">{resolved.profile.name}</h2>
-                {(resolved.profile.username || resolved.profile.user_code) && (
-                  <p className="text-xs font-bold text-blue-700 truncate">
-                    {resolved.profile.username ? `@${resolved.profile.username}` : ''}
-                    {resolved.profile.username && resolved.profile.user_code ? ' • ' : ''}
-                    {resolved.profile.user_code || ''}
-                  </p>
-                )}
-                {resolved.profile.designation && (
-                  <p className="text-xs text-slate-700 font-medium truncate">{resolved.profile.designation}</p>
-                )}
-                {resolved.profile.business_name && (
-                  <p className="text-xs text-slate-500 truncate">{resolved.profile.business_name}</p>
-                )}
-              </div>
+              <ScanLine className="h-5 w-5 text-blue-200" />
             </div>
 
-            {resolved.profile.services_offered && (
-              <p className="text-xs text-slate-600 bg-slate-50 p-3 rounded-xl">{resolved.profile.services_offered}</p>
-            )}
-
-            {connectedMsg ? (
-              <div className="p-3 rounded-xl bg-emerald-50 text-emerald-800 text-sm font-semibold flex items-center gap-2">
-                <CheckCircle2 className="h-4 w-4" /> Requested — Connection request sent!
+            <div className="p-5 space-y-4">
+              <div className="flex items-center gap-3.5">
+                <div className="ig-ring shrink-0 shadow-md">
+                  <div className="h-16 w-16 rounded-full bg-blue-700 text-white text-xl font-bold flex items-center justify-center overflow-hidden border-2 border-white">
+                    {resolved.profile.avatar_url ? (
+                      <img src={resolved.profile.avatar_url} alt={resolved.profile.name} className="h-full w-full object-cover" />
+                    ) : (
+                      resolved.profile.name?.charAt(0)?.toUpperCase()
+                    )}
+                  </div>
+                </div>
+                <div className="min-w-0 flex-1">
+                  <h2 className="font-bold text-lg text-slate-900 truncate">{resolved.profile.name}</h2>
+                  {(resolved.profile.username || resolved.profile.user_code) && (
+                    <p className="text-xs font-bold text-blue-700 truncate">
+                      {resolved.profile.username ? `@${resolved.profile.username}` : ''}
+                      {resolved.profile.username && resolved.profile.user_code ? ' • ' : ''}
+                      {resolved.profile.user_code || ''}
+                    </p>
+                  )}
+                  {resolved.profile.designation && (
+                    <p className="text-xs text-slate-700 font-medium truncate">{resolved.profile.designation}</p>
+                  )}
+                  {resolved.profile.business_name && (
+                    <p className="text-xs text-slate-500 truncate">{resolved.profile.business_name}</p>
+                  )}
+                </div>
               </div>
-            ) : resolved.isSelf ? (
-              <p className="text-xs text-slate-500">This is your own QR code.</p>
-            ) : resolved.isConnected ? (
-              <p className="text-xs font-semibold text-emerald-700">Already connected in My Network.</p>
-            ) : resolved.hasPendingRequest ? (
-              <p className="text-xs font-semibold text-amber-700">Requested — Connection request pending.</p>
-            ) : (
-              <button type="button" onClick={sendConnectionRequest} className="btn-primary w-full py-3 text-sm flex items-center justify-center gap-2 cursor-pointer">
-                <UserPlus className="h-4 w-4" /> Connect & Save to Network
-              </button>
-            )}
 
-            <button
-              type="button"
-              onClick={() => {
-                setResolved(null);
-                setConnectedMsg('');
-                setError('');
-                void startCamera();
-              }}
-              className="btn-secondary w-full py-2.5 text-xs flex items-center justify-center gap-1.5 cursor-pointer"
-            >
-              <Camera className="h-3.5 w-3.5" /> Scan Another QR
-            </button>
+              {resolved.profile.services_offered && (
+                <p className="text-xs text-slate-600 bg-slate-50 p-3 rounded-xl">{resolved.profile.services_offered}</p>
+              )}
+
+              {connectedMsg ? (
+                <div className="p-3 rounded-xl bg-emerald-50 text-emerald-800 text-sm font-semibold flex items-center gap-2">
+                  <CheckCircle2 className="h-4 w-4" /> Requested — Connection request sent!
+                </div>
+              ) : resolved.isSelf ? (
+                <p className="text-xs text-slate-500">This is your own QR code.</p>
+              ) : resolved.isConnected ? (
+                <p className="text-xs font-semibold text-emerald-700">Already connected in My Network.</p>
+              ) : resolved.hasPendingRequest ? (
+                <p className="text-xs font-semibold text-amber-700">Requested — Connection request pending.</p>
+              ) : (
+                <button type="button" onClick={sendConnectionRequest} className="btn-primary w-full py-3 text-sm flex items-center justify-center gap-2 cursor-pointer">
+                  <UserPlus className="h-4 w-4" /> Connect & Save to Network
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={() => {
+                  setResolved(null);
+                  setConnectedMsg('');
+                  setError('');
+                  void startCamera();
+                }}
+                className="w-full py-2.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-slate-700 flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <Camera className="h-3.5 w-3.5" /> Scan Another QR
+              </button>
+            </div>
           </div>
         ) : (
           <div className="flex flex-wrap gap-2.5">

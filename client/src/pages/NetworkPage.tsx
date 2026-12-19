@@ -13,6 +13,7 @@ import {
   Grid3X3,
   Image as ImageIcon,
   Lock,
+  MapPin,
   Maximize2,
   MessageCircle,
   MessageSquare,
@@ -150,6 +151,16 @@ export function NetworkPage() {
   const [inlineToast, setInlineToast] = useState('');
   const [pendingRequestedIds, setPendingRequestedIds] = useState<Set<string>>(() => new Set());
   const [editProfileOpen, setEditProfileOpen] = useState(false);
+  const [createEventOpen, setCreateEventOpen] = useState(false);
+  const [newEventForm, setNewEventForm] = useState({
+    name: '',
+    event_type: 'Meetup',
+    event_date: new Date().toISOString().slice(0, 10),
+    event_time: '10:00',
+    location: '',
+    description: '',
+  });
+  const [newEventInvitees, setNewEventInvitees] = useState<string[]>([]);
   const [editForm, setEditForm] = useState({
     full_name: '',
     username: '',
@@ -431,6 +442,49 @@ export function NetworkPage() {
       queryClient.invalidateQueries({ queryKey: ['chat-messages'] });
       queryClient.invalidateQueries({ queryKey: ['network'] });
       showToast('Messages deleted');
+    },
+  });
+
+  const createAndInviteEventMut = useMutation({
+    mutationFn: async () => {
+      const created = await api<{ event: any }>('/events', {
+        method: 'POST',
+        body: JSON.stringify(newEventForm),
+      });
+      if (created?.event?.id && newEventInvitees.length > 0) {
+        await api(`/events/${created.event.id}/invite`, {
+          method: 'POST',
+          body: JSON.stringify({ recipientIds: newEventInvitees }),
+        });
+      }
+      return created;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['events'] });
+      queryClient.invalidateQueries({ queryKey: ['event-invites-sent'] });
+      setCreateEventOpen(false);
+      setNewEventInvitees([]);
+      setNewEventForm({
+        name: '',
+        event_type: 'Meetup',
+        event_date: new Date().toISOString().slice(0, 10),
+        event_time: '10:00',
+        location: '',
+        description: '',
+      });
+      setInlineToast('Event created & invites sent!');
+      window.setTimeout(() => setInlineToast(''), 3500);
+    },
+  });
+
+  const deleteEventMut = useMutation({
+    mutationFn: (id: string) => api(`/events/${id}`, { method: 'DELETE' }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['events'] });
+      queryClient.invalidateQueries({ queryKey: ['event-invites-sent'] });
+      queryClient.invalidateQueries({ queryKey: ['event-invites-received'] });
+      setInlineToast('Event cancelled and invitees notified.');
+      window.setTimeout(() => setInlineToast(''), 3500);
     },
   });
 
@@ -1493,88 +1547,275 @@ export function NetworkPage() {
 
       {/* TAB 4: EVENT INVITES */}
       {tab === 'invites' && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-          <div className="card p-5 space-y-3">
-            <h2 className="font-bold text-slate-900">Received Event Invites</h2>
-            {receivedInvites.length === 0 ? (
-              <p className="text-sm text-slate-500">No event invitations received yet.</p>
-            ) : (
-              receivedInvites.map((inv) => (
-                <div key={inv.id} className="p-4 rounded-xl border border-slate-200 space-y-2">
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <p className="font-bold text-sm text-slate-900">{inv.event_name}</p>
+        <div className="space-y-5">
+          <div className="card p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 className="font-bold text-slate-900">Events & Invitations</h2>
+              <p className="text-xs text-slate-500">Create events, invite your connections, and manage RSVPs</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setNewEventInvitees([]);
+                setCreateEventOpen(true);
+              }}
+              className="btn-primary px-4 py-2.5 text-xs inline-flex items-center gap-1.5 cursor-pointer shrink-0"
+            >
+              <Plus className="h-4 w-4" /> Create Event & Invite
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+            <div className="card p-5 space-y-3">
+              <h2 className="font-bold text-slate-900">Received Event Invites</h2>
+              {receivedInvites.length === 0 ? (
+                <p className="text-sm text-slate-500">No event invitations received yet.</p>
+              ) : (
+                receivedInvites.map((inv) => (
+                  <div key={inv.id} className="p-4 rounded-xl border border-slate-200 space-y-2">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="font-bold text-sm text-slate-900 break-words">{inv.event_name}</p>
+                        <p className="text-xs text-slate-500">
+                          Invited by <strong className="text-blue-700">{inv.sender_name}</strong> (@{inv.sender_username})
+                        </p>
+                        <div className="text-xs text-slate-600 mt-1.5 space-y-0.5">
+                          <p className="flex items-center gap-1.5">
+                            <Clock className="h-3.5 w-3.5 text-blue-700 shrink-0" />
+                            <span>
+                              {inv.event_date}
+                              {inv.event_time ? ` • ${inv.event_time}` : ''}
+                            </span>
+                          </p>
+                          {(inv.event_location || inv.location) && (
+                            <p className="flex items-center gap-1.5">
+                              <MapPin className="h-3.5 w-3.5 text-blue-700 shrink-0" />
+                              <span className="break-words">{inv.event_location || inv.location}</span>
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                      <span
+                        className={`text-[11px] font-bold px-2.5 py-1 rounded-full capitalize shrink-0 ${
+                          inv.status === 'accepted'
+                            ? 'bg-emerald-50 text-emerald-700'
+                            : inv.status === 'rejected'
+                            ? 'bg-red-50 text-red-700'
+                            : 'bg-amber-50 text-amber-700'
+                        }`}
+                      >
+                        {inv.status}
+                      </span>
+                    </div>
+                    {inv.status === 'pending' && (
+                      <div className="flex gap-2 pt-1">
+                        <button
+                          type="button"
+                          onClick={() => respondInviteMut.mutate({ inviteId: inv.id, decision: 'accept' })}
+                          className="btn-primary flex-1 py-2 text-xs flex items-center justify-center gap-1 cursor-pointer"
+                        >
+                          <Check className="h-3.5 w-3.5" /> Accept Invite
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => respondInviteMut.mutate({ inviteId: inv.id, decision: 'reject' })}
+                          className="flex-1 py-2 rounded-xl border border-red-200 text-red-600 text-xs font-semibold flex items-center justify-center gap-1 cursor-pointer"
+                        >
+                          <X className="h-3.5 w-3.5" /> Decline
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                ))
+              )}
+            </div>
+
+            <div className="card p-5 space-y-3">
+              <h2 className="font-bold text-slate-900">Sent Event Invites</h2>
+              {(sentInvitesData?.invites || []).length === 0 ? (
+                <p className="text-sm text-slate-500">
+                  You have not invited any connections to an event yet. Click "Create Event & Invite" above or invite from your connections.
+                </p>
+              ) : (
+                (sentInvitesData?.invites || []).map((inv) => (
+                  <div key={inv.id} className="p-3.5 rounded-xl border border-slate-200 flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="font-semibold text-sm text-slate-900 break-words">{inv.event_name}</p>
                       <p className="text-xs text-slate-500">
-                        Invited by <strong className="text-blue-700">{inv.sender_name}</strong> (@{inv.sender_username})
+                        To {inv.recipient_name} (@{inv.recipient_username})
                       </p>
-                      <p className="text-xs text-slate-500 mt-1 flex items-center gap-1">
-                        <Clock className="h-3.5 w-3.5" /> {inv.event_date} {inv.location ? `• ${inv.location}` : ''}
+                      <p className="text-[11px] text-slate-500 mt-0.5">
+                        {inv.event_date}
+                        {inv.event_time ? ` • ${inv.event_time}` : ''}
+                        {inv.event_location ? ` • ${inv.event_location}` : ''}
                       </p>
                     </div>
                     <span
-                      className={`text-[11px] font-bold px-2.5 py-1 rounded-full capitalize ${
+                      className={`text-[11px] font-bold px-2.5 py-1 rounded-full capitalize shrink-0 ${
                         inv.status === 'accepted'
                           ? 'bg-emerald-50 text-emerald-700'
                           : inv.status === 'rejected'
                           ? 'bg-red-50 text-red-700'
-                          : 'bg-amber-50 text-amber-700'
+                          : 'bg-slate-100 text-slate-600'
                       }`}
                     >
                       {inv.status}
                     </span>
                   </div>
-                  {inv.status === 'pending' && (
-                    <div className="flex gap-2 pt-1">
-                      <button
-                        type="button"
-                        onClick={() => respondInviteMut.mutate({ inviteId: inv.id, decision: 'accept' })}
-                        className="btn-primary flex-1 py-2 text-xs flex items-center justify-center gap-1 cursor-pointer"
-                      >
-                        <Check className="h-3.5 w-3.5" /> Accept Invite
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => respondInviteMut.mutate({ inviteId: inv.id, decision: 'reject' })}
-                        className="flex-1 py-2 rounded-xl border border-red-200 text-red-600 text-xs font-semibold flex items-center justify-center gap-1 cursor-pointer"
-                      >
-                        <X className="h-3.5 w-3.5" /> Decline
-                      </button>
-                    </div>
-                  )}
-                </div>
-              ))
-            )}
+                ))
+              )}
+            </div>
           </div>
 
-          <div className="card p-5 space-y-3">
-            <h2 className="font-bold text-slate-900">Sent Event Invites</h2>
-            {(sentInvitesData?.invites || []).length === 0 ? (
-              <p className="text-sm text-slate-500">
-                You have not invited any connections to an event yet. Go to Profile → Connections → Invite.
-              </p>
-            ) : (
-              (sentInvitesData?.invites || []).map((inv) => (
-                <div key={inv.id} className="p-3.5 rounded-xl border border-slate-200 flex items-center justify-between">
-                  <div>
-                    <p className="font-semibold text-sm text-slate-900">{inv.event_name}</p>
-                    <p className="text-xs text-slate-500">
-                      To {inv.recipient_name} (@{inv.recipient_username}) • {inv.event_date}
-                    </p>
+          {(eventsData?.events || []).length > 0 && (
+            <div className="card p-5 space-y-3">
+              <h2 className="font-bold text-slate-900">My Created Events</h2>
+              <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                {(eventsData?.events || []).map((ev: any) => (
+                  <div key={ev.id} className="p-4 rounded-xl border border-slate-200 flex items-start justify-between gap-2">
+                    <div className="min-w-0 space-y-1">
+                      <p className="font-bold text-sm text-slate-900 break-words">{ev.name}</p>
+                      <p className="text-xs text-slate-600 flex items-center gap-1">
+                        <Clock className="h-3 w-3 text-blue-700 shrink-0" />
+                        {ev.event_date}{ev.event_time ? ` • ${ev.event_time}` : ''}
+                      </p>
+                      {ev.location && (
+                        <p className="text-xs text-slate-500 flex items-center gap-1">
+                          <MapPin className="h-3 w-3 text-blue-700 shrink-0" />
+                          <span className="truncate">{ev.location}</span>
+                        </p>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => deleteEventMut.mutate(ev.id)}
+                      className="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 cursor-pointer shrink-0"
+                      title="Delete & Cancel Event"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
                   </div>
-                  <span
-                    className={`text-[11px] font-bold px-2.5 py-1 rounded-full capitalize ${
-                      inv.status === 'accepted'
-                        ? 'bg-emerald-50 text-emerald-700'
-                        : inv.status === 'rejected'
-                        ? 'bg-red-50 text-red-700'
-                        : 'bg-slate-100 text-slate-600'
-                    }`}
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* CREATE EVENT & INVITE CONNECTIONS MODAL */}
+      {createEventOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4 overflow-y-auto">
+          <div className="card w-full max-w-lg p-5 sm:p-6 max-h-[90dvh] overflow-y-auto space-y-4">
+            <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+              <h3 className="font-bold text-base text-slate-900">Create Event & Invite Connections</h3>
+              <button type="button" onClick={() => setCreateEventOpen(false)} className="p-1.5 rounded-lg bg-slate-100 cursor-pointer">
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                createAndInviteEventMut.mutate();
+              }}
+              className="space-y-3"
+            >
+              <div>
+                <label className="block text-xs font-semibold mb-1">Event Name *</label>
+                <input
+                  required
+                  value={newEventForm.name}
+                  onChange={(e) => setNewEventForm({ ...newEventForm, name: e.target.value })}
+                  className="input-field"
+                  placeholder="Founders Networking Meetup"
+                />
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <div>
+                  <label className="block text-xs font-semibold mb-1">Type</label>
+                  <select
+                    value={newEventForm.event_type}
+                    onChange={(e) => setNewEventForm({ ...newEventForm, event_type: e.target.value })}
+                    className="input-field"
                   >
-                    {inv.status}
-                  </span>
+                    <option>Meetup</option>
+                    <option>Conference</option>
+                    <option>Trade Expo</option>
+                    <option>BNI / Chapter</option>
+                    <option>Webinar</option>
+                  </select>
                 </div>
-              ))
-            )}
+                <div>
+                  <label className="block text-xs font-semibold mb-1">Date *</label>
+                  <input
+                    type="date"
+                    required
+                    value={newEventForm.event_date}
+                    onChange={(e) => setNewEventForm({ ...newEventForm, event_date: e.target.value })}
+                    className="input-field"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold mb-1">Time</label>
+                  <input
+                    type="time"
+                    value={newEventForm.event_time}
+                    onChange={(e) => setNewEventForm({ ...newEventForm, event_time: e.target.value })}
+                    className="input-field"
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold mb-1">Place / Location</label>
+                <input
+                  value={newEventForm.location}
+                  onChange={(e) => setNewEventForm({ ...newEventForm, location: e.target.value })}
+                  className="input-field"
+                  placeholder="Coimbatore Trade Centre or Zoom link"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold mb-1">Invite Connections ({newEventInvitees.length} selected)</label>
+                <div className="max-h-40 overflow-y-auto border border-slate-200 rounded-xl p-2 space-y-1.5">
+                  {connections.length === 0 ? (
+                    <p className="text-xs text-slate-500 text-center py-3">No connections yet.</p>
+                  ) : (
+                    connections.map((c: any) => {
+                      const uid = c.connected_user_id;
+                      const checked = newEventInvitees.includes(uid);
+                      return (
+                        <label
+                          key={uid}
+                          className={`flex items-center gap-2.5 p-2 rounded-lg cursor-pointer text-xs ${
+                            checked ? 'bg-blue-50 text-blue-900' : 'hover:bg-slate-50'
+                          }`}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() =>
+                              setNewEventInvitees((prev) =>
+                                prev.includes(uid) ? prev.filter((id) => id !== uid) : [...prev, uid]
+                              )
+                            }
+                            className="h-4 w-4 accent-blue-700"
+                          />
+                          <span className="font-semibold truncate">{c.full_name}</span>
+                          <span className="text-slate-500 truncate">@{c.username}</span>
+                        </label>
+                      );
+                    })
+                  )}
+                </div>
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <button type="button" onClick={() => setCreateEventOpen(false)} className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold">
+                  Cancel
+                </button>
+                <button type="submit" disabled={createAndInviteEventMut.isPending} className="btn-primary px-5 py-2 text-xs cursor-pointer">
+                  {createAndInviteEventMut.isPending ? 'Creating...' : 'Create & Send Invites'}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

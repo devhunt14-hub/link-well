@@ -112,48 +112,64 @@ export function AlarmModal() {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/70 backdrop-blur-sm p-4">
-      <div className="w-full max-w-md rounded-2xl bg-white shadow-2xl border-2 border-blue-600 overflow-hidden animate-in fade-in zoom-in-95 duration-200">
-        <div className="bg-blue-700 text-white px-6 py-5 flex items-center gap-3">
-          <div className="h-12 w-12 rounded-2xl bg-white/15 flex items-center justify-center animate-bounce">
-            <BellRing className="h-7 w-7 text-white" />
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/70 backdrop-blur-sm p-3 sm:p-4">
+      <div className="w-full max-w-md max-h-[90dvh] overflow-y-auto rounded-2xl bg-white shadow-2xl border-2 border-blue-600 animate-in fade-in zoom-in-95 duration-200">
+        <div className="bg-blue-700 text-white px-5 py-4 sm:px-6 sm:py-5 flex items-center gap-3">
+          <div className="h-11 w-11 sm:h-12 sm:w-12 rounded-2xl bg-white/15 flex items-center justify-center animate-bounce shrink-0">
+            <BellRing className="h-6 w-6 sm:h-7 sm:w-7 text-white" />
           </div>
-          <div>
-            <p className="text-xs font-bold uppercase tracking-wider text-blue-200">Smart Meeting Alarm</p>
-            <h2 className="text-lg font-bold">{current.title || 'UPCOMING BUSINESS MEETING'}</h2>
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-blue-200">Smart Meeting Alarm</p>
+              {current.label && (
+                <span className="px-2 py-0.5 rounded-full bg-white/20 text-white text-[10px] font-semibold">
+                  {current.label}
+                </span>
+              )}
+            </div>
+            <h2 className="text-base sm:text-lg font-bold break-words">{current.title || 'UPCOMING BUSINESS MEETING'}</h2>
           </div>
         </div>
 
-        <div className="p-6 space-y-4">
-          <div className="rounded-xl bg-blue-50 border border-blue-100 p-4 space-y-2">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold uppercase text-blue-700">Contact</span>
+        <div className="p-4 sm:p-6 space-y-4">
+          <div className="rounded-xl bg-blue-50 border border-blue-100 p-3.5 sm:p-4 space-y-1.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-semibold uppercase text-blue-700">{current.meetingType || 'Meeting'}</span>
               {current.snoozeCount > 0 && (
                 <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">
                   Snoozed {current.snoozeCount}x
                 </span>
               )}
             </div>
-            <p className="text-lg font-bold text-slate-900">{current.contactName}</p>
-            {current.businessName && <p className="text-sm font-medium text-blue-800">{current.businessName}</p>}
-            <p className="text-sm text-slate-700 pt-1">
+            <p className="text-base sm:text-lg font-bold text-slate-900 break-words">{current.contactName}</p>
+            {current.businessName && <p className="text-xs sm:text-sm font-medium text-blue-800 break-words">{current.businessName}</p>}
+            {current.contactPhone && <p className="text-xs text-slate-600">📞 {current.contactPhone}</p>}
+            {current.contactEmail && <p className="text-xs text-slate-600 break-all">✉️ {current.contactEmail}</p>}
+            <p className="text-xs sm:text-sm text-slate-700 pt-1 break-words">
               <span className="font-semibold">Purpose:</span> {current.purpose}
             </p>
+            {current.notes && (
+              <p className="text-xs text-slate-600 pt-0.5 break-words">
+                <span className="font-semibold">Notes:</span> {current.notes}
+              </p>
+            )}
           </div>
 
-          <div className="grid grid-cols-2 gap-3 text-sm">
-            <div className="flex items-center gap-2 rounded-xl bg-slate-50 p-3 border border-slate-200">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-sm">
+            <div className="flex items-center gap-2.5 rounded-xl bg-slate-50 p-3 border border-slate-200 min-w-0">
               <Clock className="h-4 w-4 text-blue-700 shrink-0" />
-              <div>
+              <div className="min-w-0">
                 <p className="text-xs text-slate-500">Date & Time</p>
-                <p className="font-semibold text-slate-900">{current.meetingDate} • {current.meetingTime}</p>
+                <p className="font-semibold text-slate-900 text-xs sm:text-sm tabular-nums break-words">
+                  {current.meetingDate} • {current.meetingTime}
+                </p>
               </div>
             </div>
-            <div className="flex items-center gap-2 rounded-xl bg-slate-50 p-3 border border-slate-200">
+            <div className="flex items-center gap-2.5 rounded-xl bg-slate-50 p-3 border border-slate-200 min-w-0">
               <MapPin className="h-4 w-4 text-blue-700 shrink-0" />
               <div className="min-w-0">
                 <p className="text-xs text-slate-500">Location</p>
-                <p className="font-semibold text-slate-900 truncate">{current.location}</p>
+                <p className="font-semibold text-slate-900 text-xs sm:text-sm break-words">{current.location || 'Online / TBD'}</p>
               </div>
             </div>
           </div>
@@ -183,7 +199,7 @@ export function AlarmModal() {
           {askNextClock ? (
             <div className="rounded-xl bg-slate-50 border border-slate-200 p-4 space-y-3">
               <p className="text-xs font-bold uppercase text-slate-700">Set Next Reminder Clock Time?</p>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <input
                   type="date"
                   min={todayStr}

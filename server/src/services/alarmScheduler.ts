@@ -27,6 +27,8 @@ export async function processDueReminders(): Promise<number> {
       purpose: string;
       meeting_date: string;
       meeting_time: string;
+      meeting_type: string | null;
+      notes: string | null;
       location: string | null;
       meeting_status: string;
       alarm_sound: string | null;
@@ -36,7 +38,7 @@ export async function processDueReminders(): Promise<number> {
     }>(
       `SELECT mr.id, mr.user_id, mr.meeting_id, mr.minutes_before, mr.label, mr.snooze_count,
               m.contact_name, m.business_name, m.contact_phone, m.contact_email, m.purpose,
-              m.meeting_date, m.meeting_time, m.location, m.status as meeting_status,
+              m.meeting_date, m.meeting_time, m.meeting_type, m.notes, m.location, m.status as meeting_status,
               up.alarm_sound, up.default_snooze_minutes, up.max_snooze_count, up.unlimited_snooze
        FROM meeting_reminders mr
        JOIN meetings m ON m.id = mr.meeting_id
@@ -80,6 +82,8 @@ export async function processDueReminders(): Promise<number> {
         purpose: r.purpose,
         meetingDate: r.meeting_date,
         meetingTime: r.meeting_time,
+        meetingType: r.meeting_type || 'Business Discussion',
+        notes: r.notes || '',
         location: r.location || 'Online / TBD',
         minutesBefore: r.minutes_before,
         label: r.label,
@@ -108,6 +112,54 @@ export async function processDueReminders(): Promise<number> {
 
       emitToUser(r.user_id, 'alarm:ring', payload);
       triggeredCount++;
+    }
+
+    // Upcoming networking event notifications (within next 24 hours)
+    const todayStr = nowIso.slice(0, 10);
+    const tomorrowStr = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    const upcomingEvents = await queryAll<{
+      id: string;
+      user_id: string;
+      name: string;
+      event_date: string;
+      event_time: string | null;
+      location: string | null;
+    }>(
+      `SELECT id, user_id, name, event_date, event_time, location
+       FROM networking_events
+       WHERE COALESCE(reminder_sent, 0) = 0 AND event_date >= ? AND event_date <= ?`,
+      [todayStr, tomorrowStr]
+    );
+
+    for (const ev of upcomingEvents) {
+      await execute(`UPDATE networking_events SET reminder_sent = 1 WHERE id = ?`, [ev.id]);
+      const timePart = ev.event_time ? ` at ${ev.event_time}` : '';
+      const placePart = ev.location ? ` • ${ev.location}` : '';
+      const msg = `"${ev.name}" is coming up on ${ev.event_date}${timePart}${placePart}.`;
+
+      await createNotification({
+        userId: ev.user_id,
+        type: 'system',
+        title: `Upcoming Event: ${ev.name}`,
+        message: msg,
+        link: '/events',
+      });
+      emitToUser(ev.user_id, 'events:changed', { action: 'upcoming_reminder', id: ev.id });
+
+      const acceptedInvitees = await queryAll<{ recipient_id: string }>(
+        `SELECT recipient_id FROM event_invites WHERE event_id = ? AND status = 'accepted'`,
+        [ev.id]
+      );
+      for (const inv of acceptedInvitees) {
+        await createNotification({
+          userId: inv.recipient_id,
+          type: 'system',
+          title: `Upcoming Event: ${ev.name}`,
+          message: msg,
+          link: '/network?tab=invites',
+        });
+        emitToUser(inv.recipient_id, 'events:changed', { action: 'upcoming_reminder', id: ev.id });
+      }
     }
   } catch (err) {
     console.error('Alarm scheduler error:', err);

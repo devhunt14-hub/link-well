@@ -6,6 +6,7 @@ import { api } from '../lib/api';
 export function InvoicesPage() {
   const queryClient = useQueryClient();
   const [payInvoice, setPayInvoice] = useState<any>(null);
+  const [showAllInvoices, setShowAllInvoices] = useState(false);
   const [payForm, setPayForm] = useState({
     payment_date: new Date().toISOString().slice(0, 10),
     amount: 0,
@@ -54,7 +55,7 @@ export function InvoicesPage() {
             No invoices yet. Convert an accepted Quotation into an Invoice from the Quotations module!
           </div>
         ) : (
-          invoices.map((inv) => (
+          (showAllInvoices ? invoices : invoices.slice(0, 3)).map((inv) => (
             <div key={inv.id} className="card p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
               <div className="space-y-1">
                 <div className="flex items-center gap-2.5">
@@ -107,6 +108,17 @@ export function InvoicesPage() {
               </div>
             </div>
           ))
+        )}
+        {invoices.length > 3 && (
+          <div className="pt-1 text-center">
+            <button
+              type="button"
+              onClick={() => setShowAllInvoices((v) => !v)}
+              className="px-5 py-2.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-semibold cursor-pointer"
+            >
+              {showAllInvoices ? 'Show Less' : `Show More (${invoices.length - 3} more)`}
+            </button>
+          </div>
         )}
       </div>
 

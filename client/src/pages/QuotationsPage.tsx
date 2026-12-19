@@ -20,6 +20,7 @@ export function QuotationsPage() {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const [showBuilder, setShowBuilder] = useState(searchParams.get('add') === '1' || Boolean(searchParams.get('leadId')));
+  const [showAllQuotes, setShowAllQuotes] = useState(false);
 
   const today = new Date().toISOString().slice(0, 10);
   const validDefault = new Date(Date.now() + 15 * 86400000).toISOString().slice(0, 10);
@@ -167,7 +168,7 @@ export function QuotationsPage() {
         {quotations.length === 0 ? (
           <div className="card p-10 text-center text-sm text-slate-500">No quotations yet. Create your first GST quotation!</div>
         ) : (
-          quotations.map((q) => {
+          (showAllQuotes ? quotations : quotations.slice(0, 3)).map((q) => {
             const shareUrl = `${window.location.origin}/q/${q.share_token}`;
             const waText = encodeURIComponent(`Hi ${q.customer_name}, here is your quotation ${q.quotation_number} (${q.currency} ${q.grand_total}): ${shareUrl}`);
             return (
@@ -247,6 +248,17 @@ export function QuotationsPage() {
               </div>
             );
           })
+        )}
+        {quotations.length > 3 && (
+          <div className="pt-1 text-center">
+            <button
+              type="button"
+              onClick={() => setShowAllQuotes((v) => !v)}
+              className="px-5 py-2.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-semibold cursor-pointer"
+            >
+              {showAllQuotes ? 'Show Less' : `Show More (${quotations.length - 3} more)`}
+            </button>
+          </div>
         )}
       </div>
 

@@ -469,17 +469,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
             </Link>
           </div>
 
-          <div className="hidden lg:flex items-center gap-2 text-xs font-medium">
-            {isConnected ? (
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-blue-50 text-blue-700 border border-blue-200">
-                <Wifi className="h-3.5 w-3.5" /> Live Sync Active
-              </span>
-            ) : (
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 border border-slate-200">
-                <WifiOff className="h-3.5 w-3.5" /> Syncing
-              </span>
-            )}
-          </div>
+          <div className="hidden lg:block" />
 
           <div className="flex items-center gap-1.5 sm:gap-2.5">
             <button
@@ -658,7 +648,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
         </header>
 
         {/* Page Body */}
-        <main className="flex-1 p-4 lg:p-8 max-w-7xl w-full mx-auto">
+        <main className="flex-1 p-3 sm:p-4 lg:p-8 max-w-7xl w-full min-w-0 mx-auto overflow-x-hidden">
           {notifPerm === 'default' && !notifBannerDismissed && (
             <div className="mb-4 p-3 rounded-xl bg-blue-50 border border-blue-200 flex items-center justify-between gap-3 animate-fade-up">
               <div className="flex items-center gap-2 text-xs text-blue-900 font-medium">
