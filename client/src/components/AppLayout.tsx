@@ -114,7 +114,6 @@ export function AppLayout({ children }: { children: ReactNode }) {
   });
 
   const [qcCountryCode, setQcCountryCode] = useState('+91');
-  const swipeStartRef = useRef<{ x: number; y: number } | null>(null);
   // Quick Quotation form
   const [qqForm, setQqForm] = useState({
     customer_name: '',
@@ -390,33 +389,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
   };
 
   return (
-    <div
-      className="min-h-screen flex bg-slate-50 text-slate-900"
-      onTouchStart={(e) => {
-        const target = e.target as HTMLElement | null;
-        if (target?.closest('input, textarea, select, [data-no-swipe], .overflow-x-auto')) {
-          swipeStartRef.current = null;
-          return;
-        }
-        const t = e.touches[0];
-        if (t) swipeStartRef.current = { x: t.clientX, y: t.clientY };
-      }}
-      onTouchEnd={(e) => {
-        const start = swipeStartRef.current;
-        const t = e.changedTouches[0];
-        swipeStartRef.current = null;
-        if (!start || !t) return;
-        const dx = t.clientX - start.x;
-        const dy = t.clientY - start.y;
-        if (Math.abs(dx) > 85 && Math.abs(dx) > Math.abs(dy) * 1.8) {
-          if (dx < 0) {
-            navigate(-1);
-          } else {
-            navigate(1);
-          }
-        }
-      }}
-    >
+    <div className="min-h-screen flex bg-slate-50 text-slate-900">
       {/* Desktop Sidebar */}
       <aside className="hidden lg:flex lg:flex-col lg:w-60 lg:fixed lg:inset-y-0 bg-white border-r border-slate-200 z-30">
         <div className="h-14 px-5 flex items-center gap-2.5 border-b border-slate-100">

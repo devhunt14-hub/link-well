@@ -8,6 +8,7 @@ import { AlarmModal } from './components/AlarmModal';
 import { CallOverlay } from './components/CallOverlay';
 import { HeadsUpNotification } from './components/HeadsUpNotification';
 import { AppLayout } from './components/AppLayout';
+import { SwipeNavigation } from './components/SwipeNavigation';
 import { BrandLogo, useSiteConfig } from './lib/siteConfig';
 
 import { LandingPage } from './pages/LandingPage';
@@ -133,8 +134,9 @@ function AppRoutes() {
       <HeadsUpNotification />
       <AlarmModal />
       <CallOverlay />
-      <Suspense fallback={<div className="min-h-screen flex items-center justify-center text-sm text-slate-500">Loading module...</div>}>
-        <Routes>
+      <SwipeNavigation>
+        <Suspense fallback={<div className="min-h-screen flex items-center justify-center text-sm text-slate-500">Loading module...</div>}>
+          <Routes>
           {/* Root opens Login (or Dashboard if signed in) */}
           <Route path="/" element={<Navigate to={user ? '/dashboard' : '/login'} replace />} />
           <Route path="/welcome" element={<LandingPage />} />
@@ -172,9 +174,10 @@ function AppRoutes() {
           <Route path="/settings" element={<ProtectedRoute><SettingsPage /></ProtectedRoute>} />
           <Route path="/admin" element={<ProtectedRoute><AdminPage /></ProtectedRoute>} />
 
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
-      </Suspense>
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </Suspense>
+      </SwipeNavigation>
     </>
   );
 }
