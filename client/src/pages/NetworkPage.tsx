@@ -64,15 +64,20 @@ function formatLastSeen(isOnline?: boolean, lastSeenAt?: string | null): string 
   return `last seen ${dateStr} at ${timeStr}`;
 }
 
-function formatMessageTime(raw?: string | null): string {
-  if (!raw) return '';
+function parseMessageMs(raw?: string | null): number {
+  if (!raw) return 0;
   const trimmed = String(raw).trim();
   const normalized = trimmed.includes('T')
     ? (trimmed.endsWith('Z') || /[+-]\d{2}:\d{2}$/.test(trimmed) ? trimmed : `${trimmed}Z`)
     : `${trimmed.replace(' ', 'T')}Z`;
-  const d = new Date(normalized);
-  if (Number.isNaN(d.getTime())) return '';
-  return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  const ms = Date.parse(normalized);
+  return Number.isNaN(ms) ? 0 : ms;
+}
+
+function formatMessageTime(raw?: string | null): string {
+  const ms = parseMessageMs(raw);
+  if (!ms) return '';
+  return new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 }
 
 function Avatar({
@@ -713,7 +718,9 @@ export function NetworkPage() {
   const connections = data?.connections || [];
   const receivedInvites = receivedInvitesData?.invites || [];
   const pendingInvitesCount = receivedInvites.filter((i) => i.status === 'pending').length;
-  const messages = chatData?.messages || [];
+  const messages = [...(chatData?.messages || [])].sort(
+    (a, b) => parseMessageMs(a.created_at) - parseMessageMs(b.created_at)
+  );
   const events = eventsData?.events || [];
 
   const getConnectionForUser = (userId: string) =>

@@ -171,12 +171,12 @@ router.get('/conversations', requireAuth, async (req: Request, res: Response) =>
     [userId]
   );
 
-  const allMsgs = await queryAll<any>(
+  const rawAllMsgs = await queryAll<any>(
     `SELECT * FROM connection_messages
-     WHERE sender_id = ? OR recipient_id = ?
-     ORDER BY created_at DESC`,
+     WHERE sender_id = ? OR recipient_id = ?`,
     [userId, userId]
   );
+  const allMsgs = [...rawAllMsgs].sort((a, b) => parseUtcMs(b.created_at) - parseUtcMs(a.created_at));
 
   const latestByUser = new Map<string, any>();
   const unreadByUser = new Map<string, number>();
@@ -612,8 +612,7 @@ router.get('/messages/:otherUserId', requireAuth, async (req: Request, res: Resp
     queryAll<any>(
       `SELECT * FROM connection_messages
        WHERE ((sender_id = ? AND recipient_id = ?) OR (sender_id = ? AND recipient_id = ?))
-         AND NOT (sender_id = ? AND COALESCE(deleted_for_sender, 0) = 1)
-       ORDER BY created_at ASC`,
+         AND NOT (sender_id = ? AND COALESCE(deleted_for_sender, 0) = 1)`,
       [userId, otherId, otherId, userId, userId]
     ),
     queryOne<{ is_online: number; last_seen_at: string | null }>(
@@ -622,11 +621,13 @@ router.get('/messages/:otherUserId', requireAuth, async (req: Request, res: Resp
     ),
   ]);
 
-  const messages = rawMessages.map((m) =>
-    m.deleted_for_everyone
-      ? { ...m, message_type: 'deleted', text_content: 'This message was deleted', media_url: null }
-      : m
-  );
+  const messages = [...rawMessages]
+    .sort((a, b) => parseUtcMs(a.created_at) - parseUtcMs(b.created_at))
+    .map((m) =>
+      m.deleted_for_everyone
+        ? { ...m, message_type: 'deleted', text_content: 'This message was deleted', media_url: null }
+        : m
+    );
   res.json({
     messages,
     peerPresence: {
@@ -975,10 +976,11 @@ router.post('/calls/:callId/end', requireAuth, async (req: Request, res: Respons
         : 'Missed Voice Call';
 
     const msgId = uuidv4();
+    const callCreatedAt = new Date().toISOString();
     await execute(
-      `INSERT INTO connection_messages (id, sender_id, recipient_id, message_type, text_content, duration_seconds, is_read)
-       VALUES (?, ?, ?, 'call', ?, ?, 1)`,
-      [msgId, call.caller_id, call.callee_id, callText, dur]
+      `INSERT INTO connection_messages (id, sender_id, recipient_id, message_type, text_content, duration_seconds, is_read, created_at)
+       VALUES (?, ?, ?, 'call', ?, ?, 1, ?)`,
+      [msgId, call.caller_id, call.callee_id, callText, dur, callCreatedAt]
     );
     const callMsg = await queryOne(`SELECT * FROM connection_messages WHERE id = ?`, [msgId]);
     emitToUser(call.caller_id, 'chat:message', callMsg);
