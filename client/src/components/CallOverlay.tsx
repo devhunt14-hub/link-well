@@ -164,10 +164,13 @@ export function CallOverlay() {
     const nextSpeaker = !speakerOnRef.current;
     speakerOnRef.current = nextSpeaker;
     setSpeakerOn(nextSpeaker);
+    if (nextSpeaker) {
+      setEarpieceHidden(false);
+    }
     await applyAudioOutputMode(nextSpeaker);
   };
 
-  // Earpiece proximity sensor listener (auto-hide screen when phone is near ear during active call)
+  // Earpiece proximity & ambient light sensor listeners (auto-hide screen when phone is near ear during active call)
   useEffect(() => {
     if (callState !== 'active' && callState !== 'calling') {
       setEarpieceHidden(false);
@@ -176,28 +179,66 @@ export function CallOverlay() {
 
     const onProximity = (ev: Event) => {
       const near = Boolean((ev as any).near);
-      setEarpieceHidden(near);
+      if (!speakerOnRef.current || !near) {
+        setEarpieceHidden(near);
+      }
     };
     window.addEventListener('userproximity', onProximity);
 
-    let sensor: any = null;
+    const onDeviceLight = (ev: Event) => {
+      if (speakerOnRef.current) return;
+      const lux = Number((ev as any).value);
+      if (!Number.isFinite(lux)) return;
+      if (lux < 5) setEarpieceHidden(true);
+      else if (lux >= 15) setEarpieceHidden(false);
+    };
+    window.addEventListener('devicelight', onDeviceLight);
+
+    let proxSensor: any = null;
     try {
       const ProxSensor = (window as any).ProximitySensor;
       if (ProxSensor) {
-        sensor = new ProxSensor();
-        sensor.addEventListener('reading', () => {
-          setEarpieceHidden(Boolean(sensor.near));
+        proxSensor = new ProxSensor({ frequency: 5 });
+        proxSensor.addEventListener('reading', () => {
+          const isNear = Boolean(proxSensor.near) || (typeof proxSensor.distance === 'number' && proxSensor.distance <= 3);
+          if (!speakerOnRef.current || !isNear) {
+            setEarpieceHidden(isNear);
+          }
         });
-        sensor.start();
+        proxSensor.start();
       }
     } catch {
       // ProximitySensor not supported or permission not granted
     }
 
+    let lightSensor: any = null;
+    try {
+      const LightSensor = (window as any).AmbientLightSensor;
+      if (LightSensor) {
+        lightSensor = new LightSensor({ frequency: 5 });
+        lightSensor.addEventListener('reading', () => {
+          if (speakerOnRef.current) return;
+          const lux = Number(lightSensor.illuminance);
+          if (!Number.isFinite(lux)) return;
+          if (lux < 5) setEarpieceHidden(true);
+          else if (lux >= 15) setEarpieceHidden(false);
+        });
+        lightSensor.start();
+      }
+    } catch {
+      // AmbientLightSensor not supported or permission not granted
+    }
+
     return () => {
       window.removeEventListener('userproximity', onProximity);
+      window.removeEventListener('devicelight', onDeviceLight);
       try {
-        sensor?.stop?.();
+        proxSensor?.stop?.();
+      } catch {
+        // ignore
+      }
+      try {
+        lightSensor?.stop?.();
       } catch {
         // ignore
       }
