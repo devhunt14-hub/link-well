@@ -28,32 +28,34 @@ self.addEventListener('push', (event) => {
   }
   const isAlarm = data.type === 'alarm';
   const isCall = data.type === 'call';
+  const baseOptions = {
+    body: data.body || '',
+    icon: '/techkey-monk-logo.png',
+    badge: '/techkey-monk-logo.png',
+    data: { url: data.url || '/dashboard', callId: data.callId },
+    tag: data.tag || (isCall ? `linkwell-call-${data.callId || ''}` : isAlarm ? 'linkwell-alarm' : `linkwell-notif-${Date.now()}`),
+    silent: false,
+    requireInteraction: true,
+    renotify: true,
+    vibrate: isCall
+      ? [600, 300, 600, 300, 600, 300, 600]
+      : isAlarm
+      ? [600, 250, 600, 250, 600, 250, 800]
+      : [250, 120, 250],
+  };
+  const actions = isCall
+    ? [
+        { action: 'answer', title: 'Answer' },
+        { action: 'decline', title: 'Decline' },
+      ]
+    : isAlarm
+    ? [{ action: 'open', title: 'Open Alarm' }]
+    : [{ action: 'open', title: 'Open' }];
+
   event.waitUntil(
-    self.registration.showNotification(data.title || 'LinkWell', {
-      body: data.body || '',
-      icon: '/icon.svg',
-      badge: '/icon.svg',
-      data: { url: data.url || '/dashboard', callId: data.callId },
-      tag: data.tag || (isCall ? `linkwell-call-${data.callId || ''}` : isAlarm ? 'linkwell-alarm' : undefined),
-      silent: false,
-      requireInteraction: true,
-      renotify: true,
-      vibrate: isCall
-        ? [600, 300, 600, 300, 600, 300, 600]
-        : isAlarm
-        ? [600, 250, 600, 250, 600, 250, 800]
-        : [250, 120, 250],
-      ...(isCall
-        ? {
-            actions: [
-              { action: 'answer', title: 'Answer' },
-              { action: 'decline', title: 'Decline' },
-            ],
-          }
-        : isAlarm
-        ? { actions: [{ action: 'open', title: 'Open Alarm' }] }
-        : {}),
-    })
+    self.registration
+      .showNotification(data.title || 'LinkWell', { ...baseOptions, actions })
+      .catch(() => self.registration.showNotification(data.title || 'LinkWell', baseOptions))
   );
 });
 

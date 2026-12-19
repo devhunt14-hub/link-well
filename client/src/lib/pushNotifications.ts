@@ -64,8 +64,8 @@ export async function showOsNotification(
       if (reg && typeof reg.showNotification === 'function') {
         await reg.showNotification(title, {
           body,
-          icon: '/icon.svg',
-          badge: '/icon.svg',
+          icon: '/techkey-monk-logo.png',
+          badge: '/techkey-monk-logo.png',
           data: { url },
           requireInteraction: extra?.requireInteraction ?? true,
           renotify: extra?.renotify ?? true,
@@ -83,7 +83,7 @@ export async function showOsNotification(
   try {
     const n = new Notification(title, {
       body,
-      icon: '/icon.svg',
+      icon: '/techkey-monk-logo.png',
       requireInteraction: extra?.requireInteraction ?? true,
       tag: extra?.tag,
     });
@@ -134,15 +134,27 @@ export async function enableDevicePushNotifications(): Promise<{ ok: boolean; me
   try {
     if ('serviceWorker' in navigator) {
       const reg = await navigator.serviceWorker.register('/sw.js');
+      await reg.update().catch(() => {});
       await navigator.serviceWorker.ready;
 
       const vapid = await api<{ publicKey: string | null }>('/settings/push-vapid').catch(() => ({ publicKey: null }));
       if (vapid.publicKey && 'pushManager' in reg) {
+        const expectedKey = urlBase64ToUint8Array(vapid.publicKey);
         let sub = await reg.pushManager.getSubscription();
+        if (sub && sub.options?.applicationServerKey) {
+          const currentBytes = new Uint8Array(sub.options.applicationServerKey);
+          const matches =
+            currentBytes.length === expectedKey.length &&
+            currentBytes.every((b, idx) => b === expectedKey[idx]);
+          if (!matches) {
+            await sub.unsubscribe().catch(() => {});
+            sub = null;
+          }
+        }
         if (!sub) {
           sub = await reg.pushManager.subscribe({
             userVisibleOnly: true,
-            applicationServerKey: urlBase64ToUint8Array(vapid.publicKey),
+            applicationServerKey: expectedKey,
           });
         }
         subscriptionJson = sub.toJSON() as any;
@@ -180,14 +192,26 @@ export async function syncFcmTokenIfGranted(): Promise<void> {
   try {
     if ('serviceWorker' in navigator) {
       const reg = await navigator.serviceWorker.register('/sw.js');
+      await reg.update().catch(() => {});
       await navigator.serviceWorker.ready;
       const vapid = await api<{ publicKey: string | null }>('/settings/push-vapid').catch(() => ({ publicKey: null }));
       if (vapid.publicKey && 'pushManager' in reg) {
+        const expectedKey = urlBase64ToUint8Array(vapid.publicKey);
         let sub = await reg.pushManager.getSubscription();
+        if (sub && sub.options?.applicationServerKey) {
+          const currentBytes = new Uint8Array(sub.options.applicationServerKey);
+          const matches =
+            currentBytes.length === expectedKey.length &&
+            currentBytes.every((b, idx) => b === expectedKey[idx]);
+          if (!matches) {
+            await sub.unsubscribe().catch(() => {});
+            sub = null;
+          }
+        }
         if (!sub) {
           sub = await reg.pushManager.subscribe({
             userVisibleOnly: true,
-            applicationServerKey: urlBase64ToUint8Array(vapid.publicKey),
+            applicationServerKey: expectedKey,
           });
         }
         subscriptionJson = sub.toJSON() as any;

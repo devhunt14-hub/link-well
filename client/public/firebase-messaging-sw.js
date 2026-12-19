@@ -24,12 +24,12 @@ messaging.onBackgroundMessage((payload) => {
   const isCall = data.type === 'call';
   const tag = data.tag || data.notificationId || (isCall ? `linkwell-call-${data.callId || ''}` : isAlarm ? 'linkwell-alarm' : undefined);
 
-  return self.registration.showNotification(title, {
+  const baseOptions = {
     body,
-    icon: '/icon.svg',
-    badge: '/icon.svg',
+    icon: '/techkey-monk-logo.png',
+    badge: '/techkey-monk-logo.png',
     data: { url, callId: data.callId },
-    tag,
+    tag: tag || `linkwell-notif-${Date.now()}`,
     silent: false,
     requireInteraction: true,
     renotify: true,
@@ -38,17 +38,19 @@ messaging.onBackgroundMessage((payload) => {
       : isAlarm
       ? [600, 250, 600, 250, 600, 250, 800]
       : [250, 120, 250],
-    ...(isCall
-      ? {
-          actions: [
-            { action: 'answer', title: 'Answer' },
-            { action: 'decline', title: 'Decline' },
-          ],
-        }
-      : isAlarm
-      ? { actions: [{ action: 'open', title: 'Open Alarm' }] }
-      : {}),
-  });
+  };
+  const actions = isCall
+    ? [
+        { action: 'answer', title: 'Answer' },
+        { action: 'decline', title: 'Decline' },
+      ]
+    : isAlarm
+    ? [{ action: 'open', title: 'Open Alarm' }]
+    : [{ action: 'open', title: 'Open' }];
+
+  return self.registration
+    .showNotification(title, { ...baseOptions, actions })
+    .catch(() => self.registration.showNotification(title, baseOptions));
 });
 
 self.addEventListener('notificationclick', (event) => {
