@@ -143,6 +143,7 @@ export function NetworkPage() {
   const [followsModal, setFollowsModal] = useState<{ targetId: string; title: string } | null>(null);
   const [followsSearch, setFollowsSearch] = useState('');
   const [inlineToast, setInlineToast] = useState('');
+  const [pendingRequestedIds, setPendingRequestedIds] = useState<Set<string>>(() => new Set());
   const [editProfileOpen, setEditProfileOpen] = useState(false);
   const [editForm, setEditForm] = useState({
     full_name: '',
@@ -345,19 +346,38 @@ export function NetworkPage() {
   const connectMut = useMutation({
     mutationFn: (recipientId: string) =>
       api('/network/requests', { method: 'POST', body: JSON.stringify({ recipientId }) }),
+    onMutate: (recipientId: string) => {
+      setPendingRequestedIds((prev) => {
+        const next = new Set(prev);
+        next.add(recipientId);
+        return next;
+      });
+      queryClient.setQueriesData<{ results?: any[]; related?: any[] }>({ queryKey: ['user-search'] }, (old) => {
+        if (!old) return old;
+        const mark = (arr?: any[]) => arr?.map((u) => (u.id === recipientId ? { ...u, hasPendingRequest: true } : u));
+        return { ...old, results: mark(old.results), related: mark(old.related) };
+      });
+      queryClient.setQueryData<{ profile: any }>(['network-profile', recipientId], (old) =>
+        old?.profile ? { ...old, profile: { ...old.profile, hasPendingRequest: true } } : old
+      );
+      queryClient.setQueriesData<{ users?: any[] }>({ queryKey: ['network-follows'] }, (old) =>
+        old?.users ? { ...old, users: old.users.map((u) => (u.id === recipientId ? { ...u, hasPendingRequest: true } : u)) } : old
+      );
+    },
+    onError: (_err, recipientId) => {
+      setPendingRequestedIds((prev) => {
+        const next = new Set(prev);
+        next.delete(recipientId);
+        return next;
+      });
+      queryClient.invalidateQueries({ queryKey: ['user-search'] });
+      queryClient.invalidateQueries({ queryKey: ['network-profile', recipientId] });
+      queryClient.invalidateQueries({ queryKey: ['network-follows'] });
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['user-search'] });
       queryClient.invalidateQueries({ queryKey: ['network'] });
       queryClient.invalidateQueries({ queryKey: ['network-profile'] });
-      const currentUser = useAuthStore.getState().user;
-      if (currentUser) {
-        useAuthStore.getState().setUser({
-          ...currentUser,
-          full_name: editForm.full_name || currentUser.full_name,
-          username: editForm.username || currentUser.username,
-          avatar_url: editForm.avatar_url || currentUser.avatar_url,
-        });
-      }
       queryClient.invalidateQueries({ queryKey: ['network-follows'] });
       showToast('Connection request sent!');
     },
@@ -370,15 +390,6 @@ export function NetworkPage() {
       queryClient.invalidateQueries({ queryKey: ['user-search'] });
       queryClient.invalidateQueries({ queryKey: ['network'] });
       queryClient.invalidateQueries({ queryKey: ['network-profile'] });
-      const currentUser = useAuthStore.getState().user;
-      if (currentUser) {
-        useAuthStore.getState().setUser({
-          ...currentUser,
-          full_name: editForm.full_name || currentUser.full_name,
-          username: editForm.username || currentUser.username,
-          avatar_url: editForm.avatar_url || currentUser.avatar_url,
-        });
-      }
       queryClient.invalidateQueries({ queryKey: ['network-follows'] });
       showToast('Following!');
     },
@@ -853,7 +864,7 @@ export function NetworkPage() {
                             >
                               Remove
                             </button>
-                          ) : u.hasPendingRequest ? (
+                          ) : u.hasPendingRequest || pendingRequestedIds.has(u.id) ? (
                             <span className="px-3 py-1.5 rounded-xl bg-slate-100 text-slate-600 text-xs font-semibold">
                               Requested
                             </span>
@@ -949,7 +960,7 @@ export function NetworkPage() {
                             >
                               Remove
                             </button>
-                          ) : u.hasPendingRequest ? (
+                          ) : u.hasPendingRequest || pendingRequestedIds.has(u.id) ? (
                             <span className="px-3 py-1.5 rounded-xl bg-slate-100 text-slate-600 text-xs font-semibold">
                               Requested
                             </span>
@@ -1703,9 +1714,9 @@ export function NetworkPage() {
                           >
                             <UserPlus className="h-4 w-4" /> Connect Back
                           </button>
-                        ) : p.hasPendingRequest ? (
+                        ) : p.hasPendingRequest || pendingRequestedIds.has(p.id) ? (
                           <div className="w-full py-2.5 rounded-xl bg-slate-100 text-slate-600 text-xs font-semibold text-center">
-                            Connection Request Sent
+                            Requested
                           </div>
                         ) : (
                           <button
@@ -1835,7 +1846,7 @@ export function NetworkPage() {
                           >
                             Connect Back
                           </button>
-                        ) : u.hasPendingRequest ? (
+                        ) : u.hasPendingRequest || pendingRequestedIds.has(u.id) ? (
                           <span className="px-3 py-1.5 rounded-xl bg-slate-100 text-slate-600 text-xs font-semibold shrink-0">
                             Requested
                           </span>
