@@ -64,6 +64,17 @@ function formatLastSeen(isOnline?: boolean, lastSeenAt?: string | null): string 
   return `last seen ${dateStr} at ${timeStr}`;
 }
 
+function formatMessageTime(raw?: string | null): string {
+  if (!raw) return '';
+  const trimmed = String(raw).trim();
+  const normalized = trimmed.includes('T')
+    ? (trimmed.endsWith('Z') || /[+-]\d{2}:\d{2}$/.test(trimmed) ? trimmed : `${trimmed}Z`)
+    : `${trimmed.replace(' ', 'T')}Z`;
+  const d = new Date(normalized);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+}
+
 function Avatar({
   name,
   url,
@@ -1014,10 +1025,7 @@ export function NetworkPage() {
                             </p>
                             {last?.created_at && (
                               <span className="text-[11px] text-slate-400 shrink-0">
-                                {new Date(last.created_at + 'Z').toLocaleTimeString([], {
-                                  hour: '2-digit',
-                                  minute: '2-digit',
-                                })}
+                                {formatMessageTime(last.created_at)}
                               </span>
                             )}
                           </div>
@@ -2214,10 +2222,7 @@ export function NetworkPage() {
                         )}
                         <div className={`flex items-center gap-2 mt-1 ${isMine ? 'justify-end' : 'justify-start'}`}>
                           <p className={`text-[10px] ${isMine ? 'text-blue-200' : 'text-slate-400'}`}>
-                            {new Date(m.created_at + 'Z').toLocaleTimeString([], {
-                              hour: '2-digit',
-                              minute: '2-digit',
-                            })}
+                            {formatMessageTime(m.created_at)}
                             {isMine && Boolean(m.is_read) && ' • Seen'}
                           </p>
                           {isMine && !m.deleted_for_everyone && m.message_type !== 'deleted' && !String(m.id).startsWith('temp-') && (
