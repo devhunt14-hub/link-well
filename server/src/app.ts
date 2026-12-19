@@ -36,9 +36,12 @@ export function createApp() {
     crossOriginResourcePolicy: { policy: 'cross-origin' },
     contentSecurityPolicy: false,
   }));
+  const allowedOrigins = Array.from(
+    new Set([env.CLIENT_URL, 'https://linkwell-six.vercel.app'].filter(Boolean))
+  );
   app.use(
     cors({
-      origin: env.CLIENT_URL,
+      origin: allowedOrigins,
       credentials: true,
     })
   );
