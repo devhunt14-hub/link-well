@@ -175,7 +175,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
     queryKey: ['network'],
     queryFn: () => api<{ receivedRequests: any[]; unreadMessagesCount?: number }>('/network'),
     enabled: Boolean(user),
-    refetchInterval: 4000,
+    refetchInterval: isConnected ? 15_000 : 6_000,
   });
 
   const respondReqMut = useMutation({

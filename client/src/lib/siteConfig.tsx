@@ -81,8 +81,8 @@ export function useSiteConfig(): SiteConfig {
   const { data } = useQuery({
     queryKey: ['site-config'],
     queryFn: () => api<{ config: SiteConfig }>('/site-config'),
-    staleTime: 15_000,
-    refetchInterval: 30_000,
+    staleTime: 5 * 60_000,
+    refetchInterval: 120_000,
   });
 
   return {

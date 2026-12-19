@@ -116,6 +116,7 @@ export function NetworkPage() {
   };
 
   const user = useAuthStore((s) => s.user);
+  const isConnected = useAuthStore((s) => s.isConnected);
   const queryClient = useQueryClient();
   const navigate = useNavigate();
 
@@ -269,7 +270,7 @@ export function NetworkPage() {
     queryKey: ['network-conversations'],
     queryFn: () => api<{ recentConversations: any[]; suggestions: any[] }>('/network/conversations'),
     enabled: tab === 'messages',
-    refetchInterval: tab === 'messages' ? 3500 : false,
+    refetchInterval: tab === 'messages' ? (isConnected ? 10_000 : 4_000) : false,
   });
 
   const { data: myProfileData, isLoading: loadingMyProfile } = useQuery({
@@ -319,7 +320,7 @@ export function NetworkPage() {
         `/network/messages/${activeChat.connected_user_id}`
       ),
     enabled: Boolean(activeChat?.connected_user_id),
-    refetchInterval: activeChat?.connected_user_id ? 1500 : false,
+    refetchInterval: activeChat?.connected_user_id ? (isConnected ? 6_000 : 2_000) : false,
   });
 
   useEffect(() => {
@@ -570,11 +571,18 @@ export function NetworkPage() {
     }));
 
     try {
-      await api(`/network/messages/${otherId}`, {
+      const res = await api<{ message: any }>(`/network/messages/${otherId}`, {
         method: 'POST',
         body: JSON.stringify({ message_type: 'text', text_content: textToSend }),
       });
-      queryClient.invalidateQueries({ queryKey: ['chat-messages', otherId] });
+      if (res?.message) {
+        queryClient.setQueryData<{ messages: any[]; peerPresence?: any }>(['chat-messages', otherId], (old) => ({
+          ...(old || {}),
+          messages: (old?.messages || []).map((m) => (m.id === tempId ? res.message : m)),
+        }));
+      } else {
+        queryClient.invalidateQueries({ queryKey: ['chat-messages', otherId] });
+      }
       queryClient.invalidateQueries({ queryKey: ['network-conversations'] });
     } catch (err: any) {
       if (prevData) {

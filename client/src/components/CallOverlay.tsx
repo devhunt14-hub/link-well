@@ -43,6 +43,7 @@ export function startInAppCall(target: CallTarget) {
 
 export function CallOverlay() {
   const user = useAuthStore((s) => s.user);
+  const isConnected = useAuthStore((s) => s.isConnected);
   const [callState, setCallState] = useState<'idle' | 'calling' | 'incoming' | 'active' | 'declined'>('idle');
   const [callId, setCallId] = useState<string | null>(null);
   const [peerInfo, setPeerInfo] = useState<{ name: string; avatar?: string | null }>({ name: '' });
@@ -338,23 +339,35 @@ export function CallOverlay() {
   // Poll for incoming calls when idle
   useEffect(() => {
     if (!user || callState !== 'idle') return;
+    const handleIncomingCall = (call: any) => {
+      if (call && call.status === 'ringing') {
+        isCallerRef.current = false;
+        incomingOfferRef.current = call.offer_sdp;
+        setCallId(call.id);
+        setPeerInfo({ name: call.caller_name || 'Connection', avatar: call.caller_avatar });
+        setCallState('incoming');
+      }
+    };
+    const onSocketIncoming = (ev: Event) => {
+      handleIncomingCall((ev as CustomEvent).detail);
+    };
+    window.addEventListener('linkwell:incoming-call', onSocketIncoming);
+
     const poll = async () => {
       try {
         const res = await api<{ call: any | null }>('/network/calls/incoming');
-        if (res.call && res.call.status === 'ringing') {
-          isCallerRef.current = false;
-          incomingOfferRef.current = res.call.offer_sdp;
-          setCallId(res.call.id);
-          setPeerInfo({ name: res.call.caller_name || 'Connection', avatar: res.call.caller_avatar });
-          setCallState('incoming');
-        }
+        if (res.call) handleIncomingCall(res.call);
       } catch {
         // ignore transient poll errors
       }
     };
-    const id = window.setInterval(() => void poll(), 2000);
-    return () => window.clearInterval(id);
-  }, [user, callState]);
+    void poll();
+    const id = window.setInterval(() => void poll(), isConnected ? 6000 : 2500);
+    return () => {
+      window.removeEventListener('linkwell:incoming-call', onSocketIncoming);
+      window.clearInterval(id);
+    };
+  }, [user, callState, isConnected]);
 
   // Poll active/ringing call state + exchange SDP & ICE candidates
   useEffect(() => {
@@ -402,9 +415,9 @@ export function CallOverlay() {
       }
     };
 
-    const id = window.setInterval(() => void syncCall(), 800);
+    const id = window.setInterval(() => void syncCall(), audioConnected ? 3000 : 600);
     return () => window.clearInterval(id);
-  }, [callId, callState]);
+  }, [callId, callState, audioConnected]);
 
   // Active call duration timer
   useEffect(() => {

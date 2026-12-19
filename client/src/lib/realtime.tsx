@@ -46,7 +46,7 @@ export function RealtimeBridge() {
         .catch(() => {});
     };
     fetchActiveAlarms();
-    const alarmPollId = window.setInterval(fetchActiveAlarms, 4000);
+    const alarmPollId = window.setInterval(fetchActiveAlarms, 10_000);
 
     // Presence heartbeat (WhatsApp-style online / last seen across serverless & Socket.IO)
     const pingOnline = () => {
@@ -134,7 +134,17 @@ export function RealtimeBridge() {
     });
     socket.on('activity:new', () => invalidateAndBroadcast(['dashboard']));
     socket.on('chat:message', (msg: any) => {
-      invalidateAndBroadcast(['chat-messages', 'notifications']);
+      if (msg && msg.sender_id && msg.recipient_id) {
+        const partnerId = msg.sender_id === user.id ? msg.recipient_id : msg.sender_id;
+        queryClient.setQueryData<{ messages: any[]; peerPresence?: any }>(['chat-messages', partnerId], (old) => {
+          if (!old) return old;
+          const filtered = old.messages.filter(
+            (m) => m.id !== msg.id && !(typeof m.id === 'string' && m.id.startsWith('temp-') && m.sender_id === msg.sender_id && m.text_content === msg.text_content)
+          );
+          return { ...old, messages: [...filtered, msg] };
+        });
+      }
+      invalidateAndBroadcast(['network-conversations', 'notifications']);
       if (msg && msg.sender_id !== user.id) {
         const preview =
           msg.message_type === 'voice'
@@ -146,6 +156,12 @@ export function RealtimeBridge() {
           tag: msg.id ? `chat-${msg.id}` : 'linkwell-new-message',
           type: 'chat',
         });
+      }
+    });
+
+    socket.on('call:incoming', (call: any) => {
+      if (call) {
+        window.dispatchEvent(new CustomEvent('linkwell:incoming-call', { detail: call }));
       }
     });
     socket.on('site-config:changed', () => invalidateAndBroadcast(['site-config']));

@@ -668,17 +668,29 @@ router.post('/messages/:otherUserId', requireAuth, chatUpload.single('media'), a
   }
 
   const id = uuidv4();
+  const createdAt = new Date().toISOString();
   await execute(
-    `INSERT INTO connection_messages (id, sender_id, recipient_id, message_type, text_content, media_url, duration_seconds)
-     VALUES (?, ?, ?, ?, ?, ?, ?)`,
-    [id, userId, otherId, messageType, textContent, mediaUrl, durationSeconds]
+    `INSERT INTO connection_messages (id, sender_id, recipient_id, message_type, text_content, media_url, duration_seconds, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    [id, userId, otherId, messageType, textContent, mediaUrl, durationSeconds, createdAt]
   );
 
-  const msg = await queryOne(`SELECT * FROM connection_messages WHERE id = ?`, [id]);
+  const msg = {
+    id,
+    sender_id: userId,
+    recipient_id: otherId,
+    message_type: messageType,
+    text_content: textContent,
+    media_url: mediaUrl,
+    duration_seconds: durationSeconds,
+    is_read: 0,
+    deleted_for_sender: 0,
+    deleted_for_everyone: 0,
+    created_at: createdAt,
+  };
   emitToUser(otherId, 'chat:message', msg);
   emitToUser(userId, 'chat:message', msg);
 
-  const sender = await queryOne<{ full_name: string }>(`SELECT full_name FROM users WHERE id = ?`, [userId]);
   const preview =
     messageType === 'voice'
       ? 'Sent a voice message'
@@ -686,7 +698,7 @@ router.post('/messages/:otherUserId', requireAuth, chatUpload.single('media'), a
         ? 'Sent a photo'
         : textContent || 'Sent a message';
   void sendFcmToUser(otherId, {
-    title: sender?.full_name ? `Message from ${sender.full_name}` : 'New LinkWell Message',
+    title: req.user?.full_name ? `Message from ${req.user.full_name}` : 'New LinkWell Message',
     body: preview.slice(0, 140),
     url: '/network',
     tag: `chat-${userId}`,
@@ -810,13 +822,27 @@ router.post('/calls/start', requireAuth, async (req: Request, res: Response) => 
   );
 
   const id = uuidv4();
+  const nowIso = new Date().toISOString();
   await execute(
-    `INSERT INTO call_sessions (id, caller_id, callee_id, caller_name, caller_avatar, offer_sdp, status)
-     VALUES (?, ?, ?, ?, ?, ?, 'ringing')`,
-    [id, callerId, calleeId, req.user!.full_name, callerProfile?.avatar_url || null, offerSdp]
+    `INSERT INTO call_sessions (id, caller_id, callee_id, caller_name, caller_avatar, offer_sdp, status, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, 'ringing', ?, ?)`,
+    [id, callerId, calleeId, req.user!.full_name, callerProfile?.avatar_url || null, offerSdp, nowIso, nowIso]
   );
 
-  const call = await queryOne(`SELECT * FROM call_sessions WHERE id = ?`, [id]);
+  const call = {
+    id,
+    caller_id: callerId,
+    callee_id: calleeId,
+    caller_name: req.user!.full_name,
+    caller_avatar: callerProfile?.avatar_url || null,
+    offer_sdp: offerSdp,
+    answer_sdp: null,
+    caller_candidates: '[]',
+    callee_candidates: '[]',
+    status: 'ringing',
+    created_at: nowIso,
+    updated_at: nowIso,
+  };
   emitToUser(calleeId, 'call:incoming', call);
   void sendFcmToUser(calleeId, {
     title: `Incoming Call from ${req.user!.full_name}`,

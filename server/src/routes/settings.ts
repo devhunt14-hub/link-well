@@ -5,7 +5,7 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { execute, queryAll, queryOne } from '../db/client.js';
-import { requireAuth } from '../middleware/auth.js';
+import { invalidateAuthUserCache, requireAuth } from '../middleware/auth.js';
 import { hashPassword } from '../utils/crypto.js';
 import { emitToUser } from '../services/realtime.js';
 import { ensurePushSubscriptionsTable, sendFcmToUser } from '../services/fcm.js';
@@ -58,6 +58,7 @@ router.post('/avatar', requireAuth, avatarUpload.single('avatar'), async (req: R
   }
   const avatarUrl = `/uploads/avatars/${req.file.filename}`;
   await execute(`UPDATE user_profiles SET avatar_url = ?, updated_at = datetime('now') WHERE user_id = ?`, [avatarUrl, req.user!.id]);
+  invalidateAuthUserCache(req.user!.id);
   res.json({ avatar_url: avatarUrl });
 });
 
@@ -99,6 +100,7 @@ router.put('/account', requireAuth, async (req: Request, res: Response) => {
     [full_name ?? null, designation ?? null, bio ?? null, userId]
   );
 
+  invalidateAuthUserCache(userId);
   res.json({ message: 'Account & profile updated' });
 });
 
