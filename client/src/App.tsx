@@ -58,10 +58,12 @@ function ProtectedRoute({ children }: { children: ReactNode }) {
 function AppRoutes() {
   const token = useAuthStore((s) => s.token);
   const user = useAuthStore((s) => s.user);
-  const setUser = useAuthStore((s) => s.setUser);
+  const setAuth = useAuthStore((s) => s.setAuth);
   const logout = useAuthStore((s) => s.logout);
   const siteConfig = useSiteConfig();
-  const [bootstrapping, setBootstrapping] = useState(Boolean(token));
+  // If we already have cached user + token in localStorage, open immediately like Instagram/Facebook
+  // and verify/refresh the session in the background. Only block on splash if we need to check cookie recovery.
+  const [bootstrapping, setBootstrapping] = useState(!(token && user));
   const [showSplash, setShowSplash] = useState(true);
 
   useEffect(() => {
@@ -70,17 +72,31 @@ function AppRoutes() {
   }, []);
 
   useEffect(() => {
-    if (!token) {
-      setBootstrapping(false);
-      return;
-    }
-    api<{ user: any }>('/auth/me')
-      .then((res) => setUser(res.user))
-      .catch((err: any) => {
-        if (err?.status === 401) logout();
+    let active = true;
+    api<{ user: any; token?: string }>('/auth/me')
+      .then((res) => {
+        if (!active || !res?.user) return;
+        const resolvedToken = res.token || useAuthStore.getState().token;
+        if (resolvedToken) {
+          setAuth(res.user, resolvedToken);
+        }
       })
-      .finally(() => setBootstrapping(false));
-  }, [token, setUser, logout]);
+      .catch((err: any) => {
+        if (!active) return;
+        // Only log out if the server explicitly rejects the session (401/403), never on offline/5xx errors
+        if (err?.status === 401 || err?.status === 403) {
+          if (useAuthStore.getState().token || useAuthStore.getState().user) {
+            logout();
+          }
+        }
+      })
+      .finally(() => {
+        if (active) setBootstrapping(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [setAuth, logout]);
 
   if (showSplash || bootstrapping) {
     return (
@@ -128,8 +144,8 @@ function AppRoutes() {
           <Route path="/terms" element={<StaticInfoPage title={siteConfig.terms_title} subtitle={siteConfig.terms_subtitle} body={siteConfig.terms_body.split('\n').filter(Boolean)} />} />
 
           {/* Auth & Public Links */}
-          <Route path="/login" element={<LoginPage />} />
-          <Route path="/register" element={<RegisterPage />} />
+          <Route path="/login" element={token && user ? <Navigate to="/dashboard" replace /> : <LoginPage />} />
+          <Route path="/register" element={token && user ? <Navigate to="/dashboard" replace /> : <RegisterPage />} />
           <Route path="/onboarding" element={<OnboardingPage />} />
           <Route path="/p/:token" element={<PublicQrProfilePage />} />
           <Route path="/q/:shareToken" element={<PublicQuotationPage />} />

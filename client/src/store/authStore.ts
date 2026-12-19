@@ -47,18 +47,46 @@ interface AuthState {
   setAlarms: (alarms: AlarmPayload[]) => void;
 }
 
+const USER_STORAGE_KEY = 'linkwell_user';
+
+function readStoredUser(): User | null {
+  try {
+    const raw = localStorage.getItem(USER_STORAGE_KEY);
+    return raw ? (JSON.parse(raw) as User) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeStoredUser(user: User | null) {
+  try {
+    if (user) {
+      localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(user));
+    } else {
+      localStorage.removeItem(USER_STORAGE_KEY);
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
 export const useAuthStore = create<AuthState>((set) => ({
-  user: null,
+  user: readStoredUser(),
   token: localStorage.getItem('linkwell_token'),
   isConnected: false,
   activeAlarms: [],
   setAuth: (user, token) => {
     setToken(token);
+    writeStoredUser(user);
     set({ user, token });
   },
-  setUser: (user) => set({ user }),
+  setUser: (user) => {
+    writeStoredUser(user);
+    set({ user });
+  },
   logout: () => {
     setToken(null);
+    writeStoredUser(null);
     set({ user: null, token: null, activeAlarms: [] });
   },
   setConnected: (isConnected) => set({ isConnected }),

@@ -1,6 +1,7 @@
 import { v4 as uuidv4 } from 'uuid';
 import { execute } from '../db/client.js';
 import { emitToUser } from './realtime.js';
+import { sendFcmToUser } from './fcm.js';
 
 export async function logActivity(params: {
   userId: string;
@@ -65,5 +66,12 @@ export async function createNotification(params: {
     created_at: new Date().toISOString(),
   };
   emitToUser(params.userId, 'notification:new', payload);
+  void sendFcmToUser(params.userId, {
+    title: params.title,
+    body: params.message,
+    url: params.link || '/dashboard',
+    tag: `notif-${id}`,
+    data: { notificationId: id, type: params.type },
+  });
   return payload;
 }

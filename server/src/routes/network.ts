@@ -7,6 +7,7 @@ import { fileURLToPath } from 'url';
 import { execute, queryAll, queryOne } from '../db/client.js';
 import { requireAuth } from '../middleware/auth.js';
 import { createNotification, logActivity } from '../services/activity.js';
+import { sendFcmToUser } from '../services/fcm.js';
 import { emitToUser } from '../services/realtime.js';
 
 const router = Router();
@@ -676,6 +677,21 @@ router.post('/messages/:otherUserId', requireAuth, chatUpload.single('media'), a
   const msg = await queryOne(`SELECT * FROM connection_messages WHERE id = ?`, [id]);
   emitToUser(otherId, 'chat:message', msg);
   emitToUser(userId, 'chat:message', msg);
+
+  const sender = await queryOne<{ full_name: string }>(`SELECT full_name FROM users WHERE id = ?`, [userId]);
+  const preview =
+    messageType === 'voice'
+      ? 'Sent a voice message'
+      : messageType === 'photo'
+        ? 'Sent a photo'
+        : textContent || 'Sent a message';
+  void sendFcmToUser(otherId, {
+    title: sender?.full_name ? `Message from ${sender.full_name}` : 'New LinkWell Message',
+    body: preview.slice(0, 140),
+    url: '/network',
+    tag: `chat-${userId}`,
+    data: { type: 'chat', senderId: userId, messageId: id },
+  });
 
   res.status(201).json({ message: msg });
 });

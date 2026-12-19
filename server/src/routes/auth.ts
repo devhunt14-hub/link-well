@@ -12,6 +12,18 @@ import {
 import { env } from '../config/env.js';
 import { requireAuth } from '../middleware/auth.js';
 
+const PERSISTENT_COOKIE_MAX_AGE_MS = 3650 * 24 * 60 * 60 * 1000;
+
+function setPersistentAuthCookie(res: Response, token: string) {
+  res.cookie('linkwell_token', token, {
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: env.NODE_ENV === 'production',
+    path: '/',
+    maxAge: PERSISTENT_COOKIE_MAX_AGE_MS,
+  });
+}
+
 const router = Router();
 
 const authLimiter = rateLimit({
@@ -117,12 +129,7 @@ router.post('/register', authLimiter, async (req: Request, res: Response) => {
     await provisionUserDefaults(userId, fullName, email);
 
     const token = signJwt({ userId, email, role: 'user' });
-    res.cookie('linkwell_token', token, {
-      httpOnly: true,
-      sameSite: 'lax',
-      secure: env.NODE_ENV === 'production',
-      maxAge: 3650 * 24 * 60 * 60 * 1000,
-    });
+    setPersistentAuthCookie(res, token);
 
     res.status(201).json({
       message: 'Account created successfully',
@@ -194,12 +201,7 @@ router.post('/login', authLimiter, async (req: Request, res: Response) => {
     await provisionUserDefaults(user.id, user.full_name, user.email);
 
     const token = signJwt({ userId: user.id, email: user.email, role: user.role });
-    res.cookie('linkwell_token', token, {
-      httpOnly: true,
-      sameSite: 'lax',
-      secure: env.NODE_ENV === 'production',
-      maxAge: 3650 * 24 * 60 * 60 * 1000,
-    });
+    setPersistentAuthCookie(res, token);
 
     res.json({
       token,
@@ -222,10 +224,21 @@ router.post('/login', authLimiter, async (req: Request, res: Response) => {
 
 router.get('/me', requireAuth, async (req: Request, res: Response) => {
   const userId = req.user!.id;
-  const userProfile = await queryOne(`SELECT * FROM user_profiles WHERE user_id = ?`, [userId]);
-  const businessProfile = await queryOne(`SELECT * FROM business_profiles WHERE user_id = ?`, [userId]);
-  const publicProfile = await queryOne(`SELECT * FROM public_profiles WHERE user_id = ?`, [userId]);
+  const [userProfile, businessProfile, publicProfile] = await Promise.all([
+    queryOne(`SELECT * FROM user_profiles WHERE user_id = ?`, [userId]),
+    queryOne(`SELECT * FROM business_profiles WHERE user_id = ?`, [userId]),
+    queryOne(`SELECT * FROM public_profiles WHERE user_id = ?`, [userId]),
+  ]);
+
+  const refreshedToken = signJwt({
+    userId: req.user!.id,
+    email: req.user!.email,
+    role: req.user!.role,
+  });
+  setPersistentAuthCookie(res, refreshedToken);
+
   res.json({
+    token: refreshedToken,
     user: req.user,
     userProfile,
     businessProfile,
@@ -234,7 +247,12 @@ router.get('/me', requireAuth, async (req: Request, res: Response) => {
 });
 
 router.post('/logout', (_req: Request, res: Response) => {
-  res.clearCookie('linkwell_token');
+  res.clearCookie('linkwell_token', {
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: env.NODE_ENV === 'production',
+    path: '/',
+  });
   res.json({ message: 'Logged out successfully' });
 });
 

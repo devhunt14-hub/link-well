@@ -1,4 +1,5 @@
 import { api } from './api';
+import { getFcmToken } from './firebaseMessaging';
 
 export function getDevicePushInfo() {
   const ua = typeof navigator !== 'undefined' ? navigator.userAgent : '';
@@ -111,6 +112,13 @@ export async function enableDevicePushNotifications(): Promise<{ ok: boolean; me
   }
 
   let subscriptionJson: { endpoint?: string; keys?: { p256dh?: string; auth?: string } } = {};
+  let fcmToken: string | null = null;
+
+  try {
+    fcmToken = await getFcmToken();
+  } catch {
+    fcmToken = null;
+  }
 
   try {
     if ('serviceWorker' in navigator) {
@@ -136,6 +144,7 @@ export async function enableDevicePushNotifications(): Promise<{ ok: boolean; me
   await api('/settings/push-subscribe', {
     method: 'POST',
     body: JSON.stringify({
+      fcmToken: fcmToken || undefined,
       endpoint: subscriptionJson.endpoint,
       keys: subscriptionJson.keys,
       platform: info.platform,
@@ -149,6 +158,24 @@ export async function enableDevicePushNotifications(): Promise<{ ok: boolean; me
     ok: true,
     message: `Push notifications enabled on ${info.platform}!`,
   };
+}
+
+export async function syncFcmTokenIfGranted(): Promise<void> {
+  const info = getDevicePushInfo();
+  if (!info.supported || info.permission !== 'granted') return;
+  if (info.isIOS && !info.isStandalone) return;
+
+  const fcmToken = await getFcmToken();
+  if (!fcmToken) return;
+
+  await api('/settings/push-subscribe', {
+    method: 'POST',
+    body: JSON.stringify({
+      fcmToken,
+      platform: info.platform,
+      userAgent: navigator.userAgent,
+    }),
+  }).catch(() => {});
 }
 
 export async function fileToCompressedDataUrl(file: File, maxSize = 420): Promise<string> {

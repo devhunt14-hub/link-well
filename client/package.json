@@ -10,6 +10,7 @@
   "dependencies": {
     "@tanstack/react-query": "^5.62.7",
     "date-fns": "^4.1.0",
+    "firebase": "^13.5.1",
     "html5-qrcode": "^2.3.8",
     "jspdf": "^2.5.2",
     "jspdf-autotable": "^3.8.4",

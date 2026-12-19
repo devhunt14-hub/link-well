@@ -1,0 +1,153 @@
+import { App, cert, getApps, initializeApp, ServiceAccount } from 'firebase-admin/app';
+import { getMessaging, Messaging } from 'firebase-admin/messaging';
+import { execute, queryAll, queryOne } from '../db/client.js';
+
+let fcmApp: App | null = null;
+let fcmMessaging: Messaging | null = null;
+let initAttempted = false;
+let tableReady = false;
+
+function getFirebaseMessaging(): Messaging | null {
+  if (fcmMessaging) return fcmMessaging;
+  if (initAttempted) return null;
+  initAttempted = true;
+
+  try {
+    if (getApps().length > 0) {
+      fcmApp = getApps()[0];
+      fcmMessaging = getMessaging(fcmApp);
+      return fcmMessaging;
+    }
+
+    const rawJson = process.env.FIREBASE_SERVICE_ACCOUNT_JSON?.trim();
+    if (rawJson) {
+      const jsonStr = rawJson.startsWith('{')
+        ? rawJson
+        : Buffer.from(rawJson, 'base64').toString('utf8');
+      const serviceAccount = JSON.parse(jsonStr) as ServiceAccount;
+      fcmApp = initializeApp({
+        credential: cert(serviceAccount),
+        projectId: process.env.FIREBASE_PROJECT_ID || serviceAccount.projectId || 'link-well-f6006',
+      });
+      fcmMessaging = getMessaging(fcmApp);
+      return fcmMessaging;
+    }
+
+    if (process.env.GOOGLE_APPLICATION_CREDENTIALS) {
+      fcmApp = initializeApp({
+        projectId: process.env.FIREBASE_PROJECT_ID || 'link-well-f6006',
+      });
+      fcmMessaging = getMessaging(fcmApp);
+      return fcmMessaging;
+    }
+  } catch (err) {
+    console.warn('FCM admin initialization skipped:', err instanceof Error ? err.message : err);
+  }
+
+  return null;
+}
+
+export async function ensurePushSubscriptionsTable(): Promise<void> {
+  if (tableReady) return;
+  await execute(`
+    CREATE TABLE IF NOT EXISTS push_subscriptions (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL,
+      endpoint TEXT NOT NULL,
+      fcm_token TEXT,
+      p256dh TEXT,
+      auth TEXT,
+      platform TEXT,
+      user_agent TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    )
+  `);
+  try {
+    await execute(`ALTER TABLE push_subscriptions ADD COLUMN fcm_token TEXT`);
+  } catch {
+    // Column already exists
+  }
+  tableReady = true;
+}
+
+export async function sendFcmToUser(
+  userId: string,
+  payload: {
+    title: string;
+    body: string;
+    url?: string;
+    tag?: string;
+    data?: Record<string, string>;
+  }
+): Promise<{ sent: number; skipped?: string }> {
+  try {
+    await ensurePushSubscriptionsTable();
+
+    const profile = await queryOne<{ notification_push: number }>(
+      `SELECT notification_push FROM user_profiles WHERE user_id = ?`,
+      [userId]
+    );
+    if (profile && profile.notification_push === 0) {
+      return { sent: 0, skipped: 'push_disabled_by_user' };
+    }
+
+    const rows = await queryAll<{ id: string; fcm_token: string }>(
+      `SELECT id, fcm_token FROM push_subscriptions WHERE user_id = ? AND fcm_token IS NOT NULL AND fcm_token != ''`,
+      [userId]
+    );
+    if (rows.length === 0) {
+      return { sent: 0, skipped: 'no_fcm_tokens' };
+    }
+
+    const messaging = getFirebaseMessaging();
+    if (!messaging) {
+      return { sent: 0, skipped: 'fcm_service_account_not_configured' };
+    }
+
+    const tokens = Array.from(new Set(rows.map((r) => r.fcm_token)));
+    const dataPayload: Record<string, string> = {
+      title: payload.title,
+      body: payload.body,
+      url: payload.url || '/dashboard',
+      ...(payload.tag ? { tag: payload.tag } : {}),
+      ...(payload.data || {}),
+    };
+
+    const response = await messaging.sendEachForMulticast({
+      tokens,
+      data: dataPayload,
+      webpush: {
+        headers: {
+          Urgency: 'high',
+        },
+        fcmOptions: {
+          link: payload.url || '/dashboard',
+        },
+      },
+    });
+
+    // Clean up invalid or expired FCM tokens
+    const invalidTokens: string[] = [];
+    response.responses.forEach((res, idx) => {
+      if (!res.success && res.error) {
+        const code = res.error.code;
+        if (
+          code === 'messaging/registration-token-not-registered' ||
+          code === 'messaging/invalid-registration-token'
+        ) {
+          invalidTokens.push(tokens[idx]);
+        }
+      }
+    });
+
+    for (const badToken of invalidTokens) {
+      await execute(`DELETE FROM push_subscriptions WHERE user_id = ? AND fcm_token = ?`, [userId, badToken]);
+    }
+
+    return { sent: response.successCount };
+  } catch (err) {
+    console.warn('FCM send error:', err instanceof Error ? err.message : err);
+    return { sent: 0, skipped: 'send_error' };
+  }
+}

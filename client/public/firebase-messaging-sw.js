@@ -1,0 +1,52 @@
+/* eslint-disable no-undef */
+importScripts('https://www.gstatic.com/firebasejs/13.5.1/firebase-app-compat.js');
+importScripts('https://www.gstatic.com/firebasejs/13.5.1/firebase-messaging-compat.js');
+
+firebase.initializeApp({
+  apiKey: 'AIzaSyC0qY0rHwMZBzfOER8GYKRSPeFf4QM7B4k',
+  authDomain: 'link-well-f6006.firebaseapp.com',
+  projectId: 'link-well-f6006',
+  storageBucket: 'link-well-f6006.firebasestorage.app',
+  messagingSenderId: '122029236572',
+  appId: '1:122029236572:web:1937b5ece1d0b97b76a199',
+  measurementId: 'G-KDJ9RF9SW4',
+});
+
+const messaging = firebase.messaging();
+
+messaging.onBackgroundMessage((payload) => {
+  const notification = payload.notification || {};
+  const data = payload.data || {};
+  const title = notification.title || data.title || 'LinkWell';
+  const body = notification.body || data.body || 'You have a new notification.';
+  const url = data.url || '/dashboard';
+  const tag = data.tag || data.notificationId || undefined;
+
+  return self.registration.showNotification(title, {
+    body,
+    icon: '/icon.svg',
+    badge: '/icon.svg',
+    data: { url },
+    tag,
+    requireInteraction: true,
+    renotify: true,
+  });
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const targetUrl = (event.notification.data && event.notification.data.url) || '/dashboard';
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
+      for (const client of clientList) {
+        if ('focus' in client) {
+          client.focus();
+          if ('navigate' in client) return client.navigate(targetUrl);
+          return client;
+        }
+      }
+      if (self.clients.openWindow) return self.clients.openWindow(targetUrl);
+      return null;
+    })
+  );
+});

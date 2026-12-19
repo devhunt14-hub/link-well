@@ -3,6 +3,8 @@ import { io, Socket } from 'socket.io-client';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuthStore, AlarmPayload } from '../store/authStore';
 import { api } from './api';
+import { subscribeForegroundMessages } from './firebaseMessaging';
+import { showOsNotification, syncFcmTokenIfGranted } from './pushNotifications';
 
 export function RealtimeBridge() {
   const token = useAuthStore((s) => s.token);
@@ -15,6 +17,27 @@ export function RealtimeBridge() {
 
   useEffect(() => {
     if (!token || !user) return;
+
+    void syncFcmTokenIfGranted();
+
+    let unsubFcm: (() => void) | null = null;
+    void subscribeForegroundMessages((payload) => {
+      const data = payload.data || {};
+      const title = payload.notification?.title || data.title || 'LinkWell';
+      const body = payload.notification?.body || data.body || '';
+      const url = data.url || '/dashboard';
+      const tag = data.tag || data.notificationId;
+
+      queryClient.invalidateQueries({ queryKey: ['notifications'] });
+      queryClient.invalidateQueries({ queryKey: ['chat-messages'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+
+      if (title || body) {
+        void showOsNotification(title, body, url, { tag });
+      }
+    }).then((unsub) => {
+      unsubFcm = unsub;
+    });
 
     // Fetch & poll active ringing alarms so due alarms ring reliably on serverless too
     const fetchActiveAlarms = () => {
@@ -128,6 +151,7 @@ export function RealtimeBridge() {
     });
 
     return () => {
+      unsubFcm?.();
       window.clearInterval(alarmPollId);
       window.clearInterval(presencePollId);
       document.removeEventListener('visibilitychange', onVisibilityChange);

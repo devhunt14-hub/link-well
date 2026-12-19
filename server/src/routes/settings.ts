@@ -8,6 +8,7 @@ import { execute, queryAll, queryOne } from '../db/client.js';
 import { requireAuth } from '../middleware/auth.js';
 import { hashPassword } from '../utils/crypto.js';
 import { emitToUser } from '../services/realtime.js';
+import { ensurePushSubscriptionsTable, sendFcmToUser } from '../services/fcm.js';
 
 const router = Router();
 
@@ -278,28 +279,18 @@ router.get('/push-vapid', (_req: Request, res: Response) => {
 
 router.post('/push-subscribe', requireAuth, async (req: Request, res: Response) => {
   const userId = req.user!.id;
-  const { endpoint, keys, platform, userAgent } = req.body as {
+  const { fcmToken, endpoint, keys, platform, userAgent } = req.body as {
+    fcmToken?: string;
     endpoint?: string;
     keys?: { p256dh?: string; auth?: string };
     platform?: string;
     userAgent?: string;
   };
 
-  await execute(`
-    CREATE TABLE IF NOT EXISTS push_subscriptions (
-      id TEXT PRIMARY KEY,
-      user_id TEXT NOT NULL,
-      endpoint TEXT NOT NULL,
-      p256dh TEXT,
-      auth TEXT,
-      platform TEXT,
-      user_agent TEXT,
-      created_at TEXT NOT NULL DEFAULT (datetime('now')),
-      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
-    )
-  `);
+  await ensurePushSubscriptionsTable();
 
-  const resolvedEndpoint = endpoint || `local-browser-${platform || 'web'}-${userId}`;
+  const resolvedEndpoint =
+    endpoint || (fcmToken ? `fcm:${fcmToken}` : `local-browser-${platform || 'web'}-${userId}`);
   const existing = await queryOne<{ id: string }>(
     `SELECT id FROM push_subscriptions WHERE user_id = ? AND endpoint = ?`,
     [userId, resolvedEndpoint]
@@ -307,13 +298,16 @@ router.post('/push-subscribe', requireAuth, async (req: Request, res: Response) 
 
   if (existing) {
     await execute(
-      `UPDATE push_subscriptions SET p256dh = ?, auth = ?, platform = ?, user_agent = ?, updated_at = datetime('now') WHERE id = ?`,
-      [keys?.p256dh || null, keys?.auth || null, platform || 'web', userAgent || null, existing.id]
+      `UPDATE push_subscriptions
+       SET fcm_token = COALESCE(?, fcm_token), p256dh = ?, auth = ?, platform = ?, user_agent = ?, updated_at = datetime('now')
+       WHERE id = ?`,
+      [fcmToken || null, keys?.p256dh || null, keys?.auth || null, platform || 'web', userAgent || null, existing.id]
     );
   } else {
     await execute(
-      `INSERT INTO push_subscriptions (id, user_id, endpoint, p256dh, auth, platform, user_agent) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-      [uuidv4(), userId, resolvedEndpoint, keys?.p256dh || null, keys?.auth || null, platform || 'web', userAgent || null]
+      `INSERT INTO push_subscriptions (id, user_id, endpoint, fcm_token, p256dh, auth, platform, user_agent)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      [uuidv4(), userId, resolvedEndpoint, fcmToken || null, keys?.p256dh || null, keys?.auth || null, platform || 'web', userAgent || null]
     );
   }
 
@@ -322,7 +316,7 @@ router.post('/push-subscribe', requireAuth, async (req: Request, res: Response) 
     [userId]
   );
 
-  res.json({ message: 'Push notifications enabled for this device' });
+  res.json({ message: 'Push notifications enabled for this device', fcmRegistered: Boolean(fcmToken) });
 });
 
 router.post('/push-test', requireAuth, async (req: Request, res: Response) => {
@@ -333,7 +327,14 @@ router.post('/push-test', requireAuth, async (req: Request, res: Response) => {
     [id, userId, 'LinkWell Push Active', 'Push notifications are enabled on this device.', '/settings']
   );
   emitToUser(userId, 'notifications:changed', { id, title: 'LinkWell Push Active' });
-  res.json({ message: 'Test push notification dispatched' });
+  const fcmResult = await sendFcmToUser(userId, {
+    title: 'LinkWell Push Active',
+    body: 'Push notifications are enabled on this device.',
+    url: '/settings',
+    tag: `test-${id}`,
+    data: { notificationId: id },
+  });
+  res.json({ message: 'Test push notification dispatched', fcm: fcmResult });
 });
 
 export default router;
