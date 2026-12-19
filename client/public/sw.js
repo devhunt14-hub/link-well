@@ -53,9 +53,25 @@ self.addEventListener('push', (event) => {
     : [{ action: 'open', title: 'Open' }];
 
   event.waitUntil(
-    self.registration
-      .showNotification(data.title || 'LinkWell', { ...baseOptions, actions })
-      .catch(() => self.registration.showNotification(data.title || 'LinkWell', baseOptions))
+    Promise.all([
+      self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
+        for (const client of clients) {
+          client.postMessage({
+            type: 'linkwell:push',
+            payload: {
+              title: data.title || 'LinkWell',
+              body: data.body || '',
+              url: data.url || '/dashboard',
+              tag: baseOptions.tag,
+              type: data.type,
+            },
+          });
+        }
+      }),
+      self.registration
+        .showNotification(data.title || 'LinkWell', { ...baseOptions, actions })
+        .catch(() => self.registration.showNotification(data.title || 'LinkWell', baseOptions)),
+    ])
   );
 });
 

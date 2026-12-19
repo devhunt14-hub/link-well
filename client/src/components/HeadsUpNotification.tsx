@@ -55,7 +55,20 @@ export function HeadsUpNotification() {
     };
 
     window.addEventListener('linkwell:headsup', onHeadsUp);
-    return () => window.removeEventListener('linkwell:headsup', onHeadsUp);
+    const onSwMsg = (ev: MessageEvent) => {
+      if (ev.data?.type === 'linkwell:push' && ev.data.payload) {
+        onHeadsUp(new CustomEvent('linkwell:headsup', { detail: ev.data.payload }));
+      }
+    };
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.addEventListener('message', onSwMsg);
+    }
+    return () => {
+      window.removeEventListener('linkwell:headsup', onHeadsUp);
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.removeEventListener('message', onSwMsg);
+      }
+    };
   }, []);
 
   if (items.length === 0) return null;
@@ -65,7 +78,7 @@ export function HeadsUpNotification() {
   };
 
   return (
-    <div className="fixed top-3 inset-x-3 sm:left-auto sm:right-4 sm:w-[360px] z-[95] flex flex-col gap-2 pointer-events-none">
+    <div className="fixed top-4 inset-x-3 sm:left-auto sm:right-4 sm:w-[370px] z-[200] flex flex-col gap-2 pointer-events-none">
       {items.map((item) => {
         const isMessage = item.url?.includes('messages') || item.type === 'chat' || item.title?.toLowerCase().includes('message');
         return (
@@ -86,11 +99,11 @@ export function HeadsUpNotification() {
               }
               touchStartYRef.current = null;
             }}
-            className="pointer-events-auto cursor-pointer rounded-2xl bg-white/95 backdrop-blur-md border border-slate-200 shadow-2xl px-3.5 py-3 flex items-start gap-3 animate-fade-up hover:bg-slate-50 transition"
+            className="pointer-events-auto cursor-pointer rounded-2xl bg-slate-900 text-white border border-slate-700/80 shadow-2xl px-4 py-3.5 flex items-start gap-3 hover:bg-slate-800 transition-all duration-200"
           >
             <div
               className={`h-10 w-10 rounded-full flex items-center justify-center shrink-0 text-white shadow-sm ${
-                isMessage ? 'bg-emerald-600' : 'bg-blue-700'
+                isMessage ? 'bg-emerald-600' : 'bg-blue-600'
               }`}
             >
               {isMessage ? <MessageSquare className="h-5 w-5" /> : <Bell className="h-5 w-5" />}
@@ -98,11 +111,11 @@ export function HeadsUpNotification() {
 
             <div className="min-w-0 flex-1">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-bold text-slate-900 truncate">{item.title}</span>
-                <span className="text-[10px] font-medium text-emerald-600 shrink-0">now</span>
+                <span className="text-xs font-bold text-white truncate">{item.title}</span>
+                <span className="text-[10px] font-semibold text-emerald-400 shrink-0">now</span>
               </div>
               {item.body && (
-                <p className="text-xs text-slate-600 line-clamp-2 mt-0.5 leading-snug">{item.body}</p>
+                <p className="text-xs text-slate-200 line-clamp-2 mt-0.5 leading-snug">{item.body}</p>
               )}
             </div>
 
@@ -112,7 +125,7 @@ export function HeadsUpNotification() {
                 e.stopPropagation();
                 dismiss(item.uid);
               }}
-              className="p-1 rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-100 shrink-0 cursor-pointer"
+              className="p-1 rounded-full text-slate-400 hover:text-white hover:bg-slate-700 shrink-0 cursor-pointer"
               title="Dismiss"
             >
               <X className="h-3.5 w-3.5" />

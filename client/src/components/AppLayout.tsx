@@ -135,6 +135,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
   const [qcOcrCamOpen, setQcOcrCamOpen] = useState(false);
   const lastNotifIdRef = useRef<string | null>(null);
   const lastUnreadMsgCountRef = useRef<number | null>(null);
+  const lastReqCountRef = useRef<number | null>(null);
   const [notifBannerDismissed, setNotifBannerDismissed] = useState(false);
   const [notifPerm, setNotifPerm] = useState<string>(() =>
     typeof window !== 'undefined' && 'Notification' in window ? Notification.permission : 'granted'
@@ -169,13 +170,14 @@ export function AppLayout({ children }: { children: ReactNode }) {
     queryKey: ['notifications'],
     queryFn: () => api<{ notifications: any[] }>('/settings/notifications'),
     enabled: Boolean(user),
+    refetchInterval: isConnected ? 15_000 : 4_000,
   });
 
   const { data: netData } = useQuery({
     queryKey: ['network'],
     queryFn: () => api<{ receivedRequests: any[]; unreadMessagesCount?: number }>('/network'),
     enabled: Boolean(user),
-    refetchInterval: isConnected ? 15_000 : 6_000,
+    refetchInterval: isConnected ? 15_000 : 4_000,
   });
 
   const respondReqMut = useMutation({
@@ -234,6 +236,29 @@ export function AppLayout({ children }: { children: ReactNode }) {
     }
     lastUnreadMsgCountRef.current = unreadMessagesCount;
   }, [unreadMessagesCount]);
+
+  useEffect(() => {
+    const count = receivedRequests.length;
+    if (lastReqCountRef.current === null) {
+      lastReqCountRef.current = count;
+      return;
+    }
+    if (count > lastReqCountRef.current) {
+      const latestReq = receivedRequests[0];
+      void showOsNotification(
+        'New Connection Request',
+        latestReq?.sender_name ? `${latestReq.sender_name} wants to connect with you` : `You have ${count} pending connection request(s)`,
+        '/network?tab=search',
+        {
+          requireInteraction: true,
+          renotify: true,
+          vibrate: [200, 100, 200],
+          tag: `linkwell-req-${latestReq?.id || count}`,
+        }
+      );
+    }
+    lastReqCountRef.current = count;
+  }, [receivedRequests]);
 
   // Auto-start rear camera when Quick QR modal is opened
   useEffect(() => {
