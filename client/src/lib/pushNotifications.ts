@@ -60,7 +60,10 @@ export async function showOsNotification(
 
   try {
     if ('serviceWorker' in navigator) {
-      const reg = await navigator.serviceWorker.ready;
+      const reg = await Promise.race([
+        navigator.serviceWorker.ready,
+        new Promise<null>((resolve) => window.setTimeout(() => resolve(null), 1000)),
+      ]);
       if (reg && typeof reg.showNotification === 'function') {
         await reg.showNotification(title, {
           body,
@@ -84,7 +87,6 @@ export async function showOsNotification(
     const n = new Notification(title, {
       body,
       icon: '/techkey-monk-logo.png',
-      requireInteraction: extra?.requireInteraction ?? true,
       tag: extra?.tag,
     });
     n.onclick = () => {
