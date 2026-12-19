@@ -42,6 +42,7 @@ import { enableDevicePushNotifications, showOsNotification } from '../lib/pushNo
 import { runHighAccuracyOcr } from '../lib/ocrParser';
 import { COUNTRY_CODES, getCurrentTimeStr, getTodayDateStr } from '../lib/countryCodes';
 import { CameraOcrModal } from './CameraOcrModal';
+import { PermissionsModal } from './PermissionsModal';
 
 const SIDEBAR_ITEMS = [
   { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
@@ -1073,6 +1074,12 @@ export function AppLayout({ children }: { children: ReactNode }) {
         open={qcOcrCamOpen}
         onClose={() => setQcOcrCamOpen(false)}
         onCaptureFile={(file) => void handleQuickContactOcr(file)}
+      />
+      <PermissionsModal
+        onNotificationGranted={(perm) => {
+          setNotifPerm(perm);
+          if (perm === 'granted') setNotifBannerDismissed(true);
+        }}
       />
     </div>
   );
