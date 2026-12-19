@@ -1,9 +1,14 @@
-import { createRequire } from 'module';
 import type webpushType from 'web-push';
 import { execute, queryAll, queryOne } from '../db/client.js';
 
-const require = createRequire(import.meta.url);
-const webpush = require('web-push') as typeof webpushType;
+let cachedWebPush: typeof webpushType | null = null;
+async function getWebPush(): Promise<typeof webpushType> {
+  if (!cachedWebPush) {
+    const mod = (await import('web-push')) as any;
+    cachedWebPush = (mod.default ?? mod) as typeof webpushType;
+  }
+  return cachedWebPush;
+}
 
 let cachedVapid: { publicKey: string; privateKey: string } | null = null;
 let vapidInitPromise: Promise<{ publicKey: string; privateKey: string }> | null = null;
@@ -37,6 +42,7 @@ export async function getVapidKeys(): Promise<{ publicKey: string; privateKey: s
         return cachedVapid;
       }
 
+      const webpush = await getWebPush();
       const generated = webpush.generateVAPIDKeys();
       await execute(
         `INSERT OR IGNORE INTO push_vapid_keys (id, public_key, private_key) VALUES ('default', ?, ?)`,
@@ -90,6 +96,7 @@ export async function sendWebPushToUser(
       return { sent: 0 };
     }
 
+    const webpush = await getWebPush();
     const { publicKey, privateKey } = await getVapidKeys();
     const contactEmail = process.env.VAPID_SUBJECT || 'mailto:support@linkwell.app';
     webpush.setVapidDetails(contactEmail, publicKey, privateKey);
