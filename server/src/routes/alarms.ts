@@ -7,6 +7,11 @@ import { processDueReminders } from '../services/alarmScheduler.js';
 
 const router = Router();
 
+router.get('/cron', async (_req: Request, res: Response) => {
+  const triggered = await processDueReminders().catch(() => 0);
+  res.json({ ok: true, triggered });
+});
+
 router.get('/active', requireAuth, async (req: Request, res: Response) => {
   await processDueReminders().catch(() => {});
   const rows = await queryAll<{ id: string; payload: string; triggered_at: string }>(

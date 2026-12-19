@@ -818,6 +818,13 @@ router.post('/calls/start', requireAuth, async (req: Request, res: Response) => 
 
   const call = await queryOne(`SELECT * FROM call_sessions WHERE id = ?`, [id]);
   emitToUser(calleeId, 'call:incoming', call);
+  void sendFcmToUser(calleeId, {
+    title: `Incoming Call from ${req.user!.full_name}`,
+    body: 'Tap to answer voice call on LinkWell',
+    url: `/network?tab=messages&incomingCall=${id}`,
+    tag: `linkwell-call-${id}`,
+    data: { type: 'call', callId: id, callerId },
+  });
   res.status(201).json({ call });
 });
 
@@ -825,7 +832,7 @@ router.get('/calls/incoming', requireAuth, async (req: Request, res: Response) =
   await ensureCallTable();
   const call = await queryOne(
     `SELECT * FROM call_sessions
-     WHERE callee_id = ? AND status = 'ringing' AND created_at >= datetime('now', '-60 seconds')
+     WHERE callee_id = ? AND status = 'ringing' AND created_at >= datetime('now', '-90 seconds')
      ORDER BY created_at DESC LIMIT 1`,
     [req.user!.id]
   );

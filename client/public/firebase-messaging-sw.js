@@ -21,19 +21,33 @@ messaging.onBackgroundMessage((payload) => {
   const body = notification.body || data.body || 'You have a new notification.';
   const url = data.url || '/dashboard';
   const isAlarm = data.type === 'alarm';
-  const tag = data.tag || data.notificationId || (isAlarm ? 'linkwell-alarm' : undefined);
+  const isCall = data.type === 'call';
+  const tag = data.tag || data.notificationId || (isCall ? `linkwell-call-${data.callId || ''}` : isAlarm ? 'linkwell-alarm' : undefined);
 
   return self.registration.showNotification(title, {
     body,
     icon: '/icon.svg',
     badge: '/icon.svg',
-    data: { url },
+    data: { url, callId: data.callId },
     tag,
     silent: false,
     requireInteraction: true,
     renotify: true,
-    vibrate: isAlarm ? [600, 250, 600, 250, 600, 250, 800] : [250, 120, 250],
-    ...(isAlarm ? { actions: [{ action: 'open', title: 'Open Alarm' }] } : {}),
+    vibrate: isCall
+      ? [600, 300, 600, 300, 600, 300, 600]
+      : isAlarm
+      ? [600, 250, 600, 250, 600, 250, 800]
+      : [250, 120, 250],
+    ...(isCall
+      ? {
+          actions: [
+            { action: 'answer', title: 'Answer' },
+            { action: 'decline', title: 'Decline' },
+          ],
+        }
+      : isAlarm
+      ? { actions: [{ action: 'open', title: 'Open Alarm' }] }
+      : {}),
   });
 });
 

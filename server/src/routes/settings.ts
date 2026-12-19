@@ -9,6 +9,7 @@ import { requireAuth } from '../middleware/auth.js';
 import { hashPassword } from '../utils/crypto.js';
 import { emitToUser } from '../services/realtime.js';
 import { ensurePushSubscriptionsTable, sendFcmToUser } from '../services/fcm.js';
+import { getVapidKeys } from '../services/webPush.js';
 
 const router = Router();
 
@@ -273,8 +274,13 @@ router.post('/notifications/read-all', requireAuth, async (req: Request, res: Re
   res.json({ message: 'All notifications marked as read' });
 });
 
-router.get('/push-vapid', (_req: Request, res: Response) => {
-  res.json({ publicKey: process.env.VAPID_PUBLIC_KEY || null });
+router.get('/push-vapid', async (_req: Request, res: Response) => {
+  try {
+    const { publicKey } = await getVapidKeys();
+    res.json({ publicKey });
+  } catch {
+    res.json({ publicKey: process.env.VAPID_PUBLIC_KEY || null });
+  }
 });
 
 router.post('/push-subscribe', requireAuth, async (req: Request, res: Response) => {

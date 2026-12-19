@@ -176,13 +176,36 @@ export async function syncFcmTokenIfGranted(): Promise<void> {
   if (!info.supported || info.permission !== 'granted') return;
   if (info.isIOS && !info.isStandalone) return;
 
-  const fcmToken = await getFcmToken();
-  if (!fcmToken) return;
+  let subscriptionJson: { endpoint?: string; keys?: { p256dh?: string; auth?: string } } = {};
+  try {
+    if ('serviceWorker' in navigator) {
+      const reg = await navigator.serviceWorker.register('/sw.js');
+      await navigator.serviceWorker.ready;
+      const vapid = await api<{ publicKey: string | null }>('/settings/push-vapid').catch(() => ({ publicKey: null }));
+      if (vapid.publicKey && 'pushManager' in reg) {
+        let sub = await reg.pushManager.getSubscription();
+        if (!sub) {
+          sub = await reg.pushManager.subscribe({
+            userVisibleOnly: true,
+            applicationServerKey: urlBase64ToUint8Array(vapid.publicKey),
+          });
+        }
+        subscriptionJson = sub.toJSON() as any;
+      }
+    }
+  } catch {
+    // ignore pushManager errors
+  }
+
+  const fcmToken = await getFcmToken().catch(() => null);
+  if (!fcmToken && !subscriptionJson.endpoint) return;
 
   await api('/settings/push-subscribe', {
     method: 'POST',
     body: JSON.stringify({
-      fcmToken,
+      fcmToken: fcmToken || undefined,
+      endpoint: subscriptionJson.endpoint,
+      keys: subscriptionJson.keys,
       platform: info.platform,
       userAgent: navigator.userAgent,
     }),

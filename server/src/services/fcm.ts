@@ -1,6 +1,7 @@
 import { App, cert, getApps, initializeApp, ServiceAccount } from 'firebase-admin/app';
 import { getMessaging, Messaging } from 'firebase-admin/messaging';
 import { execute, queryAll, queryOne } from '../db/client.js';
+import { sendWebPushToUser } from './webPush.js';
 
 let fcmApp: App | null = null;
 let fcmMessaging: Messaging | null = null;
@@ -84,11 +85,15 @@ export async function sendFcmToUser(
   try {
     await ensurePushSubscriptionsTable();
 
+    // Always attempt standard W3C Web Push (works out of the box even when app is closed)
+    const webPushPromise = sendWebPushToUser(userId, payload).catch(() => ({ sent: 0 }));
+
     const profile = await queryOne<{ notification_push: number }>(
       `SELECT notification_push FROM user_profiles WHERE user_id = ?`,
       [userId]
     );
     if (profile && profile.notification_push === 0) {
+      await webPushPromise;
       return { sent: 0, skipped: 'push_disabled_by_user' };
     }
 
@@ -97,12 +102,14 @@ export async function sendFcmToUser(
       [userId]
     );
     if (rows.length === 0) {
-      return { sent: 0, skipped: 'no_fcm_tokens' };
+      const wp = await webPushPromise;
+      return { sent: wp.sent, skipped: wp.sent > 0 ? undefined : 'no_fcm_tokens' };
     }
 
     const messaging = getFirebaseMessaging();
     if (!messaging) {
-      return { sent: 0, skipped: 'fcm_service_account_not_configured' };
+      const wp = await webPushPromise;
+      return { sent: wp.sent, skipped: wp.sent > 0 ? undefined : 'fcm_service_account_not_configured' };
     }
 
     const tokens = Array.from(new Set(rows.map((r) => r.fcm_token)));
@@ -150,7 +157,8 @@ export async function sendFcmToUser(
       await execute(`DELETE FROM push_subscriptions WHERE user_id = ? AND fcm_token = ?`, [userId, badToken]);
     }
 
-    return { sent: response.successCount };
+    const wp = await webPushPromise;
+    return { sent: response.successCount + wp.sent };
   } catch (err) {
     console.warn('FCM send error:', err instanceof Error ? err.message : err);
     return { sent: 0, skipped: 'send_error' };

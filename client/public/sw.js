@@ -27,23 +27,49 @@ self.addEventListener('push', (event) => {
     }
   }
   const isAlarm = data.type === 'alarm';
+  const isCall = data.type === 'call';
   event.waitUntil(
     self.registration.showNotification(data.title || 'LinkWell', {
       body: data.body || '',
       icon: '/icon.svg',
       badge: '/icon.svg',
-      data: { url: data.url || '/dashboard' },
-      tag: data.tag || (isAlarm ? 'linkwell-alarm' : undefined),
+      data: { url: data.url || '/dashboard', callId: data.callId },
+      tag: data.tag || (isCall ? `linkwell-call-${data.callId || ''}` : isAlarm ? 'linkwell-alarm' : undefined),
       silent: false,
       requireInteraction: true,
       renotify: true,
-      vibrate: isAlarm ? [600, 250, 600, 250, 600, 250, 800] : [250, 120, 250],
+      vibrate: isCall
+        ? [600, 300, 600, 300, 600, 300, 600]
+        : isAlarm
+        ? [600, 250, 600, 250, 600, 250, 800]
+        : [250, 120, 250],
+      ...(isCall
+        ? {
+            actions: [
+              { action: 'answer', title: 'Answer' },
+              { action: 'decline', title: 'Decline' },
+            ],
+          }
+        : isAlarm
+        ? { actions: [{ action: 'open', title: 'Open Alarm' }] }
+        : {}),
     })
   );
 });
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
+  if (event.action === 'decline' && event.notification.data?.callId) {
+    event.waitUntil(
+      fetch(`/api/network/calls/${event.notification.data.callId}/end`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ reason: 'rejected', durationSeconds: 0 }),
+        credentials: 'include',
+      }).catch(() => {})
+    );
+    return;
+  }
   const targetUrl = (event.notification.data && event.notification.data.url) || '/dashboard';
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
