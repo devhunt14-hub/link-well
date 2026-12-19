@@ -33,6 +33,7 @@ import {
   Check,
   Upload,
   CheckCircle2,
+  Search,
 } from 'lucide-react';
 import { useAuthStore } from '../store/authStore';
 import { api } from '../lib/api';
@@ -45,7 +46,7 @@ import { CameraOcrModal } from './CameraOcrModal';
 const SIDEBAR_ITEMS = [
   { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { to: '/contacts', label: 'Contacts', icon: Users },
-  { to: '/network?tab=search', label: 'Connection', icon: Network },
+  { to: '/network?tab=search', label: 'Search', icon: Search },
   { to: '/network?tab=messages', label: 'Messages', icon: MessageSquare },
   { to: '/network?tab=profile', label: 'Profile', icon: User },
   { to: '/qr-scanner', label: 'QR Scanner', icon: ScanLine },
@@ -71,6 +72,29 @@ export function AppLayout({ children }: { children: ReactNode }) {
   const [moreOpen, setMoreOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [reqOpen, setReqOpen] = useState(false);
+  const reqBoxRef = useRef<HTMLDivElement | null>(null);
+  const notifBoxRef = useRef<HTMLDivElement | null>(null);
+
+  // Close ONLY request views and notification views when clicking outside of them
+  useEffect(() => {
+    if (!reqOpen && !notifOpen) return;
+    const handleOutside = (e: MouseEvent | TouchEvent) => {
+      const target = e.target as Node | null;
+      if (!target) return;
+      if (reqOpen && reqBoxRef.current && !reqBoxRef.current.contains(target)) {
+        setReqOpen(false);
+      }
+      if (notifOpen && notifBoxRef.current && !notifBoxRef.current.contains(target)) {
+        setNotifOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    document.addEventListener('touchstart', handleOutside);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('touchstart', handleOutside);
+    };
+  }, [reqOpen, notifOpen]);
   const [addMenuOpen, setAddMenuOpen] = useState(false);
   const [quickModal, setQuickModal] = useState<'contact' | 'qr' | 'quotation' | null>(null);
   const [quickMsg, setQuickMsg] = useState('');
@@ -482,7 +506,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
             </Link>
 
             {/* Header Connection Requests Option (with People's ID) */}
-            <div className="relative">
+            <div className="relative" ref={reqBoxRef}>
               <button
                 type="button"
                 onClick={() => { setReqOpen(!reqOpen); setNotifOpen(false); }}
@@ -548,7 +572,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
             </div>
 
             {/* Notifications Bell */}
-            <div className="relative">
+            <div className="relative" ref={notifBoxRef}>
               <button
                 type="button"
                 onClick={() => { setNotifOpen(!notifOpen); setReqOpen(false); }}
@@ -608,8 +632,12 @@ export function AppLayout({ children }: { children: ReactNode }) {
               to="/settings"
               className="hidden sm:flex items-center gap-2 pl-1.5 pr-2.5 py-1 rounded-full bg-slate-100 hover:bg-slate-200 transition"
             >
-              <div className="h-7 w-7 rounded-full bg-blue-700 text-white text-xs font-bold flex items-center justify-center">
-                {user?.full_name?.charAt(0)?.toUpperCase() || 'U'}
+              <div className="h-7 w-7 rounded-full bg-blue-700 text-white text-xs font-bold flex items-center justify-center overflow-hidden">
+                {user?.avatar_url ? (
+                  <img src={user.avatar_url} alt={user.full_name} className="h-full w-full object-cover" />
+                ) : (
+                  user?.full_name?.charAt(0)?.toUpperCase() || 'U'
+                )}
               </div>
               <span className="hidden md:inline text-xs font-semibold text-slate-800 max-w-[120px] truncate">
                 {user?.username ? `@${user.username}` : user?.full_name}
@@ -692,14 +720,14 @@ export function AppLayout({ children }: { children: ReactNode }) {
           }
         >
           <div className="relative">
-            <Network className="h-5 w-5 shrink-0" />
+            <Search className="h-5 w-5 shrink-0" />
             {receivedRequests.length > 0 && (
               <span className="absolute -top-1.5 -right-2 h-4 min-w-4 px-1 rounded-full bg-red-600 text-white text-[9px] font-bold flex items-center justify-center">
                 {receivedRequests.length}
               </span>
             )}
           </div>
-          <span>Connection</span>
+          <span>Search</span>
         </NavLink>
 
         <button
@@ -740,7 +768,15 @@ export function AppLayout({ children }: { children: ReactNode }) {
             }`
           }
         >
-          <User className="h-5 w-5 shrink-0" />
+          {user?.avatar_url ? (
+            <img
+              src={user.avatar_url}
+              alt={user.full_name}
+              className="h-6 w-6 rounded-full object-cover border border-slate-300 shrink-0"
+            />
+          ) : (
+            <User className="h-5 w-5 shrink-0" />
+          )}
           <span>Profile</span>
         </NavLink>
       </nav>

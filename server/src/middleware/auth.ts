@@ -10,6 +10,7 @@ export interface AuthUser {
   full_name: string;
   username?: string | null;
   user_code?: string | null;
+  avatar_url?: string | null;
   role: 'user' | 'admin';
   is_verified: number;
   is_suspended: number;
@@ -37,7 +38,10 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
 
     const decoded = verifyJwt(token);
     const user = await queryOne<AuthUser>(
-      `SELECT id, email, full_name, username, user_code, role, is_verified, is_suspended, onboarding_completed FROM users WHERE id = ?`,
+      `SELECT u.id, u.email, u.full_name, u.username, u.user_code, up.avatar_url, u.role, u.is_verified, u.is_suspended, u.onboarding_completed
+       FROM users u
+       LEFT JOIN user_profiles up ON up.user_id = u.id
+       WHERE u.id = ?`,
       [decoded.userId]
     );
 

@@ -26,14 +26,18 @@ self.addEventListener('push', (event) => {
       data.body = event.data.text();
     }
   }
+  const isAlarm = data.type === 'alarm';
   event.waitUntil(
     self.registration.showNotification(data.title || 'LinkWell', {
       body: data.body || '',
       icon: '/icon.svg',
       badge: '/icon.svg',
       data: { url: data.url || '/dashboard' },
+      tag: data.tag || (isAlarm ? 'linkwell-alarm' : undefined),
+      silent: false,
       requireInteraction: true,
       renotify: true,
+      vibrate: isAlarm ? [600, 250, 600, 250, 600, 250, 800] : [250, 120, 250],
     })
   );
 });

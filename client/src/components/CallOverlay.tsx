@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Mic, MicOff, Phone, PhoneOff, Volume1, Volume2 } from 'lucide-react';
+import { EyeOff, Maximize2, Mic, MicOff, Minimize2, Phone, PhoneOff, Volume1, Volume2 } from 'lucide-react';
 import { api } from '../lib/api';
 import { useAuthStore } from '../store/authStore';
 import { startCallRingtone, startRingbackSound, stopCallRingtone, stopRingbackSound } from '../lib/alarmAudio';
@@ -51,6 +51,9 @@ export function CallOverlay() {
   const [audioConnected, setAudioConnected] = useState(false);
   const [seconds, setSeconds] = useState(0);
   const [callError, setCallError] = useState('');
+  const [minimized, setMinimized] = useState(false);
+  const [earpieceHidden, setEarpieceHidden] = useState(false);
+  const lastTapRef = useRef(0);
 
   const pcRef = useRef<RTCPeerConnection | null>(null);
   const localStreamRef = useRef<MediaStream | null>(null);
@@ -95,6 +98,8 @@ export function CallOverlay() {
     setAudioConnected(false);
     setSeconds(0);
     secondsRef.current = 0;
+    setMinimized(false);
+    setEarpieceHidden(false);
   };
 
   const endCall = async (reason: 'ended' | 'rejected' = 'ended') => {
@@ -158,6 +163,43 @@ export function CallOverlay() {
     setSpeakerOn(nextSpeaker);
     await applyAudioOutputMode(nextSpeaker);
   };
+
+  // Earpiece proximity sensor listener (auto-hide screen when phone is near ear during active call)
+  useEffect(() => {
+    if (callState !== 'active' && callState !== 'calling') {
+      setEarpieceHidden(false);
+      return;
+    }
+
+    const onProximity = (ev: Event) => {
+      const near = Boolean((ev as any).near);
+      setEarpieceHidden(near);
+    };
+    window.addEventListener('userproximity', onProximity);
+
+    let sensor: any = null;
+    try {
+      const ProxSensor = (window as any).ProximitySensor;
+      if (ProxSensor) {
+        sensor = new ProxSensor();
+        sensor.addEventListener('reading', () => {
+          setEarpieceHidden(Boolean(sensor.near));
+        });
+        sensor.start();
+      }
+    } catch {
+      // ProximitySensor not supported or permission not granted
+    }
+
+    return () => {
+      window.removeEventListener('userproximity', onProximity);
+      try {
+        sensor?.stop?.();
+      } catch {
+        // ignore
+      }
+    };
+  }, [callState]);
 
   // Ring & vibrate + background push notification on incoming/outgoing call + 90s (1.5 min) auto-end
   useEffect(() => {
@@ -450,13 +492,102 @@ export function CallOverlay() {
     return `${mins}:${secs}`;
   };
 
+  const handleEarpieceScreenTap = () => {
+    const now = Date.now();
+    if (now - lastTapRef.current < 380) {
+      setEarpieceHidden(false);
+      lastTapRef.current = 0;
+    } else {
+      lastTapRef.current = now;
+    }
+  };
+
   return (
     <>
       <audio ref={remoteAudioRef} autoPlay playsInline className="sr-only" />
-      {callState !== 'idle' && (
-        <div className="fixed inset-0 z-[80] bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="card w-full max-w-xs p-6 text-center space-y-5 animate-fade-up border-2 border-blue-600">
-            <div className="h-20 w-20 rounded-full bg-blue-100 text-blue-800 font-extrabold text-2xl mx-auto flex items-center justify-center overflow-hidden border-4 border-blue-600">
+
+      {/* Earpiece Proximity Blackout Screen (prevents accidental touches like normal phone call) */}
+      {callState !== 'idle' && earpieceHidden && (
+        <div
+          onClick={handleEarpieceScreenTap}
+          className="fixed inset-0 z-[120] bg-black flex flex-col items-center justify-end pb-12 select-none"
+        >
+          <p className="text-[11px] text-slate-700 font-medium">
+            Earpiece active • Double-tap to show screen
+          </p>
+        </div>
+      )}
+
+      {/* Minimized Floating Call Window */}
+      {callState !== 'idle' && minimized && (callState === 'active' || callState === 'calling') && (
+        <div className="fixed bottom-20 right-3 lg:bottom-6 lg:right-6 z-[80] bg-slate-900 text-white rounded-2xl shadow-2xl border border-blue-500/50 px-3.5 py-2.5 flex items-center gap-3 animate-fade-up">
+          <div className="h-10 w-10 rounded-full bg-blue-700 flex items-center justify-center overflow-hidden shrink-0 border-2 border-emerald-400">
+            {peerInfo.avatar ? (
+              <img src={peerInfo.avatar} alt={peerInfo.name} className="h-full w-full object-cover" />
+            ) : (
+              <span className="font-bold text-sm">{peerInfo.name?.charAt(0)?.toUpperCase() || 'U'}</span>
+            )}
+          </div>
+          <div className="min-w-0">
+            <p className="text-xs font-bold truncate max-w-[110px]">{peerInfo.name}</p>
+            <p className="text-[11px] text-emerald-400 font-semibold">
+              {callState === 'calling' ? 'Ringing...' : formatDuration(seconds)}
+            </p>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={toggleMute}
+              className={`h-8 w-8 rounded-full flex items-center justify-center cursor-pointer ${
+                muted ? 'bg-white text-slate-900' : 'bg-slate-800 text-white hover:bg-slate-700'
+              }`}
+              title={muted ? 'Unmute' : 'Mute'}
+            >
+              {muted ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
+            </button>
+            <button
+              type="button"
+              onClick={() => setMinimized(false)}
+              className="h-8 w-8 rounded-full bg-blue-700 hover:bg-blue-600 text-white flex items-center justify-center cursor-pointer"
+              title="Expand Call"
+            >
+              <Maximize2 className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => void endCall('ended')}
+              className="h-8 w-8 rounded-full bg-red-600 hover:bg-red-700 text-white flex items-center justify-center cursor-pointer"
+              title="End Call"
+            >
+              <PhoneOff className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Full-Screen Native-Style Incoming / Active Call Screen */}
+      {callState !== 'idle' && !minimized && (
+        <div className="fixed inset-0 z-[80] bg-gradient-to-b from-slate-950 via-blue-950 to-slate-950 text-white flex flex-col items-center justify-between py-12 px-6">
+          {/* Top Bar with Minimize Button (available once calling or connected) */}
+          <div className="w-full max-w-md flex items-center justify-between">
+            <span className="text-xs font-semibold uppercase tracking-widest text-blue-300">
+              LinkWell Voice Call
+            </span>
+            {(callState === 'active' || callState === 'calling') && (
+              <button
+                type="button"
+                onClick={() => setMinimized(true)}
+                className="p-2 rounded-full bg-white/10 hover:bg-white/20 text-white cursor-pointer flex items-center gap-1.5 text-xs font-semibold px-3"
+                title="Minimize call window"
+              >
+                <Minimize2 className="h-4 w-4" /> Minimize
+              </button>
+            )}
+          </div>
+
+          {/* Caller Identity */}
+          <div className="flex flex-col items-center text-center space-y-4">
+            <div className={`h-28 w-28 rounded-full bg-blue-800 text-white font-extrabold text-3xl flex items-center justify-center overflow-hidden border-4 border-blue-400 shadow-2xl ${callState === 'incoming' || callState === 'calling' ? 'animate-pulse' : ''}`}>
               {peerInfo.avatar ? (
                 <img src={peerInfo.avatar} alt={peerInfo.name} className="h-full w-full object-cover" />
               ) : (
@@ -464,9 +595,9 @@ export function CallOverlay() {
               )}
             </div>
 
-            <div className="space-y-1">
-              <h3 className="text-lg font-bold text-slate-900">{peerInfo.name}</h3>
-              <p className={`text-xs font-semibold ${callState === 'declined' ? 'text-red-600' : 'text-blue-700'}`}>
+            <div className="space-y-1.5">
+              <h3 className="text-2xl font-bold text-white">{peerInfo.name}</h3>
+              <p className={`text-sm font-semibold ${callState === 'declined' ? 'text-red-400' : 'text-blue-200'}`}>
                 {callState === 'calling'
                   ? 'Ringing...'
                   : callState === 'incoming'
@@ -479,77 +610,98 @@ export function CallOverlay() {
               </p>
             </div>
 
-            {callError && <p className="text-xs text-red-600 bg-red-50 p-2 rounded-xl">{callError}</p>}
+            {callError && <p className="text-xs text-red-200 bg-red-900/60 border border-red-500/40 px-3 py-2 rounded-xl">{callError}</p>}
+          </div>
 
+          {/* Call Controls */}
+          <div className="w-full max-w-sm pb-4">
             {callState === 'declined' ? (
-              <div className="pt-2">
-                <span className="inline-block px-4 py-2 rounded-full bg-red-50 text-red-600 text-xs font-bold">
+              <div className="text-center">
+                <span className="inline-block px-5 py-2.5 rounded-full bg-red-500/20 text-red-300 text-sm font-bold">
                   Declined
                 </span>
               </div>
             ) : callState === 'incoming' ? (
-              <div className="flex items-center justify-center gap-4 pt-2">
+              <div className="flex items-center justify-around">
                 <button
                   type="button"
                   onClick={() => void endCall('rejected')}
-                  className="h-14 w-14 rounded-full bg-red-600 hover:bg-red-700 text-white flex items-center justify-center shadow-lg cursor-pointer"
+                  className="flex flex-col items-center gap-2 cursor-pointer"
                   title="Decline"
                 >
-                  <PhoneOff className="h-6 w-6" />
+                  <div className="h-16 w-16 rounded-full bg-red-600 hover:bg-red-700 text-white flex items-center justify-center shadow-xl">
+                    <PhoneOff className="h-7 w-7" />
+                  </div>
+                  <span className="text-xs font-semibold text-red-300">Decline</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => void acceptIncomingCall()}
-                  className="h-14 w-14 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white flex items-center justify-center shadow-lg cursor-pointer animate-pulse"
+                  className="flex flex-col items-center gap-2 cursor-pointer"
                   title="Accept Call"
                 >
-                  <Phone className="h-6 w-6" />
+                  <div className="h-16 w-16 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white flex items-center justify-center shadow-xl animate-bounce">
+                    <Phone className="h-7 w-7" />
+                  </div>
+                  <span className="text-xs font-semibold text-emerald-300">Accept</span>
                 </button>
               </div>
             ) : (
-              <div className="flex items-center justify-center gap-4 pt-2">
+              <div className="flex items-center justify-center gap-5">
                 <button
                   type="button"
                   onClick={toggleMute}
-                  className="flex flex-col items-center gap-1 cursor-pointer"
+                  className="flex flex-col items-center gap-1.5 cursor-pointer"
                   title={muted ? 'Unmute' : 'Mute'}
                 >
                   <div
-                    className={`h-12 w-12 rounded-full flex items-center justify-center border ${
-                      muted ? 'bg-slate-900 text-white border-slate-900' : 'bg-slate-100 text-slate-700 border-slate-200'
+                    className={`h-13 w-13 rounded-full flex items-center justify-center border ${
+                      muted ? 'bg-white text-slate-900 border-white' : 'bg-white/10 text-white border-white/20'
                     }`}
                   >
                     {muted ? <MicOff className="h-5 w-5" /> : <Mic className="h-5 w-5" />}
                   </div>
-                  <span className="text-[10px] font-semibold text-slate-600">{muted ? 'Muted' : 'Mute'}</span>
+                  <span className="text-[11px] font-semibold text-blue-100">{muted ? 'Muted' : 'Mute'}</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => void toggleSpeaker()}
-                  className="flex flex-col items-center gap-1 cursor-pointer"
+                  className="flex flex-col items-center gap-1.5 cursor-pointer"
                   title={speakerOn ? 'Switch to Earpiece' : 'Switch to Speaker'}
                 >
                   <div
-                    className={`h-12 w-12 rounded-full flex items-center justify-center border ${
-                      speakerOn ? 'bg-blue-700 text-white border-blue-700' : 'bg-slate-100 text-slate-700 border-slate-200'
+                    className={`h-13 w-13 rounded-full flex items-center justify-center border ${
+                      speakerOn ? 'bg-blue-600 text-white border-blue-400' : 'bg-white/10 text-white border-white/20'
                     }`}
                   >
                     {speakerOn ? <Volume2 className="h-5 w-5" /> : <Volume1 className="h-5 w-5" />}
                   </div>
-                  <span className="text-[10px] font-semibold text-slate-600">{speakerOn ? 'Speaker' : 'Earpiece'}</span>
+                  <span className="text-[11px] font-semibold text-blue-100">{speakerOn ? 'Speaker' : 'Earpiece'}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setEarpieceHidden(true)}
+                  className="flex flex-col items-center gap-1.5 cursor-pointer"
+                  title="Hide screen for earpiece"
+                >
+                  <div className="h-13 w-13 rounded-full bg-white/10 hover:bg-white/20 text-white border border-white/20 flex items-center justify-center">
+                    <EyeOff className="h-5 w-5" />
+                  </div>
+                  <span className="text-[11px] font-semibold text-blue-100">Hide Screen</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => void endCall('ended')}
-                  className="flex flex-col items-center gap-1 cursor-pointer"
+                  className="flex flex-col items-center gap-1.5 cursor-pointer"
                   title="End Call"
                 >
-                  <div className="h-14 w-14 rounded-full bg-red-600 hover:bg-red-700 text-white flex items-center justify-center shadow-lg">
+                  <div className="h-14 w-14 rounded-full bg-red-600 hover:bg-red-700 text-white flex items-center justify-center shadow-xl">
                     <PhoneOff className="h-6 w-6" />
                   </div>
-                  <span className="text-[10px] font-semibold text-red-600">End</span>
+                  <span className="text-[11px] font-semibold text-red-300">End</span>
                 </button>
               </div>
             )}

@@ -20,7 +20,8 @@ messaging.onBackgroundMessage((payload) => {
   const title = notification.title || data.title || 'LinkWell';
   const body = notification.body || data.body || 'You have a new notification.';
   const url = data.url || '/dashboard';
-  const tag = data.tag || data.notificationId || undefined;
+  const isAlarm = data.type === 'alarm';
+  const tag = data.tag || data.notificationId || (isAlarm ? 'linkwell-alarm' : undefined);
 
   return self.registration.showNotification(title, {
     body,
@@ -28,8 +29,11 @@ messaging.onBackgroundMessage((payload) => {
     badge: '/icon.svg',
     data: { url },
     tag,
+    silent: false,
     requireInteraction: true,
     renotify: true,
+    vibrate: isAlarm ? [600, 250, 600, 250, 600, 250, 800] : [250, 120, 250],
+    ...(isAlarm ? { actions: [{ action: 'open', title: 'Open Alarm' }] } : {}),
   });
 });
 

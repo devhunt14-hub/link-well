@@ -337,6 +337,15 @@ export function NetworkPage() {
       queryClient.invalidateQueries({ queryKey: ['user-search'] });
       queryClient.invalidateQueries({ queryKey: ['network'] });
       queryClient.invalidateQueries({ queryKey: ['network-profile'] });
+      const currentUser = useAuthStore.getState().user;
+      if (currentUser) {
+        useAuthStore.getState().setUser({
+          ...currentUser,
+          full_name: editForm.full_name || currentUser.full_name,
+          username: editForm.username || currentUser.username,
+          avatar_url: editForm.avatar_url || currentUser.avatar_url,
+        });
+      }
       queryClient.invalidateQueries({ queryKey: ['network-follows'] });
       showToast('Connection request sent!');
     },
@@ -349,6 +358,15 @@ export function NetworkPage() {
       queryClient.invalidateQueries({ queryKey: ['user-search'] });
       queryClient.invalidateQueries({ queryKey: ['network'] });
       queryClient.invalidateQueries({ queryKey: ['network-profile'] });
+      const currentUser = useAuthStore.getState().user;
+      if (currentUser) {
+        useAuthStore.getState().setUser({
+          ...currentUser,
+          full_name: editForm.full_name || currentUser.full_name,
+          username: editForm.username || currentUser.username,
+          avatar_url: editForm.avatar_url || currentUser.avatar_url,
+        });
+      }
       queryClient.invalidateQueries({ queryKey: ['network-follows'] });
       showToast('Following!');
     },
@@ -363,6 +381,15 @@ export function NetworkPage() {
       queryClient.invalidateQueries({ queryKey: ['user-search'] });
       queryClient.invalidateQueries({ queryKey: ['network-conversations'] });
       queryClient.invalidateQueries({ queryKey: ['network-profile'] });
+      const currentUser = useAuthStore.getState().user;
+      if (currentUser) {
+        useAuthStore.getState().setUser({
+          ...currentUser,
+          full_name: editForm.full_name || currentUser.full_name,
+          username: editForm.username || currentUser.username,
+          avatar_url: editForm.avatar_url || currentUser.avatar_url,
+        });
+      }
       queryClient.invalidateQueries({ queryKey: ['network-follows'] });
     },
   });
@@ -468,6 +495,15 @@ export function NetworkPage() {
         }),
       });
       queryClient.invalidateQueries({ queryKey: ['network-profile'] });
+      const currentUser = useAuthStore.getState().user;
+      if (currentUser) {
+        useAuthStore.getState().setUser({
+          ...currentUser,
+          full_name: editForm.full_name || currentUser.full_name,
+          username: editForm.username || currentUser.username,
+          avatar_url: editForm.avatar_url || currentUser.avatar_url,
+        });
+      }
       queryClient.invalidateQueries({ queryKey: ['settings'] });
       setEditProfileOpen(false);
       showToast('Profile updated!');

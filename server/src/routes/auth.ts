@@ -170,14 +170,17 @@ router.post('/login', authLimiter, async (req: Request, res: Response) => {
       email: string;
       username: string | null;
       user_code: string | null;
+      avatar_url: string | null;
       password_hash: string | null;
       role: 'user' | 'admin';
       is_verified: number;
       is_suspended: number;
       onboarding_completed: number;
     }>(
-      `SELECT id, full_name, email, username, user_code, password_hash, role, is_verified, is_suspended, onboarding_completed
-       FROM users WHERE lower(email) = ? OR lower(username) = ?`,
+      `SELECT u.id, u.full_name, u.email, u.username, u.user_code, up.avatar_url, u.password_hash, u.role, u.is_verified, u.is_suspended, u.onboarding_completed
+       FROM users u
+       LEFT JOIN user_profiles up ON up.user_id = u.id
+       WHERE lower(u.email) = ? OR lower(u.username) = ?`,
       [identifier, identifier]
     );
 
@@ -211,6 +214,7 @@ router.post('/login', authLimiter, async (req: Request, res: Response) => {
         email: user.email,
         username: user.username,
         user_code: user.user_code,
+        avatar_url: user.avatar_url,
         role: user.role,
         is_verified: 1,
         onboarding_completed: user.onboarding_completed,

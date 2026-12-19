@@ -122,7 +122,7 @@ export function startAlarmScheduler() {
   if (schedulerTimer) return;
   schedulerTimer = setInterval(() => {
     void processDueReminders();
-  }, 15000);
+  }, 5000);
   // Run once shortly after startup
   setTimeout(() => {
     void processDueReminders();

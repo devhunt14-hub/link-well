@@ -7,6 +7,7 @@ export interface User {
   email: string;
   username?: string | null;
   user_code?: string | null;
+  avatar_url?: string | null;
   role: 'user' | 'admin';
   is_verified: number;
   onboarding_completed: number;

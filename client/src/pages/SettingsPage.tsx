@@ -6,6 +6,7 @@ import { COUNTRY_CODES } from '../lib/countryCodes';
 import { useAuthStore } from '../store/authStore';
 import { useNavigate } from 'react-router-dom';
 import { enableDevicePushNotifications, fileToCompressedDataUrl, getDevicePushInfo, showOsNotification } from '../lib/pushNotifications';
+import { previewAlarmSound, setSavedAlarmSound } from '../lib/alarmAudio';
 
 export function SettingsPage() {
   const [tab, setTab] = useState<'account' | 'notifications' | 'alarms' | 'business' | 'privacy'>('account');
@@ -91,6 +92,20 @@ export function SettingsPage() {
     try {
       await api(`/settings/${path}`, { method: 'PUT', body: JSON.stringify(body) });
       await refetch();
+      if (path === 'account') {
+        const currentUser = useAuthStore.getState().user;
+        if (currentUser) {
+          useAuthStore.getState().setUser({
+            ...currentUser,
+            full_name: body.full_name || currentUser.full_name,
+            username: body.username || currentUser.username,
+            avatar_url: body.avatar_url !== undefined ? body.avatar_url : currentUser.avatar_url,
+          });
+        }
+      }
+      if (path === 'alarms' && body?.alarm_sound) {
+        setSavedAlarmSound(body.alarm_sound);
+      }
       setMsg('Settings saved successfully!');
     } catch (err: any) {
       setErrorMsg(err.message || 'Failed to save settings');
@@ -352,12 +367,31 @@ export function SettingsPage() {
         <form onSubmit={(e) => saveSection(e, 'alarms', alarm)} className="card p-6 space-y-4">
           <div className="grid sm:grid-cols-3 gap-4">
             <div>
-              <label className="block text-xs font-semibold mb-1">Alarm Sound</label>
-              <select value={alarm.alarm_sound} onChange={(e) => setAlarm({ ...alarm, alarm_sound: e.target.value })} className="input-field">
-                <option value="chime">Crisp Chime</option>
-                <option value="bell">Classic Bell</option>
-                <option value="pulse">Digital Pulse</option>
-              </select>
+              <label className="block text-xs font-semibold mb-1">Clock / Alarm Ringtone</label>
+              <div className="flex items-center gap-2">
+                <select
+                  value={alarm.alarm_sound}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setAlarm({ ...alarm, alarm_sound: val });
+                    setSavedAlarmSound(val);
+                  }}
+                  className="input-field flex-1"
+                >
+                  <option value="chime">Crisp Chime</option>
+                  <option value="bell">Classic Bell</option>
+                  <option value="pulse">Digital Pulse</option>
+                  <option value="wakeup">Morning Wakeup</option>
+                  <option value="siren">Urgent Ring</option>
+                </select>
+                <button
+                  type="button"
+                  onClick={() => previewAlarmSound(alarm.alarm_sound)}
+                  className="btn-secondary px-3 py-2 text-xs shrink-0 cursor-pointer"
+                >
+                  Preview
+                </button>
+              </div>
             </div>
             <div>
               <label className="block text-xs font-semibold mb-1">Default Snooze (Mins)</label>

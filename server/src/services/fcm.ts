@@ -117,9 +117,14 @@ export async function sendFcmToUser(
     const response = await messaging.sendEachForMulticast({
       tokens,
       data: dataPayload,
+      android: {
+        priority: 'high',
+        ttl: 60 * 1000,
+      },
       webpush: {
         headers: {
           Urgency: 'high',
+          TTL: '60',
         },
         fcmOptions: {
           link: payload.url || '/dashboard',

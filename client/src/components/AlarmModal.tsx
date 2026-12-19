@@ -27,7 +27,7 @@ export function AlarmModal() {
       setSelectedSnooze(current.defaultSnoozeMinutes || 10);
       setAskNextClock(false);
       setError('');
-      startAlarmSound();
+      startAlarmSound(current.alarmSound);
       void showOsNotification(
         current.title || 'LinkWell Alarm',
         `${current.contactName} — ${current.purpose} (${current.meetingDate} ${current.meetingTime})`,

@@ -3,6 +3,31 @@ let ringInterval: number | null = null;
 let callRingInterval: number | null = null;
 let ringbackInterval: number | null = null;
 let pendingUnlockCallback: (() => void) | null = null;
+let activeAlarmSoundType = 'chime';
+
+const ALARM_PATTERNS: Record<string, { type: OscillatorType; freqs: number[]; step: number; dur: number }> = {
+  chime: { type: 'triangle', freqs: [659.25, 880, 1046.5], step: 0.14, dur: 0.55 },
+  bell: { type: 'sine', freqs: [987.77, 1318.51, 987.77, 1318.51], step: 0.18, dur: 0.45 },
+  pulse: { type: 'square', freqs: [880, 880, 1174.66], step: 0.16, dur: 0.2 },
+  wakeup: { type: 'triangle', freqs: [523.25, 659.25, 783.99, 1046.5], step: 0.12, dur: 0.5 },
+  siren: { type: 'sawtooth', freqs: [740, 987.77, 740, 987.77], step: 0.2, dur: 0.28 },
+};
+
+export function getSavedAlarmSound(): string {
+  try {
+    return localStorage.getItem('linkwell_alarm_sound') || 'chime';
+  } catch {
+    return 'chime';
+  }
+}
+
+export function setSavedAlarmSound(sound: string) {
+  try {
+    localStorage.setItem('linkwell_alarm_sound', sound);
+  } catch {
+    // ignore
+  }
+}
 
 function getOrCreateAudioContext(): AudioContext | null {
   if (typeof window === 'undefined') return null;
@@ -76,38 +101,44 @@ async function getReadyAudioContext(onUnlockRetry?: () => void): Promise<AudioCo
   return ctx;
 }
 
-async function playAlarmBurst() {
+async function playAlarmBurst(soundOverride?: string) {
   try {
     const ctx = await getReadyAudioContext(() => {
-      if (ringInterval !== null) void playAlarmBurst();
+      if (ringInterval !== null) void playAlarmBurst(soundOverride);
     });
     if (!ctx) return;
 
+    const pattern = ALARM_PATTERNS[soundOverride || activeAlarmSoundType] || ALARM_PATTERNS.chime;
     const now = ctx.currentTime;
-    const freqs = [659.25, 880, 1046.5]; // E5, A5, C6 crisp loud alarm chord
-    freqs.forEach((freq, idx) => {
+    pattern.freqs.forEach((freq, idx) => {
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(freq, now + idx * 0.14);
-      gain.gain.setValueAtTime(0.001, now + idx * 0.14);
-      gain.gain.exponentialRampToValueAtTime(0.35, now + idx * 0.14 + 0.03);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.14 + 0.55);
+      osc.type = pattern.type;
+      osc.frequency.setValueAtTime(freq, now + idx * pattern.step);
+      gain.gain.setValueAtTime(0.001, now + idx * pattern.step);
+      gain.gain.exponentialRampToValueAtTime(0.32, now + idx * pattern.step + 0.03);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + idx * pattern.step + pattern.dur);
       osc.connect(gain);
       gain.connect(ctx.destination);
-      osc.start(now + idx * 0.14);
-      osc.stop(now + idx * 0.14 + 0.6);
+      osc.start(now + idx * pattern.step);
+      osc.stop(now + idx * pattern.step + pattern.dur + 0.05);
     });
   } catch {
     // Ignore audio errors
   }
 }
 
-export function startAlarmSound() {
+export function previewAlarmSound(sound: string) {
+  unlockAudioContext();
+  void playAlarmBurst(sound);
+}
+
+export function startAlarmSound(sound?: string) {
   stopAlarmSound();
-  void playAlarmBurst();
+  activeAlarmSoundType = sound || getSavedAlarmSound();
+  void playAlarmBurst(activeAlarmSoundType);
   ringInterval = window.setInterval(() => {
-    void playAlarmBurst();
+    void playAlarmBurst(activeAlarmSoundType);
   }, 2000);
 }
 
