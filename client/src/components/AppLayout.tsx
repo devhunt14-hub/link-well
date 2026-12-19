@@ -950,17 +950,42 @@ export function AppLayout({ children }: { children: ReactNode }) {
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <div id="quick-qr-reader" className="w-full rounded-2xl overflow-hidden bg-slate-100 min-h-[240px]" />
+            <div
+              id="quick-qr-reader"
+              className={`w-full rounded-2xl overflow-hidden bg-slate-100 min-h-[240px] ${qrResolved?.profile ? 'hidden' : ''}`}
+            />
             <div id="quick-qr-file" className="hidden" />
-            <label className="w-full py-2.5 px-4 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 flex items-center justify-center gap-1.5 cursor-pointer">
-              <Upload className="h-4 w-4 text-blue-700" /> Upload QR Image
-              <input type="file" accept="image/*" className="hidden" onChange={(e) => e.target.files?.[0] && void handleQuickQrGallery(e.target.files[0])} />
-            </label>
+            {!qrResolved?.profile && (
+              <label className="w-full py-2.5 px-4 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 flex items-center justify-center gap-1.5 cursor-pointer">
+                <Upload className="h-4 w-4 text-blue-700" /> Upload QR Image
+                <input type="file" accept="image/*" className="hidden" onChange={(e) => e.target.files?.[0] && void handleQuickQrGallery(e.target.files[0])} />
+              </label>
+            )}
             {quickErr && <p className="text-xs text-red-600 bg-red-50 p-2.5 rounded-xl">{quickErr}</p>}
             {qrResolved?.profile && (
-              <div className="p-4 rounded-2xl border-2 border-blue-600 bg-white space-y-2.5 animate-fade-up">
-                <p className="font-bold text-sm text-slate-900">{qrResolved.profile.name}</p>
-                <p className="text-xs text-blue-700">{qrResolved.profile.designation} • {qrResolved.profile.business_name}</p>
+              <div className="p-4 rounded-2xl border-2 border-blue-600 bg-white space-y-3 animate-fade-up shadow-md">
+                <div className="flex items-center gap-3">
+                  <div className="h-14 w-14 rounded-full bg-blue-700 text-white text-lg font-bold flex items-center justify-center overflow-hidden border-2 border-blue-600 shrink-0">
+                    {qrResolved.profile.avatar_url ? (
+                      <img src={qrResolved.profile.avatar_url} alt={qrResolved.profile.name} className="h-full w-full object-cover" />
+                    ) : (
+                      qrResolved.profile.name?.charAt(0)?.toUpperCase()
+                    )}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="font-bold text-sm text-slate-900 truncate">{qrResolved.profile.name}</p>
+                    {(qrResolved.profile.username || qrResolved.profile.user_code) && (
+                      <p className="text-[11px] font-bold text-blue-700 truncate">
+                        {qrResolved.profile.username ? `@${qrResolved.profile.username}` : ''}
+                        {qrResolved.profile.username && qrResolved.profile.user_code ? ' • ' : ''}
+                        {qrResolved.profile.user_code || ''}
+                      </p>
+                    )}
+                    <p className="text-xs text-slate-600 truncate">
+                      {[qrResolved.profile.designation, qrResolved.profile.business_name].filter(Boolean).join(' • ')}
+                    </p>
+                  </div>
+                </div>
                 <input
                   value={quickQrWhereMet}
                   onChange={(e) => setQuickQrWhereMet(e.target.value)}
@@ -969,6 +994,12 @@ export function AppLayout({ children }: { children: ReactNode }) {
                 />
                 {qrConnectedMsg ? (
                   <p className="text-xs font-semibold text-emerald-700">{qrConnectedMsg}</p>
+                ) : qrResolved.isSelf ? (
+                  <p className="text-xs text-slate-500">This is your own QR code.</p>
+                ) : qrResolved.isConnected ? (
+                  <p className="text-xs font-semibold text-emerald-700">Already connected in My Network.</p>
+                ) : qrResolved.hasPendingRequest ? (
+                  <p className="text-xs font-semibold text-amber-700">Requested</p>
                 ) : (
                   <button
                     type="button"
@@ -980,7 +1011,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
                           eventName: quickQrWhereMet.trim() || undefined,
                         }),
                       });
-                      setQrConnectedMsg('Connection request sent!');
+                      setQrConnectedMsg('Requested — Connection request sent!');
                     }}
                     className="btn-primary w-full py-2 text-xs cursor-pointer"
                   >

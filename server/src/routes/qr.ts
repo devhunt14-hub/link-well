@@ -68,6 +68,8 @@ async function buildPublicProfileByToken(token: string) {
   const row = await queryOne<{
     user_id: string;
     full_name: string;
+    username: string | null;
+    user_code: string | null;
     email: string;
     mobile: string | null;
     designation: string | null;
@@ -86,7 +88,7 @@ async function buildPublicProfileByToken(token: string) {
     headline: string | null;
     bio: string | null;
   }>(
-    `SELECT u.id as user_id, u.full_name, u.email, u.mobile,
+    `SELECT u.id as user_id, u.full_name, u.username, u.user_code, u.email, u.mobile,
             up.designation, up.avatar_url,
             bp.business_name, bp.business_category, bp.website, bp.services_offered,
             pp.is_public, pp.qr_visible, pp.show_phone, pp.show_email, pp.show_website, pp.show_services,
@@ -109,6 +111,8 @@ async function buildPublicProfileByToken(token: string) {
     privateProfile: false,
     user_id: row.user_id,
     name: row.display_name || row.full_name,
+    username: row.username,
+    user_code: row.user_code,
     designation: row.headline || row.designation,
     avatar_url: row.avatar_url,
     business_name: row.business_name,
