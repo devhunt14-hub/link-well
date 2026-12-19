@@ -207,6 +207,8 @@ export function AppLayout({ children }: { children: ReactNode }) {
           requireInteraction: true,
           renotify: true,
           vibrate: [200, 100, 200],
+          tag: `notif-${latest.id}`,
+          type: latest.type,
         });
       }
     }

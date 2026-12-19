@@ -133,6 +133,29 @@ export function previewAlarmSound(sound: string) {
   void playAlarmBurst(sound);
 }
 
+export async function playNotificationPopSound() {
+  try {
+    const ctx = await getReadyAudioContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    [587.33, 880].forEach((freq, idx) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, now + idx * 0.08);
+      gain.gain.setValueAtTime(0.001, now + idx * 0.08);
+      gain.gain.exponentialRampToValueAtTime(0.18, now + idx * 0.08 + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.08 + 0.16);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now + idx * 0.08);
+      osc.stop(now + idx * 0.08 + 0.18);
+    });
+  } catch {
+    // Ignore audio errors
+  }
+}
+
 export function startAlarmSound(sound?: string) {
   stopAlarmSound();
   activeAlarmSoundType = sound || getSavedAlarmSound();

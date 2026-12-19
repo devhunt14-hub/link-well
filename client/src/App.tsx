@@ -6,6 +6,7 @@ import { api } from './lib/api';
 import { RealtimeBridge } from './lib/realtime';
 import { AlarmModal } from './components/AlarmModal';
 import { CallOverlay } from './components/CallOverlay';
+import { HeadsUpNotification } from './components/HeadsUpNotification';
 import { AppLayout } from './components/AppLayout';
 import { BrandLogo, useSiteConfig } from './lib/siteConfig';
 
@@ -129,6 +130,7 @@ function AppRoutes() {
   return (
     <>
       <RealtimeBridge />
+      <HeadsUpNotification />
       <AlarmModal />
       <CallOverlay />
       <Suspense fallback={<div className="min-h-screen flex items-center justify-center text-sm text-slate-500">Loading module...</div>}>

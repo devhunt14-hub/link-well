@@ -123,9 +123,31 @@ export function RealtimeBridge() {
     socket.on('quotations:changed', () => invalidateAndBroadcast(['quotations', 'quotation', 'dashboard', 'analytics']));
     socket.on('invoices:changed', () => invalidateAndBroadcast(['invoices', 'invoice', 'dashboard', 'analytics']));
     socket.on('notifications:changed', () => invalidateAndBroadcast(['notifications']));
-    socket.on('notification:new', () => invalidateAndBroadcast(['notifications', 'dashboard']));
+    socket.on('notification:new', (notif: any) => {
+      invalidateAndBroadcast(['notifications', 'dashboard']);
+      if (notif?.title || notif?.message) {
+        void showOsNotification(notif.title || 'LinkWell', notif.message || '', notif.link || '/dashboard', {
+          tag: notif.id ? `notif-${notif.id}` : undefined,
+          type: notif.type,
+        });
+      }
+    });
     socket.on('activity:new', () => invalidateAndBroadcast(['dashboard']));
-    socket.on('chat:message', () => invalidateAndBroadcast(['chat-messages', 'notifications']));
+    socket.on('chat:message', (msg: any) => {
+      invalidateAndBroadcast(['chat-messages', 'notifications']);
+      if (msg && msg.sender_id !== user.id) {
+        const preview =
+          msg.message_type === 'voice'
+            ? 'Sent a voice message'
+            : msg.message_type === 'photo'
+              ? 'Sent a photo'
+              : msg.text_content || 'Sent a message';
+        void showOsNotification('New Message on LinkWell', preview, '/network?tab=messages', {
+          tag: msg.id ? `chat-${msg.id}` : 'linkwell-new-message',
+          type: 'chat',
+        });
+      }
+    });
     socket.on('site-config:changed', () => invalidateAndBroadcast(['site-config']));
 
     socket.on('alarm:ring', (payload: AlarmPayload) => {

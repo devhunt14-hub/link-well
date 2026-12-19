@@ -1,5 +1,6 @@
 import { api } from './api';
 import { getFcmToken } from './firebaseMessaging';
+import { showHeadsUpNotification } from '../components/HeadsUpNotification';
 
 export function getDevicePushInfo() {
   const ua = typeof navigator !== 'undefined' ? navigator.userAgent : '';
@@ -42,8 +43,18 @@ export async function showOsNotification(
   title: string,
   body: string,
   url = '/dashboard',
-  extra?: { requireInteraction?: boolean; vibrate?: number[]; tag?: string; renotify?: boolean }
+  extra?: { requireInteraction?: boolean; vibrate?: number[]; tag?: string; renotify?: boolean; skipInApp?: boolean; type?: string }
 ) {
+  if (!extra?.skipInApp && typeof window !== 'undefined') {
+    showHeadsUpNotification({
+      title,
+      body,
+      url,
+      tag: extra?.tag,
+      type: extra?.type,
+    });
+  }
+
   if (typeof window === 'undefined' || !('Notification' in window)) return;
   if (Notification.permission !== 'granted') return;
 
