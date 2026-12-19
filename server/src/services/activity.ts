@@ -66,12 +66,12 @@ export async function createNotification(params: {
     created_at: new Date().toISOString(),
   };
   emitToUser(params.userId, 'notification:new', payload);
-  void sendFcmToUser(params.userId, {
+  await sendFcmToUser(params.userId, {
     title: params.title,
     body: params.message,
     url: params.link || '/dashboard',
     tag: `notif-${id}`,
     data: { notificationId: id, type: params.type },
-  });
+  }).catch(() => {});
   return payload;
 }

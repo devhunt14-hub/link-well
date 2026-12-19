@@ -697,13 +697,13 @@ router.post('/messages/:otherUserId', requireAuth, chatUpload.single('media'), a
       : messageType === 'photo'
         ? 'Sent a photo'
         : textContent || 'Sent a message';
-  void sendFcmToUser(otherId, {
+  await sendFcmToUser(otherId, {
     title: req.user?.full_name ? `Message from ${req.user.full_name}` : 'New LinkWell Message',
     body: preview.slice(0, 140),
-    url: '/network',
-    tag: `chat-${userId}`,
+    url: '/network?tab=messages',
+    tag: `chat-${userId}-${id}`,
     data: { type: 'chat', senderId: userId, messageId: id },
-  });
+  }).catch(() => {});
 
   res.status(201).json({ message: msg });
 });
@@ -844,13 +844,13 @@ router.post('/calls/start', requireAuth, async (req: Request, res: Response) => 
     updated_at: nowIso,
   };
   emitToUser(calleeId, 'call:incoming', call);
-  void sendFcmToUser(calleeId, {
+  await sendFcmToUser(calleeId, {
     title: `Incoming Call from ${req.user!.full_name}`,
     body: 'Tap to answer voice call on LinkWell',
     url: `/network?tab=messages&incomingCall=${id}`,
     tag: `linkwell-call-${id}`,
     data: { type: 'call', callId: id, callerId },
-  });
+  }).catch(() => {});
   res.status(201).json({ call });
 });
 

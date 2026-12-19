@@ -54,6 +54,7 @@ export function CallOverlay() {
   const [callError, setCallError] = useState('');
   const [minimized, setMinimized] = useState(false);
   const [earpieceHidden, setEarpieceHidden] = useState(false);
+  const [accepting, setAccepting] = useState(false);
   const lastTapRef = useRef(0);
 
   const pcRef = useRef<RTCPeerConnection | null>(null);
@@ -101,6 +102,7 @@ export function CallOverlay() {
     secondsRef.current = 0;
     setMinimized(false);
     setEarpieceHidden(false);
+    setAccepting(false);
   };
 
   const endCall = async (reason: 'ended' | 'rejected' = 'ended') => {
@@ -355,6 +357,15 @@ export function CallOverlay() {
 
     const poll = async () => {
       try {
+        const params = new URLSearchParams(window.location.search);
+        const paramCallId = params.get('incomingCall');
+        if (paramCallId) {
+          const byId = await api<{ call: any | null }>(`/network/calls/${paramCallId}`).catch(() => ({ call: null }));
+          if (byId.call && byId.call.status === 'ringing') {
+            handleIncomingCall(byId.call);
+            return;
+          }
+        }
         const res = await api<{ call: any | null }>('/network/calls/incoming');
         if (res.call) handleIncomingCall(res.call);
       } catch {
@@ -432,7 +443,8 @@ export function CallOverlay() {
   }, [callState]);
 
   const acceptIncomingCall = async () => {
-    if (!callId || !incomingOfferRef.current) return;
+    if (!callId || !incomingOfferRef.current || accepting) return;
+    setAccepting(true);
     stopRingAndVibrate();
     setCallError('');
     try {
@@ -487,6 +499,8 @@ export function CallOverlay() {
       setCallState('active');
     } catch (err: any) {
       setCallError(err.message || 'Microphone access is required to answer.');
+    } finally {
+      setAccepting(false);
     }
   };
 
@@ -649,14 +663,28 @@ export function CallOverlay() {
                 </button>
                 <button
                   type="button"
+                  disabled={accepting}
                   onClick={() => void acceptIncomingCall()}
-                  className="flex flex-col items-center gap-2 cursor-pointer"
+                  className="flex flex-col items-center gap-2 cursor-pointer group"
                   title="Accept Call"
                 >
-                  <div className="h-16 w-16 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white flex items-center justify-center shadow-xl animate-bounce">
-                    <Phone className="h-7 w-7" />
+                  <div className="relative flex items-center justify-center">
+                    <span
+                      className={`absolute inset-0 rounded-full bg-emerald-400/50 ${
+                        accepting ? 'animate-ping scale-125' : 'animate-ping opacity-40'
+                      }`}
+                    />
+                    <div
+                      className={`relative h-16 w-16 rounded-full bg-emerald-600 group-hover:bg-emerald-500 text-white flex items-center justify-center shadow-xl transition-all duration-300 ${
+                        accepting ? 'scale-110 ring-4 ring-emerald-300/70' : 'group-active:scale-95'
+                      }`}
+                    >
+                      <Phone className={`h-7 w-7 transition-transform duration-300 ${accepting ? 'rotate-12 scale-110' : ''}`} />
+                    </div>
                   </div>
-                  <span className="text-xs font-semibold text-emerald-300">Accept</span>
+                  <span className="text-xs font-semibold text-emerald-300">
+                    {accepting ? 'Connecting...' : 'Accept'}
+                  </span>
                 </button>
               </div>
             ) : (
