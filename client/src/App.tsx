@@ -16,23 +16,23 @@ import { LoginPage, RegisterPage } from './pages/AuthPages';
 import { OnboardingPage } from './pages/OnboardingPage';
 import { PricingPage, PublicQrProfilePage, PublicQuotationPage, StaticInfoPage } from './pages/PublicPages';
 
-const DashboardPage = lazy(() => import('./pages/DashboardPage').then((m) => ({ default: m.DashboardPage })));
-const ContactsPage = lazy(() => import('./pages/ContactsPage').then((m) => ({ default: m.ContactsPage })));
-const EventsPage = lazy(() => import('./pages/EventsPage').then((m) => ({ default: m.EventsPage })));
-const MyQrPage = lazy(() => import('./pages/QrPages').then((m) => ({ default: m.MyQrPage })));
-const QrScannerPage = lazy(() => import('./pages/QrPages').then((m) => ({ default: m.QrScannerPage })));
-const NetworkPage = lazy(() => import('./pages/NetworkPage').then((m) => ({ default: m.NetworkPage })));
-const MeetingsPage = lazy(() => import('./pages/MeetingsPage').then((m) => ({ default: m.MeetingsPage })));
+import { DashboardPage } from './pages/DashboardPage';
+import { ContactsPage } from './pages/ContactsPage';
+import { EventsPage } from './pages/EventsPage';
+import { MyQrPage, QrScannerPage } from './pages/QrPages';
+import { NetworkPage } from './pages/NetworkPage';
+import { MeetingsPage } from './pages/MeetingsPage';
+import { QuotationsPage } from './pages/QuotationsPage';
+import { SettingsPage } from './pages/SettingsPage';
+
 const FollowupsPage = lazy(() => import('./pages/FollowupsPage').then((m) => ({ default: m.FollowupsPage })));
 const LeadsPage = lazy(() => import('./pages/LeadsPage').then((m) => ({ default: m.LeadsPage })));
 const CrmPage = lazy(() => import('./pages/CrmAndTasksPage').then((m) => ({ default: m.CrmPage })));
 const TasksPage = lazy(() => import('./pages/CrmAndTasksPage').then((m) => ({ default: m.TasksPage })));
 const ProductsPage = lazy(() => import('./pages/ProductsPage').then((m) => ({ default: m.ProductsPage })));
-const QuotationsPage = lazy(() => import('./pages/QuotationsPage').then((m) => ({ default: m.QuotationsPage })));
 const InvoicesPage = lazy(() => import('./pages/InvoicesPage').then((m) => ({ default: m.InvoicesPage })));
 const AiAssistantPage = lazy(() => import('./pages/AiAssistantPage').then((m) => ({ default: m.AiAssistantPage })));
 const AnalyticsPage = lazy(() => import('./pages/AnalyticsPage').then((m) => ({ default: m.AnalyticsPage })));
-const SettingsPage = lazy(() => import('./pages/SettingsPage').then((m) => ({ default: m.SettingsPage })));
 const AdminPage = lazy(() => import('./pages/AdminPage').then((m) => ({ default: m.AdminPage })));
 
 const queryClient = new QueryClient({
@@ -54,7 +54,13 @@ function ProtectedRoute({ children }: { children: ReactNode }) {
   if (!token || !user) {
     return <Navigate to="/login" replace />;
   }
-  return <AppLayout>{children}</AppLayout>;
+  return (
+    <AppLayout>
+      <Suspense fallback={<div className="py-12 text-center text-xs text-slate-400">Loading...</div>}>
+        {children}
+      </Suspense>
+    </AppLayout>
+  );
 }
 
 function AppRoutes() {
@@ -135,7 +141,7 @@ function AppRoutes() {
       <AlarmModal />
       <CallOverlay />
       <SwipeNavigation>
-        <Suspense fallback={<div className="min-h-screen flex items-center justify-center text-sm text-slate-500">Loading module...</div>}>
+        <Suspense fallback={<div className="min-h-screen flex items-center justify-center text-sm text-slate-500">Loading...</div>}>
           <Routes>
           {/* Root opens Login (or Dashboard if signed in) */}
           <Route path="/" element={<Navigate to={user ? '/dashboard' : '/login'} replace />} />
