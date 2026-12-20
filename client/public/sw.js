@@ -19,7 +19,10 @@ self.addEventListener('push', (event) => {
   let data = { title: 'LinkWell', body: 'You have a new notification.', url: '/dashboard' };
   try {
     if (event.data) {
-      data = { ...data, ...event.data.json() };
+      const raw = event.data.json();
+      const nestedNotif = raw && typeof raw.notification === 'object' ? raw.notification : {};
+      const nestedData = raw && typeof raw.data === 'object' ? raw.data : {};
+      data = { ...data, ...nestedNotif, ...nestedData, ...raw };
     }
   } catch {
     if (event.data) {
