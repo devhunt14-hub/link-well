@@ -85,12 +85,16 @@ async function nextQuotationBaseNumber(userId: string): Promise<string> {
   );
   const prefix = biz?.quotation_prefix || 'QT';
   const year = new Date().getFullYear();
-  const countRow = await queryOne<{ cnt: number }>(
-    `SELECT COUNT(DISTINCT base_number) as cnt FROM quotations WHERE user_id = ?`,
+  const existing = await queryAll<{ quotation_number: string }>(
+    `SELECT quotation_number FROM quotations WHERE user_id = ?`,
     [userId]
   );
-  const seq = String((Number(countRow?.cnt ?? 0) + 1)).padStart(3, '0');
-  return `${prefix}-${year}-${seq}`;
+  const usedSet = new Set(existing.map((r) => r.quotation_number));
+  let seqNum = existing.length + 1;
+  while (usedSet.has(`${prefix}-${year}-${String(seqNum).padStart(3, '0')}`)) {
+    seqNum += 1;
+  }
+  return `${prefix}-${year}-${String(seqNum).padStart(3, '0')}`;
 }
 
 router.get('/stats', requireAuth, async (req: Request, res: Response) => {

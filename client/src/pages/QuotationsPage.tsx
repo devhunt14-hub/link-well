@@ -2,12 +2,14 @@ import { FormEvent, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  CheckCircle2,
   Copy,
   Download,
   Eye,
   FileText,
   GitBranch,
   MessageCircle,
+  Minus,
   Plus,
   Receipt,
   Send,
@@ -17,20 +19,80 @@ import {
 import { api } from '../lib/api';
 import { QuotationDocumentView } from '../components/QuotationDocumentView';
 
+interface ItemDraft {
+  item_name: string;
+  description: string;
+  quantity: string;
+  unit_price: string;
+  discount_amount: string;
+  tax_rate: string;
+}
+
+const emptyItem = (): ItemDraft => ({
+  item_name: '',
+  description: '',
+  quantity: '1',
+  unit_price: '',
+  discount_amount: '',
+  tax_rate: '',
+});
+
+function IconActionBtn({
+  label,
+  onClick,
+  href,
+  className = 'border border-slate-200 text-slate-700 hover:bg-slate-50',
+  children,
+}: {
+  label: string;
+  onClick?: () => void;
+  href?: string;
+  className?: string;
+  children: React.ReactNode;
+}) {
+  const baseClass = `group relative p-2 rounded-xl inline-flex items-center justify-center transition cursor-pointer ${className}`;
+  const tooltip = (
+    <span className="pointer-events-none absolute -top-8 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-lg bg-slate-900 px-2 py-1 text-[10px] font-semibold text-white opacity-0 shadow-md transition-opacity group-hover:opacity-100 z-20">
+      {label}
+    </span>
+  );
+
+  if (href) {
+    return (
+      <a href={href} target="_blank" rel="noreferrer" title={label} aria-label={label} className={baseClass}>
+        {children}
+        {tooltip}
+      </a>
+    );
+  }
+  return (
+    <button type="button" onClick={onClick} title={label} aria-label={label} className={baseClass}>
+      {children}
+      {tooltip}
+    </button>
+  );
+}
+
 export function QuotationsPage() {
   const [searchParams] = useSearchParams();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const [showBuilder, setShowBuilder] = useState(searchParams.get('add') === '1' || Boolean(searchParams.get('leadId')));
   const [builderTab, setBuilderTab] = useState<'form' | 'preview'>('form');
-  const [showAllQuotes, setShowAllQuotes] = useState(false);
   const [previewQuoteId, setPreviewQuoteId] = useState<string | null>(null);
+  const [toastMsg, setToastMsg] = useState('');
+  const [errMsg, setErrMsg] = useState('');
 
   const [form, setForm] = useState({
     quotation_number: '',
     quotation_date: '',
     valid_until: '',
-    from_details: '',
+    from_name: '',
+    from_business: '',
+    from_phone: '',
+    from_email: '',
+    from_address: '',
+    from_gstin: '',
     customer_name: '',
     business_name: '',
     phone: '',
@@ -39,15 +101,15 @@ export function QuotationsPage() {
     customer_gstin: '',
     currency: 'INR',
     gst_mode: 'cgst_sgst' as 'cgst_sgst' | 'igst' | 'none',
-    overall_discount: 0,
-    additional_charges: 0,
+    overall_discount: '',
+    additional_charges: '',
     payment_terms: '',
-    terms_and_conditions: '',
     status: 'draft' as 'draft' | 'sent',
-    items: [{ item_name: '', description: '', quantity: 1, unit_price: 0, discount_amount: 0, tax_rate: 0 }],
+    items: [emptyItem()],
+    termsList: [''],
   });
 
-  const { data: quotesData } = useQuery({
+  const { data: quotesData, isLoading: loadingQuotes } = useQuery({
     queryKey: ['quotations'],
     queryFn: () => api<{ quotations: any[] }>('/quotations'),
   });
@@ -68,14 +130,98 @@ export function QuotationsPage() {
     enabled: Boolean(previewQuoteId),
   });
 
+  const buildFromDetails = () =>
+    [
+      form.from_name,
+      form.from_business,
+      form.from_address,
+      [form.from_phone, form.from_email].filter(Boolean).join(' • '),
+      form.from_gstin ? `GSTIN: ${form.from_gstin}` : '',
+    ]
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .join('\n');
+
+  const buildTermsString = () =>
+    form.termsList
+      .map((t) => t.trim())
+      .filter(Boolean)
+      .join('\n');
+
+  const buildPayload = () => ({
+    quotation_number: form.quotation_number.trim() || undefined,
+    quotation_date: form.quotation_date,
+    valid_until: form.valid_until,
+    from_details: buildFromDetails() || undefined,
+    customer_name: form.customer_name,
+    business_name: form.business_name,
+    phone: form.phone,
+    email: form.email,
+    billing_address: form.billing_address,
+    customer_gstin: form.customer_gstin,
+    currency: form.currency,
+    gst_mode: form.gst_mode,
+    overall_discount: Number(form.overall_discount || 0),
+    additional_charges: Number(form.additional_charges || 0),
+    payment_terms: form.payment_terms,
+    terms_and_conditions: buildTermsString(),
+    status: form.status,
+    items: form.items.map((it) => ({
+      item_name: it.item_name,
+      description: it.description,
+      quantity: Number(it.quantity || 0),
+      unit_price: Number(it.unit_price || 0),
+      discount_amount: Number(it.discount_amount || 0),
+      tax_rate: Number(it.tax_rate || 0),
+    })),
+  });
+
+  const resetForm = () => {
+    setForm({
+      quotation_number: '',
+      quotation_date: '',
+      valid_until: '',
+      from_name: '',
+      from_business: '',
+      from_phone: '',
+      from_email: '',
+      from_address: '',
+      from_gstin: '',
+      customer_name: '',
+      business_name: '',
+      phone: '',
+      email: '',
+      billing_address: '',
+      customer_gstin: '',
+      currency: 'INR',
+      gst_mode: 'cgst_sgst',
+      overall_discount: '',
+      additional_charges: '',
+      payment_terms: '',
+      status: 'draft',
+      items: [emptyItem()],
+      termsList: [''],
+    });
+  };
+
   const createMut = useMutation({
-    mutationFn: (payload: any) => api('/quotations', { method: 'POST', body: JSON.stringify(payload) }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['quotations'] });
-      queryClient.invalidateQueries({ queryKey: ['quotation-stats'] });
-      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+    mutationFn: (payload: any) => api<{ quotation: any }>('/quotations', { method: 'POST', body: JSON.stringify(payload) }),
+    onSuccess: async (res) => {
+      setErrMsg('');
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['quotations'] }),
+        queryClient.invalidateQueries({ queryKey: ['quotation-stats'] }),
+        queryClient.invalidateQueries({ queryKey: ['dashboard'] }),
+      ]);
       setShowBuilder(false);
       setBuilderTab('form');
+      resetForm();
+      const num = res?.quotation?.quotation_number;
+      setToastMsg(num ? `Quotation ${num} created!` : 'Quotation created!');
+      window.setTimeout(() => setToastMsg(''), 4000);
+    },
+    onError: (err: any) => {
+      setErrMsg(err?.message || 'Could not save quotation');
     },
   });
 
@@ -102,33 +248,55 @@ export function QuotationsPage() {
 
   const deleteMut = useMutation({
     mutationFn: (id: string) => api(`/quotations/${id}`, { method: 'DELETE' }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['quotations'] }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['quotations'] });
+      queryClient.invalidateQueries({ queryKey: ['quotation-stats'] });
+    },
   });
 
   const addItemRow = () => {
     setForm((prev) => ({
       ...prev,
-      items: [...prev.items, { item_name: '', description: '', quantity: 1, unit_price: 0, discount_amount: 0, tax_rate: 0 }],
+      items: [...prev.items, emptyItem()],
     }));
   };
 
   const removeItemRow = (idx: number) => {
     setForm((prev) => ({
       ...prev,
-      items: prev.items.length > 1 ? prev.items.filter((_, i) => i !== idx) : [{ item_name: '', description: '', quantity: 1, unit_price: 0, discount_amount: 0, tax_rate: 0 }],
+      items: prev.items.length > 1 ? prev.items.filter((_, i) => i !== idx) : [emptyItem()],
     }));
   };
 
-  const updateItem = (idx: number, patch: Record<string, any>) => {
+  const updateItem = (idx: number, patch: Partial<ItemDraft>) => {
     setForm((prev) => ({
       ...prev,
       items: prev.items.map((it, i) => (i === idx ? { ...it, ...patch } : it)),
     }));
   };
 
+  const addTermRow = () => {
+    setForm((prev) => ({ ...prev, termsList: [...prev.termsList, ''] }));
+  };
+
+  const removeTermRow = (idx: number) => {
+    setForm((prev) => ({
+      ...prev,
+      termsList: prev.termsList.length > 1 ? prev.termsList.filter((_, i) => i !== idx) : [''],
+    }));
+  };
+
+  const updateTermRow = (idx: number, val: string) => {
+    setForm((prev) => ({
+      ...prev,
+      termsList: prev.termsList.map((t, i) => (i === idx ? val : t)),
+    }));
+  };
+
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
-    createMut.mutate(form);
+    setErrMsg('');
+    createMut.mutate(buildPayload());
   };
 
   const quotations = quotesData?.quotations || [];
@@ -161,6 +329,7 @@ export function QuotationsPage() {
         <button
           type="button"
           onClick={() => {
+            setErrMsg('');
             setBuilderTab('form');
             setShowBuilder(true);
           }}
@@ -169,6 +338,12 @@ export function QuotationsPage() {
           <Plus className="h-4 w-4" /> Create Quotation
         </button>
       </div>
+
+      {toastMsg && (
+        <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold flex items-center gap-2">
+          <CheckCircle2 className="h-4 w-4 shrink-0" /> {toastMsg}
+        </div>
+      )}
 
       {/* Quotation Dashboard Stats */}
       <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-5 gap-3">
@@ -194,12 +369,14 @@ export function QuotationsPage() {
         </div>
       </div>
 
-      {/* Quotation List */}
+      {/* Quotation List (all generated quotations visible) */}
       <div className="space-y-3">
-        {quotations.length === 0 ? (
+        {loadingQuotes ? (
+          <div className="card p-8 text-center text-sm text-slate-500">Loading quotations...</div>
+        ) : quotations.length === 0 ? (
           <div className="card p-10 text-center text-sm text-slate-500">No quotations yet. Create your first quotation!</div>
         ) : (
-          (showAllQuotes ? quotations : quotations.slice(0, 3)).map((q) => {
+          quotations.map((q) => {
             const shareUrl = `${window.location.origin}/q/${q.share_token}`;
             const waText = encodeURIComponent(
               `Hi${q.customer_name ? ` ${q.customer_name}` : ''}, here is your quotation ${q.quotation_number} (${q.currency} ${q.grand_total}): ${shareUrl}`
@@ -224,99 +401,83 @@ export function QuotationsPage() {
                   </p>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setPreviewQuoteId(q.id)}
-                    className="px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 inline-flex items-center gap-1 hover:bg-slate-50 cursor-pointer"
-                  >
-                    <Eye className="h-3.5 w-3.5" /> Preview
-                  </button>
+                {/* Icon-only actions with hover details */}
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <IconActionBtn label="Preview Quotation" onClick={() => setPreviewQuoteId(q.id)}>
+                    <Eye className="h-4 w-4" />
+                  </IconActionBtn>
 
-                  <a
-                    href={`/api/quotations/${q.id}/pdf`}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 inline-flex items-center gap-1 hover:bg-slate-50"
-                  >
-                    <Download className="h-3.5 w-3.5" /> PDF
-                  </a>
+                  <IconActionBtn label="Download PDF" href={`/api/quotations/${q.id}/pdf`}>
+                    <Download className="h-4 w-4" />
+                  </IconActionBtn>
 
-                  <button
-                    type="button"
+                  <IconActionBtn
+                    label="Copy Share Link"
                     onClick={() => {
                       navigator.clipboard.writeText(shareUrl);
-                      alert('Shareable quotation link copied!');
+                      setToastMsg('Shareable quotation link copied!');
+                      window.setTimeout(() => setToastMsg(''), 3000);
                     }}
-                    className="px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 inline-flex items-center gap-1 hover:bg-slate-50 cursor-pointer"
                   >
-                    <Copy className="h-3.5 w-3.5" /> Copy Link
-                  </button>
+                    <Copy className="h-4 w-4" />
+                  </IconActionBtn>
 
-                  <a
+                  <IconActionBtn
+                    label="Share via WhatsApp"
                     href={`https://wa.me/${(q.phone || '').replace(/\D/g, '')}?text=${waText}`}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="px-3 py-2 rounded-xl bg-emerald-50 text-emerald-700 text-xs font-semibold inline-flex items-center gap-1"
+                    className="bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
                   >
-                    <MessageCircle className="h-3.5 w-3.5" /> WhatsApp
-                  </a>
+                    <MessageCircle className="h-4 w-4" />
+                  </IconActionBtn>
 
                   {q.status === 'draft' && (
-                    <button
-                      type="button"
+                    <IconActionBtn
+                      label="Mark as Sent"
                       onClick={() => sendMut.mutate(q.id)}
-                      className="px-3 py-2 rounded-xl bg-blue-50 text-blue-800 text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
+                      className="bg-blue-50 text-blue-800 hover:bg-blue-100"
                     >
-                      <Send className="h-3.5 w-3.5" /> Mark Sent
-                    </button>
+                      <Send className="h-4 w-4" />
+                    </IconActionBtn>
                   )}
 
-                  <button
-                    type="button"
+                  <IconActionBtn
+                    label="Create Revision"
                     onClick={() => reviseMut.mutate(q.id)}
-                    className="px-3 py-2 rounded-xl bg-amber-50 text-amber-800 text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
+                    className="bg-amber-50 text-amber-800 hover:bg-amber-100"
                   >
-                    <GitBranch className="h-3.5 w-3.5" /> Revise
-                  </button>
+                    <GitBranch className="h-4 w-4" />
+                  </IconActionBtn>
 
-                  <button
-                    type="button"
+                  <IconActionBtn
+                    label="Convert to Invoice"
                     onClick={() => convertToInvoiceMut.mutate(q.id)}
-                    className="btn-primary px-3.5 py-2 text-xs inline-flex items-center gap-1 cursor-pointer"
+                    className="bg-blue-700 text-white hover:bg-blue-800"
                   >
-                    <Receipt className="h-3.5 w-3.5" /> Convert to Invoice
-                  </button>
+                    <Receipt className="h-4 w-4" />
+                  </IconActionBtn>
 
-                  <button type="button" onClick={() => deleteMut.mutate(q.id)} className="p-2 text-slate-400 hover:text-red-600 cursor-pointer">
+                  <IconActionBtn
+                    label="Delete Quotation"
+                    onClick={() => deleteMut.mutate(q.id)}
+                    className="text-slate-400 hover:text-red-600 hover:bg-red-50"
+                  >
                     <Trash2 className="h-4 w-4" />
-                  </button>
+                  </IconActionBtn>
                 </div>
               </div>
             );
           })
         )}
-        {quotations.length > 3 && (
-          <div className="pt-1 text-center">
-            <button
-              type="button"
-              onClick={() => setShowAllQuotes((v) => !v)}
-              className="px-5 py-2.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-semibold cursor-pointer"
-            >
-              {showAllQuotes ? 'Show Less' : `Show More (${quotations.length - 3} more)`}
-            </button>
-          </div>
-        )}
       </div>
 
-      {/* Create Quotation Modal (Mobile-Friendly Form + Live Format Preview) */}
+      {/* Create Quotation Modal */}
       {showBuilder && (
         <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-2 sm:p-4 overflow-y-auto">
           <div className="w-full max-w-4xl bg-white rounded-2xl p-4 sm:p-6 max-h-[94vh] overflow-y-auto space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100">
               <div>
                 <h2 className="font-bold text-base sm:text-lg text-slate-900">Create Quotation</h2>
-                <p className="text-[11px] text-slate-500">All fields are optional — fill only what you need</p>
+                <p className="text-[11px] text-slate-500">All fields are optional — leave Quotation No. blank for auto-number</p>
               </div>
               <div className="flex items-center gap-2">
                 <div className="inline-flex rounded-xl bg-slate-100 p-1 text-xs font-semibold">
@@ -335,19 +496,25 @@ export function QuotationsPage() {
                     Live Preview
                   </button>
                 </div>
-                <button type="button" onClick={() => setShowBuilder(false)} className="p-1.5 rounded-lg bg-slate-100 cursor-pointer">
+                <button type="button" onClick={() => setShowBuilder(false)} className="p-1.5 rounded-lg bg-slate-100 cursor-pointer" title="Close">
                   <X className="h-4 w-4" />
                 </button>
               </div>
             </div>
 
+            {errMsg && (
+              <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-semibold">
+                {errMsg}
+              </div>
+            )}
+
             {builderTab === 'preview' ? (
               <div className="space-y-4">
                 <QuotationDocumentView
-                  quotationNumber={form.quotation_number}
+                  quotationNumber={form.quotation_number.trim() || 'Auto-generated'}
                   issuedDate={form.quotation_date}
                   validDate={form.valid_until}
-                  fromDetails={form.from_details}
+                  fromDetails={buildFromDetails()}
                   billToName={form.customer_name}
                   billToBusiness={form.business_name}
                   billToPhone={form.phone}
@@ -356,15 +523,22 @@ export function QuotationsPage() {
                   billToGstin={form.customer_gstin}
                   currency={form.currency}
                   gstMode={form.gst_mode}
-                  items={form.items}
+                  items={form.items.map((it) => ({
+                    item_name: it.item_name,
+                    description: it.description,
+                    quantity: Number(it.quantity || 0),
+                    unit_price: Number(it.unit_price || 0),
+                    discount_amount: Number(it.discount_amount || 0),
+                    tax_rate: Number(it.tax_rate || 0),
+                  }))}
                   subtotal={previewSubtotal}
                   cgstAmount={previewCgst}
                   sgstAmount={previewSgst}
                   igstAmount={previewIgst}
                   discountAmount={totalDiscount}
-                  additionalCharges={form.additional_charges}
+                  additionalCharges={Number(form.additional_charges || 0)}
                   grandTotal={previewGrandTotal}
-                  termsAndConditions={form.terms_and_conditions}
+                  termsAndConditions={buildTermsString()}
                 />
                 <div className="flex flex-wrap justify-end gap-2 pt-2">
                   <button type="button" onClick={() => setBuilderTab('form')} className="px-4 py-2.5 rounded-xl border text-xs font-semibold cursor-pointer">
@@ -372,7 +546,7 @@ export function QuotationsPage() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => createMut.mutate(form)}
+                    onClick={() => createMut.mutate(buildPayload())}
                     disabled={createMut.isPending}
                     className="btn-primary px-6 py-2.5 text-xs cursor-pointer"
                   >
@@ -417,13 +591,45 @@ export function QuotationsPage() {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="p-3.5 rounded-xl border border-slate-200 bg-slate-50/50 space-y-2">
                     <p className="text-xs font-bold text-blue-700 uppercase">FROM (Optional)</p>
-                    <textarea
-                      rows={4}
-                      value={form.from_details}
-                      onChange={(e) => setForm({ ...form, from_details: e.target.value })}
-                      placeholder="Your name / company, address, phone, email, GSTIN..."
-                      className="input-field bg-white text-xs"
-                    />
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      <input
+                        value={form.from_name}
+                        onChange={(e) => setForm({ ...form, from_name: e.target.value })}
+                        placeholder="Your Name"
+                        className="input-field bg-white text-xs"
+                      />
+                      <input
+                        value={form.from_business}
+                        onChange={(e) => setForm({ ...form, from_business: e.target.value })}
+                        placeholder="Company / Business Name"
+                        className="input-field bg-white text-xs"
+                      />
+                      <input
+                        value={form.from_phone}
+                        onChange={(e) => setForm({ ...form, from_phone: e.target.value })}
+                        placeholder="Phone"
+                        className="input-field bg-white text-xs"
+                      />
+                      <input
+                        type="email"
+                        value={form.from_email}
+                        onChange={(e) => setForm({ ...form, from_email: e.target.value })}
+                        placeholder="Email"
+                        className="input-field bg-white text-xs"
+                      />
+                      <input
+                        value={form.from_address}
+                        onChange={(e) => setForm({ ...form, from_address: e.target.value })}
+                        placeholder="Address"
+                        className="input-field bg-white text-xs sm:col-span-2"
+                      />
+                      <input
+                        value={form.from_gstin}
+                        onChange={(e) => setForm({ ...form, from_gstin: e.target.value })}
+                        placeholder="GSTIN"
+                        className="input-field bg-white text-xs sm:col-span-2"
+                      />
+                    </div>
                   </div>
 
                   <div className="p-3.5 rounded-xl border border-slate-200 bg-slate-50/50 space-y-2">
@@ -470,12 +676,17 @@ export function QuotationsPage() {
                   </div>
                 </div>
 
-                {/* Line Items */}
+                {/* Line Items with + and - */}
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
                     <h3 className="font-bold text-sm text-slate-900">Line Items (Optional)</h3>
-                    <button type="button" onClick={addItemRow} className="text-xs font-semibold text-blue-700 hover:underline cursor-pointer">
-                      + Add Row
+                    <button
+                      type="button"
+                      onClick={addItemRow}
+                      title="Add Line Item"
+                      className="px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 text-xs font-bold inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      <Plus className="h-3.5 w-3.5" /> Add
                     </button>
                   </div>
                   {form.items.map((it, idx) => (
@@ -484,7 +695,13 @@ export function QuotationsPage() {
                         <select
                           onChange={(e) => {
                             const p = (productsData?.products || []).find((x) => x.id === e.target.value);
-                            if (p) updateItem(idx, { item_name: p.name, unit_price: Number(p.default_price), tax_rate: Number(p.tax_rate) });
+                            if (p) {
+                              updateItem(idx, {
+                                item_name: p.name,
+                                unit_price: String(p.default_price ?? ''),
+                                tax_rate: String(p.tax_rate ?? ''),
+                              });
+                            }
                           }}
                           className="input-field text-xs"
                           defaultValue=""
@@ -515,8 +732,9 @@ export function QuotationsPage() {
                         <input
                           type="number"
                           min={0}
+                          placeholder="0"
                           value={it.quantity}
-                          onChange={(e) => updateItem(idx, { quantity: Number(e.target.value) })}
+                          onChange={(e) => updateItem(idx, { quantity: e.target.value })}
                           className="input-field text-xs"
                         />
                       </div>
@@ -525,8 +743,9 @@ export function QuotationsPage() {
                         <input
                           type="number"
                           min={0}
+                          placeholder="0"
                           value={it.unit_price}
-                          onChange={(e) => updateItem(idx, { unit_price: Number(e.target.value) })}
+                          onChange={(e) => updateItem(idx, { unit_price: e.target.value })}
                           className="input-field text-xs"
                         />
                       </div>
@@ -536,8 +755,9 @@ export function QuotationsPage() {
                           type="number"
                           min={0}
                           max={28}
+                          placeholder="0"
                           value={it.tax_rate}
-                          onChange={(e) => updateItem(idx, { tax_rate: Number(e.target.value) })}
+                          onChange={(e) => updateItem(idx, { tax_rate: e.target.value })}
                           className="input-field text-xs"
                         />
                       </div>
@@ -545,17 +765,17 @@ export function QuotationsPage() {
                         <button
                           type="button"
                           onClick={() => removeItemRow(idx)}
-                          className="p-2 text-slate-400 hover:text-red-600 cursor-pointer"
-                          title="Remove row"
+                          className="p-2 rounded-lg bg-white border border-slate-200 text-slate-500 hover:text-red-600 hover:border-red-200 cursor-pointer"
+                          title="Remove line item"
                         >
-                          <Trash2 className="h-4 w-4" />
+                          <Minus className="h-4 w-4" />
                         </button>
                       </div>
                     </div>
                   ))}
                 </div>
 
-                {/* Tax Mode, Discount & Terms */}
+                {/* Tax Mode & Discount */}
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div>
                     <label className="block text-xs font-semibold mb-1 text-slate-700">GST Mode</label>
@@ -570,8 +790,9 @@ export function QuotationsPage() {
                     <input
                       type="number"
                       min={0}
+                      placeholder="0"
                       value={form.overall_discount}
-                      onChange={(e) => setForm({ ...form, overall_discount: Number(e.target.value) })}
+                      onChange={(e) => setForm({ ...form, overall_discount: e.target.value })}
                       className="input-field"
                     />
                   </div>
@@ -580,22 +801,47 @@ export function QuotationsPage() {
                     <input
                       type="number"
                       min={0}
+                      placeholder="0"
                       value={form.additional_charges}
-                      onChange={(e) => setForm({ ...form, additional_charges: Number(e.target.value) })}
+                      onChange={(e) => setForm({ ...form, additional_charges: e.target.value })}
                       className="input-field"
                     />
                   </div>
                 </div>
 
-                <div>
-                  <label className="block text-xs font-semibold mb-1 text-slate-700">Terms & Conditions (Optional)</label>
-                  <textarea
-                    rows={3}
-                    value={form.terms_and_conditions}
-                    onChange={(e) => setForm({ ...form, terms_and_conditions: e.target.value })}
-                    placeholder="Enter terms & conditions (or leave blank for 'No terms added')..."
-                    className="input-field text-xs"
-                  />
+                {/* Terms & Conditions with + and - */}
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <label className="block text-xs font-semibold text-slate-700">Terms & Conditions (Optional)</label>
+                    <button
+                      type="button"
+                      onClick={addTermRow}
+                      title="Add Term"
+                      className="px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 text-xs font-bold inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      <Plus className="h-3.5 w-3.5" /> Add
+                    </button>
+                  </div>
+                  <div className="space-y-2">
+                    {form.termsList.map((term, idx) => (
+                      <div key={idx} className="flex items-center gap-2">
+                        <input
+                          value={term}
+                          onChange={(e) => updateTermRow(idx, e.target.value)}
+                          placeholder={`Term ${idx + 1} (optional)`}
+                          className="input-field text-xs flex-1"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => removeTermRow(idx)}
+                          title="Remove term"
+                          className="p-2 rounded-lg bg-white border border-slate-200 text-slate-500 hover:text-red-600 hover:border-red-200 cursor-pointer shrink-0"
+                        >
+                          <Minus className="h-4 w-4" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
                 </div>
 
                 <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 pt-3 border-t border-slate-200">
@@ -636,7 +882,7 @@ export function QuotationsPage() {
                 >
                   <Download className="h-3.5 w-3.5" /> Download PDF
                 </a>
-                <button type="button" onClick={() => setPreviewQuoteId(null)} className="p-2 rounded-xl bg-white border border-slate-200 cursor-pointer">
+                <button type="button" onClick={() => setPreviewQuoteId(null)} className="p-2 rounded-xl bg-white border border-slate-200 cursor-pointer" title="Close">
                   <X className="h-4 w-4" />
                 </button>
               </div>

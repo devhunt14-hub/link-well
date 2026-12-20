@@ -897,60 +897,9 @@ export function NetworkPage({ forcedTab }: { forcedTab?: NetworkTab } = {}) {
             )}
           </div>
 
-          {/* Empty search -> Suggested (Connections' Connections) + Recent Searches */}
+          {/* Empty search -> Recent Searches first, then Suggested (Connections' Connections) */}
           {searchQ.trim() === '' ? (
             <div className="space-y-4">
-              {(searchData?.related || []).length > 0 && (
-                <div className="card p-4 sm:p-5 space-y-3">
-                  <div className="flex items-center justify-between">
-                    <h2 className="text-sm font-bold text-slate-900">Suggested from your connections</h2>
-                    <span className="text-[11px] font-semibold text-blue-700">
-                      {(searchData?.related || []).length} people
-                    </span>
-                  </div>
-                  <div className="divide-y divide-slate-100">
-                    {(searchData?.related || []).map((u: any) => (
-                      <div key={u.id} className="py-3 flex items-center justify-between gap-3">
-                        <button
-                          type="button"
-                          onClick={() => setViewingProfileId(u.id)}
-                          className="flex items-center gap-3 min-w-0 flex-1 text-left cursor-pointer"
-                        >
-                          <Avatar name={u.full_name} url={u.avatar_url} size="md" />
-                          <div className="min-w-0">
-                            <p className="font-bold text-sm text-slate-900 truncate">{u.full_name}</p>
-                            <p className="text-xs text-blue-700 font-semibold truncate">
-                              @{u.username || 'member'}
-                              {u.business_name ? ` • ${u.business_name}` : ''}
-                            </p>
-                            <p className="text-[11px] text-slate-500 truncate">
-                              {u.mutualNames?.length
-                                ? `Connected with ${u.mutualNames.join(', ')}${u.mutualCount > u.mutualNames.length ? ` +${u.mutualCount - u.mutualNames.length}` : ''}`
-                                : `${u.mutualCount || 1} mutual connection${(u.mutualCount || 1) > 1 ? 's' : ''}`}
-                            </p>
-                          </div>
-                        </button>
-                        <div className="shrink-0">
-                          {u.hasPendingRequest || pendingRequestedIds.has(u.id) ? (
-                            <span className="px-3 py-1.5 rounded-xl bg-slate-100 text-slate-600 text-xs font-semibold">
-                              Requested
-                            </span>
-                          ) : (
-                            <button
-                              type="button"
-                              onClick={() => connectMut.mutate(u.id)}
-                              className="btn-primary px-3 py-1.5 text-xs flex items-center gap-1 cursor-pointer"
-                            >
-                              <UserPlus className="h-3.5 w-3.5" /> Connect
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-
               <div className="card p-4 sm:p-5 space-y-3">
               <div className="flex items-center justify-between">
                 <h2 className="text-sm font-bold text-slate-900">Recent Searches</h2>
@@ -1047,6 +996,57 @@ export function NetworkPage({ forcedTab }: { forcedTab?: NetworkTab } = {}) {
                 </div>
               )}
             </div>
+
+              {(searchData?.related || []).length > 0 && (
+                <div className="card p-4 sm:p-5 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <h2 className="text-sm font-bold text-slate-900">Suggested from your connections</h2>
+                    <span className="text-[11px] font-semibold text-blue-700">
+                      {(searchData?.related || []).length} people
+                    </span>
+                  </div>
+                  <div className="divide-y divide-slate-100">
+                    {(searchData?.related || []).map((u: any) => (
+                      <div key={u.id} className="py-3 flex items-center justify-between gap-3">
+                        <button
+                          type="button"
+                          onClick={() => setViewingProfileId(u.id)}
+                          className="flex items-center gap-3 min-w-0 flex-1 text-left cursor-pointer"
+                        >
+                          <Avatar name={u.full_name} url={u.avatar_url} size="md" />
+                          <div className="min-w-0">
+                            <p className="font-bold text-sm text-slate-900 truncate">{u.full_name}</p>
+                            <p className="text-xs text-blue-700 font-semibold truncate">
+                              @{u.username || 'member'}
+                              {u.business_name ? ` • ${u.business_name}` : ''}
+                            </p>
+                            <p className="text-[11px] text-slate-500 truncate">
+                              {u.mutualNames?.length
+                                ? `Connected with ${u.mutualNames.join(', ')}${u.mutualCount > u.mutualNames.length ? ` +${u.mutualCount - u.mutualNames.length}` : ''}`
+                                : `${u.mutualCount || 1} mutual connection${(u.mutualCount || 1) > 1 ? 's' : ''}`}
+                            </p>
+                          </div>
+                        </button>
+                        <div className="shrink-0">
+                          {u.hasPendingRequest || pendingRequestedIds.has(u.id) ? (
+                            <span className="px-3 py-1.5 rounded-xl bg-slate-100 text-slate-600 text-xs font-semibold">
+                              Requested
+                            </span>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => connectMut.mutate(u.id)}
+                              className="btn-primary px-3 py-1.5 text-xs flex items-center gap-1 cursor-pointer"
+                            >
+                              <UserPlus className="h-3.5 w-3.5" /> Connect
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
           ) : (
             /* Live Search Results */
