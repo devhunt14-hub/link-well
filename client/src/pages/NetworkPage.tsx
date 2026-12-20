@@ -122,16 +122,21 @@ function Avatar({
   );
 }
 
-export function NetworkPage() {
+export function NetworkPage({ forcedTab }: { forcedTab?: NetworkTab } = {}) {
   const [searchParams, setSearchParams] = useSearchParams();
   const rawTab = searchParams.get('tab');
   const tab: NetworkTab =
-    rawTab === 'messages' || rawTab === 'profile' || rawTab === 'invites' || rawTab === 'search'
+    forcedTab ||
+    (rawTab === 'messages' || rawTab === 'profile' || rawTab === 'invites' || rawTab === 'search'
       ? rawTab
-      : 'search';
+      : 'search');
 
   const setTab = (next: NetworkTab) => {
-    setSearchParams({ tab: next }, { replace: true });
+    if (next === 'profile') {
+      navigate('/profile');
+      return;
+    }
+    navigate(`/network?tab=${next}`, { replace: true });
   };
 
   const user = useAuthStore((s) => s.user);
@@ -843,7 +848,7 @@ export function NetworkPage() {
         </div>
       )}
 
-      {/* Desktop/Tablet Section Switcher with Back Icon (hidden on Search so only Search is shown) */}
+      {/* Top Bar with Back Icon (no shortcut navigations on Search, Messages, or Profile) */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <button
@@ -855,38 +860,15 @@ export function NetworkPage() {
           >
             <ArrowLeft className="h-4 w-4" />
           </button>
-          {tab === 'search' ? (
-            <h1 className="text-lg font-bold text-slate-900">Search</h1>
-          ) : (
-            [
-              { key: 'search', label: 'Connection', icon: Search },
-              { key: 'messages', label: 'Message', icon: MessageCircle },
-              { key: 'profile', label: 'Profile', icon: Users },
-              {
-                key: 'invites',
-                label: `Event Invites${pendingInvitesCount > 0 ? ` (${pendingInvitesCount})` : ''}`,
-                icon: CalendarPlus,
-              },
-            ].map((t) => {
-              const Icon = t.icon;
-              const active = tab === t.key;
-              return (
-                <button
-                  key={t.key}
-                  type="button"
-                  onClick={() => setTab(t.key as NetworkTab)}
-                  className={`px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer ${
-                    active
-                      ? 'bg-blue-700 text-white shadow-sm'
-                      : 'bg-white border border-slate-200 text-slate-700 hover:border-blue-300'
-                  }`}
-                >
-                  <Icon className="h-3.5 w-3.5" />
-                  {t.label}
-                </button>
-              );
-            })
-          )}
+          <h1 className="text-lg font-bold text-slate-900">
+            {tab === 'search'
+              ? 'Search'
+              : tab === 'messages'
+              ? 'Messages'
+              : tab === 'profile'
+              ? 'Profile'
+              : `Event Invites${pendingInvitesCount > 0 ? ` (${pendingInvitesCount})` : ''}`}
+          </h1>
         </div>
       </div>
 
@@ -1433,7 +1415,7 @@ export function NetworkPage() {
                       );
                     })()}
 
-                    {/* Instagram 3-Button Action Row (all on same page) */}
+                    {/* Profile Action Row */}
                     <div className="flex items-center gap-2">
                       <button
                         type="button"
@@ -1448,14 +1430,6 @@ export function NetworkPage() {
                         className="flex-1 py-2 px-3 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition"
                       >
                         <Share2 className="h-3.5 w-3.5" /> Share profile
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setTab('search')}
-                        className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-900 cursor-pointer transition"
-                        title="Discover people"
-                      >
-                        <UserPlus className="h-4 w-4" />
                       </button>
                     </div>
                   </div>

@@ -67,26 +67,26 @@ export function DashboardPage() {
           </h1>
           <p className="text-xs text-blue-100 mt-0.5">Every Connection Counts. Every Opportunity Matters.</p>
         </div>
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
-          <Link to="/contacts?add=1" className="px-4 py-2 rounded-xl bg-white text-blue-800 hover:bg-blue-50 text-xs font-bold inline-flex items-center gap-1.5">
-            <UserPlus className="h-3.5 w-3.5" /> Add Contact
+        <div className="grid grid-cols-3 gap-2 shrink-0 w-full sm:w-auto">
+          <Link to="/contacts?add=1" className="px-2.5 sm:px-4 py-2 rounded-xl bg-white text-blue-800 hover:bg-blue-50 text-[11px] sm:text-xs font-bold inline-flex items-center justify-center gap-1.5 text-center">
+            <UserPlus className="h-3.5 w-3.5 shrink-0" /> <span className="truncate">Add Contact</span>
           </Link>
-          <Link to="/events?create=1" className="px-4 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold inline-flex items-center gap-1.5">
-            <CalendarPlus className="h-3.5 w-3.5" /> Create Event
+          <Link to="/events?create=1" className="px-2.5 sm:px-4 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white text-[11px] sm:text-xs font-bold inline-flex items-center justify-center gap-1.5 text-center">
+            <CalendarPlus className="h-3.5 w-3.5 shrink-0" /> <span className="truncate">Create Event</span>
           </Link>
-          <Link to="/my-qr" className="px-4 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold inline-flex items-center gap-1.5">
-            <QrCode className="h-3.5 w-3.5" /> My QR
+          <Link to="/my-qr" className="px-2.5 sm:px-4 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white text-[11px] sm:text-xs font-bold inline-flex items-center justify-center gap-1.5 text-center">
+            <QrCode className="h-3.5 w-3.5 shrink-0" /> <span className="truncate">My QR</span>
           </Link>
         </div>
       </div>
 
-      {/* Instagram-style Stories / Quick Actions + Recent Contacts Strip */}
-      <div className="card p-3.5 overflow-x-auto">
-        <div className="flex items-center gap-4 min-w-max">
+      {/* Quick Actions (3 options per line) */}
+      <div className="card p-3.5">
+        <div className="grid grid-cols-3 gap-3">
           {storyActions.map((qa) => {
             const Icon = qa.icon;
             return (
-              <Link key={qa.label} to={qa.to} className="flex flex-col items-center gap-1.5 w-16 group">
+              <Link key={qa.label} to={qa.to} className="flex flex-col items-center gap-1.5 group">
                 <div className={qa.accent ? 'ig-ring' : 'p-[2px] rounded-full bg-slate-200 group-hover:bg-blue-400 transition'}>
                   <div className="h-12 w-12 rounded-full bg-white flex items-center justify-center border-2 border-white">
                     <Icon className="h-5 w-5 text-blue-700" />
@@ -98,7 +98,7 @@ export function DashboardPage() {
           })}
 
           {(sections.recentContacts || []).map((c: any) => (
-            <Link key={c.id} to="/contacts" className="flex flex-col items-center gap-1.5 w-16 group">
+            <Link key={c.id} to="/contacts" className="flex flex-col items-center gap-1.5 group">
               <div className="ig-ring">
                 <div className="h-12 w-12 rounded-full bg-blue-50 text-blue-800 font-bold text-sm flex items-center justify-center border-2 border-white">
                   {c.full_name?.charAt(0)?.toUpperCase() || 'C'}
@@ -112,17 +112,17 @@ export function DashboardPage() {
         </div>
       </div>
 
-      {/* Techkey Monk CRM Style Compact Metrics */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-3">
+      {/* Techkey Monk CRM Style Compact Metrics (3 options per line) */}
+      <div className="grid grid-cols-3 gap-2.5 sm:gap-3">
         {statCards.map((s) => {
           const Icon = s.icon;
           return (
-            <Link key={s.label} to={s.to} className="card p-3.5 hover:border-blue-300 transition">
-              <div className="flex items-center justify-between mb-1.5">
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 truncate">{s.label}</span>
+            <Link key={s.label} to={s.to} className="card p-3 sm:p-3.5 hover:border-blue-300 transition min-w-0">
+              <div className="flex items-center justify-between mb-1.5 gap-1">
+                <span className="text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider text-slate-400 truncate">{s.label}</span>
                 <Icon className={`h-3.5 w-3.5 shrink-0 ${s.warn ? 'text-red-600' : 'text-blue-700'}`} />
               </div>
-              <p className={`text-xl font-bold tabular-nums ${s.warn ? 'text-red-600' : 'text-slate-900'}`}>
+              <p className={`text-lg sm:text-xl font-bold tabular-nums ${s.warn ? 'text-red-600' : 'text-slate-900'}`}>
                 {isLoading ? '—' : s.value}
               </p>
             </Link>

@@ -51,7 +51,7 @@ const SIDEBAR_ITEMS = [
   { to: '/events', label: 'Events & Invites', icon: CalendarDays },
   { to: '/network?tab=search', label: 'Search', icon: Search },
   { to: '/network?tab=messages', label: 'Messages', icon: MessageSquare },
-  { to: '/network?tab=profile', label: 'Profile', icon: User },
+  { to: '/profile', label: 'Profile', icon: User },
   { to: '/qr-scanner', label: 'QR Scanner', icon: ScanLine },
   { to: '/my-qr', label: 'My QR Code', icon: QrCode },
   { to: '/meetings', label: 'Meetings & Alarms', icon: BellRing },
@@ -607,7 +607,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
             </div>
 
             <Link
-              to="/settings"
+              to="/profile"
               className="hidden sm:flex items-center gap-2 pl-1.5 pr-2.5 py-1 rounded-full bg-slate-100 hover:bg-slate-200 transition"
             >
               <div className="h-7 w-7 rounded-full bg-blue-700 text-white text-xs font-bold flex items-center justify-center overflow-hidden">
@@ -743,14 +743,12 @@ export function AppLayout({ children }: { children: ReactNode }) {
         </NavLink>
 
         <NavLink
-          to="/network?tab=profile"
-          className={() => {
-            const tabParam = new URLSearchParams(location.search).get('tab');
-            const active = location.pathname === '/network' && tabParam === 'profile';
-            return `flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium py-1 rounded-xl ${
-              active ? 'text-blue-700 font-semibold' : 'text-slate-500'
-            }`;
-          }}
+          to="/profile"
+          className={({ isActive }) =>
+            `flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium py-1 rounded-xl ${
+              isActive ? 'text-blue-700 font-semibold' : 'text-slate-500'
+            }`
+          }
         >
           {user?.avatar_url ? (
             <img

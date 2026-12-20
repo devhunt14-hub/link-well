@@ -161,6 +161,7 @@ function AppRoutes() {
           <Route path="/my-qr" element={<ProtectedRoute><MyQrPage /></ProtectedRoute>} />
           <Route path="/qr-scanner" element={<ProtectedRoute><QrScannerPage /></ProtectedRoute>} />
           <Route path="/network" element={<ProtectedRoute><NetworkPage /></ProtectedRoute>} />
+          <Route path="/profile" element={<ProtectedRoute><NetworkPage forcedTab="profile" /></ProtectedRoute>} />
           <Route path="/meetings" element={<ProtectedRoute><MeetingsPage /></ProtectedRoute>} />
           <Route path="/followups" element={<ProtectedRoute><FollowupsPage /></ProtectedRoute>} />
           <Route path="/leads" element={<ProtectedRoute><LeadsPage /></ProtectedRoute>} />
