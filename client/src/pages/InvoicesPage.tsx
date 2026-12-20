@@ -2,11 +2,13 @@ import { FormEvent, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CreditCard, Download, Receipt, Trash2, X } from 'lucide-react';
 import { api } from '../lib/api';
+import { ConfirmDeleteModal } from '../components/ConfirmDeleteModal';
 
 export function InvoicesPage() {
   const queryClient = useQueryClient();
   const [payInvoice, setPayInvoice] = useState<any>(null);
   const [showAllInvoices, setShowAllInvoices] = useState(false);
+  const [confirmDeleteInvoice, setConfirmDeleteInvoice] = useState<{ id: string; number: string } | null>(null);
   const [payForm, setPayForm] = useState({
     payment_date: new Date().toISOString().slice(0, 10),
     amount: 0,
@@ -31,7 +33,10 @@ export function InvoicesPage() {
 
   const deleteMut = useMutation({
     mutationFn: (id: string) => api(`/invoices/${id}`, { method: 'DELETE' }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['invoices'] }),
+    onSuccess: () => {
+      setConfirmDeleteInvoice(null);
+      queryClient.invalidateQueries({ queryKey: ['invoices'] });
+    },
   });
 
   const handleRecordPayment = (e: FormEvent) => {
@@ -102,7 +107,7 @@ export function InvoicesPage() {
                   </button>
                 )}
 
-                <button type="button" onClick={() => deleteMut.mutate(inv.id)} className="p-2 text-slate-400 hover:text-red-600">
+                <button type="button" onClick={() => setConfirmDeleteInvoice({ id: inv.id, number: inv.invoice_number })} className="p-2 text-slate-400 hover:text-red-600 cursor-pointer">
                   <Trash2 className="h-4 w-4" />
                 </button>
               </div>
@@ -162,6 +167,14 @@ export function InvoicesPage() {
           </div>
         </div>
       )}
+      <ConfirmDeleteModal
+        open={Boolean(confirmDeleteInvoice)}
+        title="Delete Invoice"
+        itemName={confirmDeleteInvoice?.number}
+        loading={deleteMut.isPending}
+        onCancel={() => setConfirmDeleteInvoice(null)}
+        onConfirm={() => confirmDeleteInvoice && deleteMut.mutate(confirmDeleteInvoice.id)}
+      />
     </div>
   );
 }

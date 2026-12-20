@@ -307,6 +307,18 @@ router.post('/public/:shareToken/respond', async (req: Request, res: Response) =
     return;
   }
 
+  const existingAcceptance = await queryOne<{ id: string; decision: string }>(
+    `SELECT id, decision FROM quotation_acceptances WHERE quotation_id = ? AND version = ?`,
+    [quotation.id, quotation.version]
+  );
+  if (quotation.status === 'accepted' || quotation.status === 'rejected' || existingAcceptance) {
+    const prevStatus = existingAcceptance?.decision || quotation.status;
+    res.status(409).json({
+      error: `This quotation has already been ${prevStatus} and can only be responded to once.`,
+    });
+    return;
+  }
+
   const d = parsed.data;
   await execute(
     `INSERT INTO quotation_acceptances (id, quotation_id, version, decision, customer_name, customer_comments, signature_text, ip_address)

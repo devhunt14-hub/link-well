@@ -2,10 +2,12 @@ import { FormEvent, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Package, Plus, Trash2, X } from 'lucide-react';
 import { api } from '../lib/api';
+import { ConfirmDeleteModal } from '../components/ConfirmDeleteModal';
 
 export function ProductsPage() {
   const queryClient = useQueryClient();
   const [showModal, setShowModal] = useState(false);
+  const [confirmDeleteProduct, setConfirmDeleteProduct] = useState<{ id: string; name: string } | null>(null);
   const [form, setForm] = useState({
     name: '',
     description: '',
@@ -32,7 +34,10 @@ export function ProductsPage() {
 
   const deleteMut = useMutation({
     mutationFn: (id: string) => api(`/products/${id}`, { method: 'DELETE' }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['products'] }),
+    onSuccess: () => {
+      setConfirmDeleteProduct(null);
+      queryClient.invalidateQueries({ queryKey: ['products'] });
+    },
   });
 
   const handleSubmit = (e: FormEvent) => {
@@ -63,7 +68,7 @@ export function ProductsPage() {
                   <Package className="h-4 w-4 text-blue-700" />
                   <h3 className="font-bold text-base text-slate-900">{p.name}</h3>
                 </div>
-                <button type="button" onClick={() => deleteMut.mutate(p.id)} className="text-slate-400 hover:text-red-600">
+                <button type="button" onClick={() => setConfirmDeleteProduct({ id: p.id, name: p.name })} className="text-slate-400 hover:text-red-600 cursor-pointer">
                   <Trash2 className="h-4 w-4" />
                 </button>
               </div>
@@ -109,6 +114,14 @@ export function ProductsPage() {
           </div>
         </div>
       )}
+      <ConfirmDeleteModal
+        open={Boolean(confirmDeleteProduct)}
+        title="Delete Product / Service"
+        itemName={confirmDeleteProduct?.name}
+        loading={deleteMut.isPending}
+        onCancel={() => setConfirmDeleteProduct(null)}
+        onConfirm={() => confirmDeleteProduct && deleteMut.mutate(confirmDeleteProduct.id)}
+      />
     </div>
   );
 }

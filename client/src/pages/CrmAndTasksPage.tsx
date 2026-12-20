@@ -2,6 +2,7 @@ import { FormEvent, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Briefcase, CheckSquare, Plus, Trash2, X } from 'lucide-react';
 import { api } from '../lib/api';
+import { ConfirmDeleteModal } from '../components/ConfirmDeleteModal';
 
 export function CrmPage() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -91,6 +92,7 @@ export function TasksPage() {
   const queryClient = useQueryClient();
   const [showModal, setShowModal] = useState(false);
   const [form, setForm] = useState({ title: '', description: '', due_date: '', priority: 'medium' });
+  const [confirmDeleteTask, setConfirmDeleteTask] = useState<{ id: string; title: string } | null>(null);
 
   const { data } = useQuery({
     queryKey: ['tasks'],
@@ -114,7 +116,10 @@ export function TasksPage() {
 
   const deleteMut = useMutation({
     mutationFn: (id: string) => api(`/crm/tasks/${id}`, { method: 'DELETE' }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['tasks'] }),
+    onSuccess: () => {
+      setConfirmDeleteTask(null);
+      queryClient.invalidateQueries({ queryKey: ['tasks'] });
+    },
   });
 
   const handleSubmit = (e: FormEvent) => {
@@ -157,7 +162,7 @@ export function TasksPage() {
                   <option value="in_progress">In Progress</option>
                   <option value="done">Done</option>
                 </select>
-                <button type="button" onClick={() => deleteMut.mutate(t.id)} className="p-1 text-slate-400 hover:text-red-600">
+                <button type="button" onClick={() => setConfirmDeleteTask({ id: t.id, title: t.title })} className="p-1 text-slate-400 hover:text-red-600 cursor-pointer">
                   <Trash2 className="h-4 w-4" />
                 </button>
               </div>
@@ -192,6 +197,14 @@ export function TasksPage() {
           </div>
         </div>
       )}
+      <ConfirmDeleteModal
+        open={Boolean(confirmDeleteTask)}
+        title="Delete Task"
+        itemName={confirmDeleteTask?.title}
+        loading={deleteMut.isPending}
+        onCancel={() => setConfirmDeleteTask(null)}
+        onConfirm={() => confirmDeleteTask && deleteMut.mutate(confirmDeleteTask.id)}
+      />
     </div>
   );
 }

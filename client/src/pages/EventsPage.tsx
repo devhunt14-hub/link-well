@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CalendarDays, Check, Clock, Download, MapPin, Plus, Send, Trash2, UserPlus, Users, X } from 'lucide-react';
 import { api } from '../lib/api';
+import { ConfirmDeleteModal } from '../components/ConfirmDeleteModal';
 
 export function EventsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -15,6 +16,7 @@ export function EventsPage() {
   const [inviteOpen, setInviteOpen] = useState(false);
   const [selectedConnIds, setSelectedConnIds] = useState<string[]>([]);
   const [createInviteIds, setCreateInviteIds] = useState<string[]>([]);
+  const [confirmDeleteEvent, setConfirmDeleteEvent] = useState<{ id: string; name: string } | null>(null);
   const [toastMsg, setToastMsg] = useState('');
 
   useEffect(() => {
@@ -72,6 +74,7 @@ export function EventsPage() {
       return res;
     },
     onSuccess: () => {
+      setConfirmDeleteEvent(null);
       queryClient.invalidateQueries({ queryKey: ['events'] });
       queryClient.invalidateQueries({ queryKey: ['dashboard'] });
       queryClient.invalidateQueries({ queryKey: ['event-invites-sent'] });
@@ -109,6 +112,7 @@ export function EventsPage() {
   const deleteMut = useMutation({
     mutationFn: (id: string) => api(`/events/${id}`, { method: 'DELETE' }),
     onSuccess: () => {
+      setConfirmDeleteEvent(null);
       queryClient.invalidateQueries({ queryKey: ['events'] });
       queryClient.invalidateQueries({ queryKey: ['event-invites-sent'] });
       queryClient.invalidateQueries({ queryKey: ['event-invites-received'] });
@@ -277,7 +281,7 @@ export function EventsPage() {
                     type="button"
                     onClick={(e) => {
                       e.stopPropagation();
-                      deleteMut.mutate(ev.id);
+                      setConfirmDeleteEvent({ id: ev.id, name: ev.name });
                     }}
                     className="p-1 text-slate-400 hover:text-red-600"
                   >
@@ -495,6 +499,14 @@ export function EventsPage() {
           </div>
         </div>
       )}
+      <ConfirmDeleteModal
+        open={Boolean(confirmDeleteEvent)}
+        title="Delete Event"
+        itemName={confirmDeleteEvent?.name}
+        loading={deleteMut.isPending}
+        onCancel={() => setConfirmDeleteEvent(null)}
+        onConfirm={() => confirmDeleteEvent && deleteMut.mutate(confirmDeleteEvent.id)}
+      />
     </div>
   );
 }

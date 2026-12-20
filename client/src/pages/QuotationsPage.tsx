@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { api, getToken } from '../lib/api';
 import { QuotationDocumentView } from '../components/QuotationDocumentView';
+import { ConfirmDeleteModal } from '../components/ConfirmDeleteModal';
 
 interface ItemDraft {
   item_name: string;
@@ -80,6 +81,7 @@ export function QuotationsPage() {
   const [showBuilder, setShowBuilder] = useState(searchParams.get('add') === '1' || Boolean(searchParams.get('leadId')));
   const [builderTab, setBuilderTab] = useState<'form' | 'preview'>('form');
   const [previewQuoteId, setPreviewQuoteId] = useState<string | null>(null);
+  const [confirmDeleteQuote, setConfirmDeleteQuote] = useState<{ id: string; number: string } | null>(null);
   const [toastMsg, setToastMsg] = useState('');
   const [errMsg, setErrMsg] = useState('');
 
@@ -276,6 +278,7 @@ export function QuotationsPage() {
   const deleteMut = useMutation({
     mutationFn: (id: string) => api(`/quotations/${id}`, { method: 'DELETE' }),
     onSuccess: () => {
+      setConfirmDeleteQuote(null);
       queryClient.invalidateQueries({ queryKey: ['quotations'] });
       queryClient.invalidateQueries({ queryKey: ['quotation-stats'] });
     },
@@ -485,7 +488,7 @@ export function QuotationsPage() {
 
                   <IconActionBtn
                     label="Delete Quotation"
-                    onClick={() => deleteMut.mutate(q.id)}
+                    onClick={() => setConfirmDeleteQuote({ id: q.id, number: q.quotation_number })}
                     className="text-slate-400 hover:text-red-600 hover:bg-red-50"
                   >
                     <Trash2 className="h-4 w-4" />
@@ -943,6 +946,14 @@ export function QuotationsPage() {
           </div>
         </div>
       )}
+      <ConfirmDeleteModal
+        open={Boolean(confirmDeleteQuote)}
+        title="Delete Quotation"
+        itemName={confirmDeleteQuote?.number}
+        loading={deleteMut.isPending}
+        onCancel={() => setConfirmDeleteQuote(null)}
+        onConfirm={() => confirmDeleteQuote && deleteMut.mutate(confirmDeleteQuote.id)}
+      />
     </div>
   );
 }

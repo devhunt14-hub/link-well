@@ -2,12 +2,14 @@ import { FormEvent, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CheckCircle2, Plus, Trash2, X } from 'lucide-react';
 import { api } from '../lib/api';
+import { ConfirmDeleteModal } from '../components/ConfirmDeleteModal';
 import { getCurrentTimeStr, getTodayDateStr } from '../lib/countryCodes';
 
 export function FollowupsPage() {
   const queryClient = useQueryClient();
   const [tab, setTab] = useState<'today' | 'upcoming' | 'overdue' | 'completed' | 'cancelled'>('today');
   const [showModal, setShowModal] = useState(false);
+  const [confirmDeleteFollowup, setConfirmDeleteFollowup] = useState<{ id: string; name: string } | null>(null);
   const [form, setForm] = useState({
     contact_name: '',
     purpose: '',
@@ -42,7 +44,10 @@ export function FollowupsPage() {
 
   const deleteMut = useMutation({
     mutationFn: (id: string) => api(`/followups/${id}`, { method: 'DELETE' }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['followups'] }),
+    onSuccess: () => {
+      setConfirmDeleteFollowup(null);
+      queryClient.invalidateQueries({ queryKey: ['followups'] });
+    },
   });
 
   const today = new Date().toISOString().slice(0, 10);
@@ -116,7 +121,7 @@ export function FollowupsPage() {
                     </button>
                   </>
                 )}
-                <button type="button" onClick={() => deleteMut.mutate(f.id)} className="p-1.5 text-slate-400 hover:text-red-600">
+                <button type="button" onClick={() => setConfirmDeleteFollowup({ id: f.id, name: f.contact_name })} className="p-1.5 text-slate-400 hover:text-red-600 cursor-pointer">
                   <Trash2 className="h-4 w-4" />
                 </button>
               </div>
@@ -163,6 +168,14 @@ export function FollowupsPage() {
           </div>
         </div>
       )}
+      <ConfirmDeleteModal
+        open={Boolean(confirmDeleteFollowup)}
+        title="Delete Follow-up"
+        itemName={confirmDeleteFollowup?.name}
+        loading={deleteMut.isPending}
+        onCancel={() => setConfirmDeleteFollowup(null)}
+        onConfirm={() => confirmDeleteFollowup && deleteMut.mutate(confirmDeleteFollowup.id)}
+      />
     </div>
   );
 }

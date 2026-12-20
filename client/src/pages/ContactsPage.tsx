@@ -19,6 +19,7 @@ import {
   AlertTriangle,
 } from 'lucide-react';
 import { api, ApiError } from '../lib/api';
+import { ConfirmDeleteModal } from '../components/ConfirmDeleteModal';
 import { COUNTRY_CODES, getCurrentTimeStr, getTodayDateStr } from '../lib/countryCodes';
 import { CameraOcrModal } from '../components/CameraOcrModal';
 
@@ -45,6 +46,7 @@ export function ContactsPage() {
   const [showModal, setShowModal] = useState(searchParams.get('add') === '1');
   const [editingId, setEditingId] = useState<string | null>(null);
   const [viewContact, setViewContact] = useState<any | null>(null);
+  const [confirmDeleteContact, setConfirmDeleteContact] = useState<{ id: string; name: string } | null>(null);
   const [duplicates, setDuplicates] = useState<any[]>([]);
   const [ocrLoading, setOcrLoading] = useState(false);
   const [ocrCameraOpen, setOcrCameraOpen] = useState(false);
@@ -130,6 +132,7 @@ export function ContactsPage() {
   const deleteMutation = useMutation({
     mutationFn: (id: string) => api(`/contacts/${id}`, { method: 'DELETE' }),
     onSuccess: () => {
+      setConfirmDeleteContact(null);
       queryClient.invalidateQueries({ queryKey: ['contacts'] });
       queryClient.invalidateQueries({ queryKey: ['leads'] });
       queryClient.invalidateQueries({ queryKey: ['dashboard'] });
@@ -375,7 +378,7 @@ export function ContactsPage() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => deleteMutation.mutate(c.id)}
+                  onClick={() => setConfirmDeleteContact({ id: c.id, name: c.full_name })}
                   className="p-1.5 rounded-lg text-slate-400 hover:text-red-600 cursor-pointer"
                   title="Delete"
                 >
@@ -590,6 +593,14 @@ export function ContactsPage() {
         open={ocrCameraOpen}
         onClose={() => setOcrCameraOpen(false)}
         onCaptureFile={(file) => void handleOcrUpload(file)}
+      />
+      <ConfirmDeleteModal
+        open={Boolean(confirmDeleteContact)}
+        title="Delete Contact"
+        itemName={confirmDeleteContact?.name}
+        loading={deleteMutation.isPending}
+        onCancel={() => setConfirmDeleteContact(null)}
+        onConfirm={() => confirmDeleteContact && deleteMutation.mutate(confirmDeleteContact.id)}
       />
     </div>
   );
