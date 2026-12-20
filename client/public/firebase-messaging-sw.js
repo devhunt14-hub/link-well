@@ -34,9 +34,9 @@ messaging.onBackgroundMessage((payload) => {
     requireInteraction: true,
     renotify: true,
     vibrate: isCall
-      ? [600, 300, 600, 300, 600, 300, 600]
+      ? [1000, 300, 1000, 300, 1000, 300, 1000, 300, 1000, 300, 1000]
       : isAlarm
-      ? [600, 250, 600, 250, 600, 250, 800]
+      ? [1000, 300, 1000, 300, 1000, 300, 1000, 300, 1000, 300, 1000]
       : [250, 120, 250],
   };
   const actions = isCall
@@ -48,13 +48,41 @@ messaging.onBackgroundMessage((payload) => {
     ? [{ action: 'open', title: 'Open Alarm' }]
     : [{ action: 'open', title: 'Open' }];
 
-  return self.registration
-    .showNotification(title, { ...baseOptions, actions })
-    .catch(() => self.registration.showNotification(title, baseOptions));
+  return Promise.all([
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
+      for (const client of clients) {
+        client.postMessage({
+          type: 'linkwell:push',
+          payload: {
+            title,
+            body,
+            url,
+            tag: baseOptions.tag,
+            type: data.type,
+            callId: data.callId,
+          },
+        });
+      }
+    }),
+    self.registration
+      .showNotification(title, { ...baseOptions, actions })
+      .catch(() => self.registration.showNotification(title, baseOptions)),
+  ]);
 });
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
+  if (event.action === 'decline' && event.notification.data?.callId) {
+    event.waitUntil(
+      fetch(`/api/network/calls/${event.notification.data.callId}/end`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ reason: 'rejected', durationSeconds: 0 }),
+        credentials: 'include',
+      }).catch(() => {})
+    );
+    return;
+  }
   const targetUrl = (event.notification.data && event.notification.data.url) || '/dashboard';
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {

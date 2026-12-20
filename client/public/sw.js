@@ -38,9 +38,9 @@ self.addEventListener('push', (event) => {
     requireInteraction: true,
     renotify: true,
     vibrate: isCall
-      ? [600, 300, 600, 300, 600, 300, 600]
+      ? [1000, 300, 1000, 300, 1000, 300, 1000, 300, 1000, 300, 1000]
       : isAlarm
-      ? [600, 250, 600, 250, 600, 250, 800]
+      ? [1000, 300, 1000, 300, 1000, 300, 1000, 300, 1000, 300, 1000]
       : [250, 120, 250],
   };
   const actions = isCall
@@ -64,6 +64,7 @@ self.addEventListener('push', (event) => {
               url: data.url || '/dashboard',
               tag: baseOptions.tag,
               type: data.type,
+              callId: data.callId,
             },
           });
         }

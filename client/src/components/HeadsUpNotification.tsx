@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Bell, MessageSquare, X } from 'lucide-react';
-import { playNotificationPopSound } from '../lib/alarmAudio';
+import { playNotificationPopSound, startAlarmSound, startCallRingtone } from '../lib/alarmAudio';
+import { api } from '../lib/api';
+import { useAuthStore } from '../store/authStore';
 
 export interface HeadsUpPayload {
   id?: string;
@@ -66,7 +68,25 @@ export function HeadsUpNotification() {
     window.addEventListener('linkwell:headsup', onHeadsUp);
     const onSwMsg = (ev: MessageEvent) => {
       if (ev.data?.type === 'linkwell:push' && ev.data.payload) {
-        onHeadsUp(new CustomEvent('linkwell:headsup', { detail: ev.data.payload }));
+        const p = ev.data.payload;
+        if (p.type === 'call') {
+          startCallRingtone();
+          if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+            navigator.vibrate([1000, 300, 1000, 300, 1000, 300, 1000]);
+          }
+          window.dispatchEvent(new CustomEvent('linkwell:incoming-call-push', { detail: p }));
+        } else if (p.type === 'alarm') {
+          startAlarmSound();
+          if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+            navigator.vibrate([1000, 300, 1000, 300, 1000, 300, 1000]);
+          }
+          void api<{ alarms: any[] }>('/alarms/active')
+            .then((res) => {
+              if (res?.alarms) useAuthStore.getState().setAlarms(res.alarms);
+            })
+            .catch(() => {});
+        }
+        onHeadsUp(new CustomEvent('linkwell:headsup', { detail: p }));
       }
     };
     if ('serviceWorker' in navigator) {

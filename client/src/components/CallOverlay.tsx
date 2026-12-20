@@ -482,9 +482,14 @@ export function CallOverlay() {
       }
     };
     void poll();
+    const onPushIncoming = () => {
+      void poll();
+    };
+    window.addEventListener('linkwell:incoming-call-push', onPushIncoming);
     const id = window.setInterval(() => void poll(), isConnected ? 6000 : 2500);
     return () => {
       window.removeEventListener('linkwell:incoming-call', onSocketIncoming);
+      window.removeEventListener('linkwell:incoming-call-push', onPushIncoming);
       window.clearInterval(id);
     };
   }, [user, callState, isConnected]);
