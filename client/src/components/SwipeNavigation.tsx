@@ -113,7 +113,11 @@ export function SwipeNavigation({ children }: { children: ReactNode }) {
         containerRef.current.style.willChange = '';
       }, 250);
     } else if (el) {
-      // Ensure no leftover transform/willChange breaks position:fixed bottom nav on normal navigation
+      // Ensure no leftover transform/opacity/willChange breaks layout or hides content
+      if (navTimeoutRef.current !== null) {
+        window.clearTimeout(navTimeoutRef.current);
+        navTimeoutRef.current = null;
+      }
       el.style.transition = '';
       el.style.transform = '';
       el.style.opacity = '';
@@ -121,7 +125,7 @@ export function SwipeNavigation({ children }: { children: ReactNode }) {
       el.style.willChange = '';
     }
     window.scrollTo(0, 0);
-  }, [location.key, navigationType]);
+  }, [location.key, location.pathname, location.search, navigationType]);
 
   useEffect(() => {
     const resetVisuals = (animate: boolean) => {

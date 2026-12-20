@@ -1,4 +1,4 @@
-import { ReactNode, Suspense, lazy, useEffect, useState } from 'react';
+import { Component, ErrorInfo, ReactNode, useEffect, useState } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useAuthStore } from './store/authStore';
@@ -25,15 +25,14 @@ import { MeetingsPage } from './pages/MeetingsPage';
 import { QuotationsPage } from './pages/QuotationsPage';
 import { SettingsPage } from './pages/SettingsPage';
 
-const FollowupsPage = lazy(() => import('./pages/FollowupsPage').then((m) => ({ default: m.FollowupsPage })));
-const LeadsPage = lazy(() => import('./pages/LeadsPage').then((m) => ({ default: m.LeadsPage })));
-const CrmPage = lazy(() => import('./pages/CrmAndTasksPage').then((m) => ({ default: m.CrmPage })));
-const TasksPage = lazy(() => import('./pages/CrmAndTasksPage').then((m) => ({ default: m.TasksPage })));
-const ProductsPage = lazy(() => import('./pages/ProductsPage').then((m) => ({ default: m.ProductsPage })));
-const InvoicesPage = lazy(() => import('./pages/InvoicesPage').then((m) => ({ default: m.InvoicesPage })));
-const AiAssistantPage = lazy(() => import('./pages/AiAssistantPage').then((m) => ({ default: m.AiAssistantPage })));
-const AnalyticsPage = lazy(() => import('./pages/AnalyticsPage').then((m) => ({ default: m.AnalyticsPage })));
-const AdminPage = lazy(() => import('./pages/AdminPage').then((m) => ({ default: m.AdminPage })));
+import { FollowupsPage } from './pages/FollowupsPage';
+import { LeadsPage } from './pages/LeadsPage';
+import { CrmPage, TasksPage } from './pages/CrmAndTasksPage';
+import { ProductsPage } from './pages/ProductsPage';
+import { InvoicesPage } from './pages/InvoicesPage';
+import { AiAssistantPage } from './pages/AiAssistantPage';
+import { AnalyticsPage } from './pages/AnalyticsPage';
+import { AdminPage } from './pages/AdminPage';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -48,6 +47,43 @@ const queryClient = new QueryClient({
   },
 });
 
+class RouteErrorBoundary extends Component<
+  { children: ReactNode },
+  { hasError: boolean; message: string }
+> {
+  constructor(props: { children: ReactNode }) {
+    super(props);
+    this.state = { hasError: false, message: '' };
+  }
+
+  static getDerivedStateFromError(error: Error) {
+    return { hasError: true, message: error?.message || 'Something went wrong' };
+  }
+
+  componentDidCatch(error: Error, info: ErrorInfo) {
+    console.error('Route render error:', error, info);
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="card p-6 text-center space-y-3 max-w-md mx-auto my-8">
+          <p className="font-bold text-slate-900">Could not load this view</p>
+          <p className="text-xs text-slate-500">{this.state.message}</p>
+          <button
+            type="button"
+            onClick={() => this.setState({ hasError: false, message: '' })}
+            className="btn-primary px-4 py-2 text-xs cursor-pointer"
+          >
+            Retry
+          </button>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
 function ProtectedRoute({ children }: { children: ReactNode }) {
   const user = useAuthStore((s) => s.user);
   const token = useAuthStore((s) => s.token);
@@ -56,9 +92,7 @@ function ProtectedRoute({ children }: { children: ReactNode }) {
   }
   return (
     <AppLayout>
-      <Suspense fallback={<div className="py-12 text-center text-xs text-slate-400">Loading...</div>}>
-        {children}
-      </Suspense>
+      <RouteErrorBoundary>{children}</RouteErrorBoundary>
     </AppLayout>
   );
 }
@@ -141,8 +175,7 @@ function AppRoutes() {
       <AlarmModal />
       <CallOverlay />
       <SwipeNavigation>
-        <Suspense fallback={<div className="min-h-screen flex items-center justify-center text-sm text-slate-500">Loading...</div>}>
-          <Routes>
+        <Routes>
           {/* Root opens Login (or Dashboard if signed in) */}
           <Route path="/" element={<Navigate to={user ? '/dashboard' : '/login'} replace />} />
           <Route path="/welcome" element={<LandingPage />} />
@@ -183,7 +216,6 @@ function AppRoutes() {
 
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
-        </Suspense>
       </SwipeNavigation>
     </>
   );
