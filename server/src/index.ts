@@ -1,12 +1,6 @@
-let cachedApp: any = null;
+import { createApp } from './app.js';
 
-async function getApp() {
-  if (!cachedApp) {
-    const { createApp } = await import('./app.js');
-    cachedApp = createApp();
-  }
-  return cachedApp;
-}
+const app = createApp();
 
 if (!process.env.VERCEL) {
   (async () => {
@@ -19,7 +13,6 @@ if (!process.env.VERCEL) {
         { setSocketServer },
         { startAlarmScheduler },
         { Server: SocketIOServer },
-        app,
       ] = await Promise.all([
         import('http'),
         import('./config/env.js'),
@@ -28,7 +21,6 @@ if (!process.env.VERCEL) {
         import('./services/realtime.js'),
         import('./services/alarmScheduler.js'),
         import('socket.io'),
-        getApp(),
       ]);
 
       await initializeDatabase();
@@ -82,20 +74,4 @@ if (!process.env.VERCEL) {
   })();
 }
 
-export default async function handler(req: any, res: any) {
-  try {
-    const app = await getApp();
-    return app(req, res);
-  } catch (err: any) {
-    console.error('Vercel handler boot error:', err);
-    res.statusCode = 500;
-    res.setHeader('Content-Type', 'application/json');
-    res.end(
-      JSON.stringify({
-        error: err?.message || 'Server boot error',
-        code: err?.code,
-        stack: err?.stack?.split('\n').slice(0, 6),
-      })
-    );
-  }
-}
+export default app;
