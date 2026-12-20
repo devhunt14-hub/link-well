@@ -16,7 +16,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { api } from '../lib/api';
+import { api, getToken } from '../lib/api';
 import { QuotationDocumentView } from '../components/QuotationDocumentView';
 
 interface ItemDraft {
@@ -82,6 +82,30 @@ export function QuotationsPage() {
   const [previewQuoteId, setPreviewQuoteId] = useState<string | null>(null);
   const [toastMsg, setToastMsg] = useState('');
   const [errMsg, setErrMsg] = useState('');
+
+  const downloadQuotationPdf = async (id: string, quotationNumber?: string) => {
+    try {
+      const token = getToken();
+      const res = await fetch(`/api/quotations/${id}/pdf`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        credentials: 'include',
+      });
+      if (!res.ok) {
+        throw new Error('Could not download quotation PDF');
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `${quotationNumber || 'quotation'}.pdf`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (err: any) {
+      setErrMsg(err?.message || 'Failed to download PDF');
+    }
+  };
 
   const [form, setForm] = useState({
     quotation_number: '',
@@ -410,7 +434,7 @@ export function QuotationsPage() {
                     <Eye className="h-4 w-4" />
                   </IconActionBtn>
 
-                  <IconActionBtn label="Download PDF" href={`/api/quotations/${q.id}/pdf`}>
+                  <IconActionBtn label="Download PDF" onClick={() => void downloadQuotationPdf(q.id, q.quotation_number)}>
                     <Download className="h-4 w-4" />
                   </IconActionBtn>
 
@@ -877,14 +901,13 @@ export function QuotationsPage() {
             <div className="flex items-center justify-between">
               <h3 className="font-bold text-base text-slate-900">Quotation Preview</h3>
               <div className="flex items-center gap-2">
-                <a
-                  href={`/api/quotations/${previewQuoteId}/pdf`}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="btn-primary px-3.5 py-2 text-xs inline-flex items-center gap-1.5"
+                <button
+                  type="button"
+                  onClick={() => void downloadQuotationPdf(previewQuoteId, previewDetail?.quotation?.quotation_number)}
+                  className="btn-primary px-3.5 py-2 text-xs inline-flex items-center gap-1.5 cursor-pointer"
                 >
                   <Download className="h-3.5 w-3.5" /> Download PDF
-                </a>
+                </button>
                 <button type="button" onClick={() => setPreviewQuoteId(null)} className="p-2 rounded-xl bg-white border border-slate-200 cursor-pointer" title="Close">
                   <X className="h-4 w-4" />
                 </button>
