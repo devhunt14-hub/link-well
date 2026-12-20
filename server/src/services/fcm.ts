@@ -72,6 +72,63 @@ export async function ensurePushSubscriptionsTable(): Promise<void> {
   tableReady = true;
 }
 
+export type FcmMessageType = 'call' | 'alarm' | 'chat' | 'other';
+
+export function normalizeFcmType(rawType?: string): FcmMessageType {
+  if (rawType === 'call' || rawType === 'alarm' || rawType === 'chat' || rawType === 'other') {
+    return rawType;
+  }
+  return 'other';
+}
+
+export function getFcmTtlSeconds(type: FcmMessageType): number {
+  return type === 'call' || type === 'alarm' ? 60 : 86400;
+}
+
+export function buildFcmMulticastMessage(
+  tokens: string[],
+  payload: {
+    title: string;
+    body: string;
+    url?: string;
+    tag?: string;
+    data?: Record<string, string>;
+  }
+) {
+  const rawType = payload.data?.type;
+  const fcmType = normalizeFcmType(rawType);
+  const ttlSeconds = getFcmTtlSeconds(fcmType);
+  const url = payload.url || '/dashboard';
+
+  const dataPayload: Record<string, string> = {
+    ...(payload.data || {}),
+    ...(rawType && rawType !== fcmType ? { subtype: rawType } : {}),
+    type: fcmType,
+    title: payload.title,
+    body: payload.body,
+    url,
+    tag: payload.tag || `${fcmType}-${Date.now()}`,
+  };
+
+  return {
+    tokens,
+    data: dataPayload,
+    android: {
+      priority: 'high' as const,
+      ttl: ttlSeconds * 1000,
+    },
+    webpush: {
+      headers: {
+        Urgency: 'high',
+        TTL: String(ttlSeconds),
+      },
+      fcmOptions: {
+        link: url,
+      },
+    },
+  };
+}
+
 export async function sendFcmToUser(
   userId: string,
   payload: {
@@ -113,31 +170,8 @@ export async function sendFcmToUser(
     }
 
     const tokens = Array.from(new Set(rows.map((r) => r.fcm_token)));
-    const dataPayload: Record<string, string> = {
-      title: payload.title,
-      body: payload.body,
-      url: payload.url || '/dashboard',
-      ...(payload.tag ? { tag: payload.tag } : {}),
-      ...(payload.data || {}),
-    };
-
-    const response = await messaging.sendEachForMulticast({
-      tokens,
-      data: dataPayload,
-      android: {
-        priority: 'high',
-        ttl: 60 * 1000,
-      },
-      webpush: {
-        headers: {
-          Urgency: 'high',
-          TTL: '60',
-        },
-        fcmOptions: {
-          link: payload.url || '/dashboard',
-        },
-      },
-    });
+    const message = buildFcmMulticastMessage(tokens, payload);
+    const response = await messaging.sendEachForMulticast(message);
 
     // Clean up invalid or expired FCM tokens
     const invalidTokens: string[] = [];

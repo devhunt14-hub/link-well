@@ -1,0 +1,9 @@
+{
+  "appId": "com.linkwell.app",
+  "appName": "LinkWell",
+  "webDir": "www",
+  "server": {
+    "url": "https://linkwell-six.vercel.app",
+    "androidScheme": "https"
+  }
+}

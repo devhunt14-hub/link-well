@@ -1,0 +1,70 @@
+/* eslint-disable no-undef */
+importScripts('https://www.gstatic.com/firebasejs/13.5.1/firebase-app-compat.js');
+importScripts('https://www.gstatic.com/firebasejs/13.5.1/firebase-messaging-compat.js');
+
+firebase.initializeApp({
+  apiKey: 'AIzaSyC0qY0rHwMZBzfOER8GYKRSPeFf4QM7B4k',
+  authDomain: 'link-well-f6006.firebaseapp.com',
+  projectId: 'link-well-f6006',
+  storageBucket: 'link-well-f6006.firebasestorage.app',
+  messagingSenderId: '122029236572',
+  appId: '1:122029236572:web:1937b5ece1d0b97b76a199',
+  measurementId: 'G-KDJ9RF9SW4',
+});
+
+const messaging = firebase.messaging();
+
+messaging.onBackgroundMessage((payload) => {
+  const notification = payload.notification || {};
+  const data = payload.data || {};
+  const title = notification.title || data.title || 'LinkWell';
+  const body = notification.body || data.body || 'You have a new notification.';
+  const url = data.url || '/dashboard';
+  const isAlarm = data.type === 'alarm';
+  const isCall = data.type === 'call';
+  const tag = data.tag || data.notificationId || (isCall ? `linkwell-call-${data.callId || ''}` : isAlarm ? 'linkwell-alarm' : undefined);
+
+  return self.registration.showNotification(title, {
+    body,
+    icon: '/icon.svg',
+    badge: '/icon.svg',
+    data: { url, callId: data.callId },
+    tag,
+    silent: false,
+    requireInteraction: true,
+    renotify: true,
+    vibrate: isCall
+      ? [600, 300, 600, 300, 600, 300, 600]
+      : isAlarm
+      ? [600, 250, 600, 250, 600, 250, 800]
+      : [250, 120, 250],
+    ...(isCall
+      ? {
+          actions: [
+            { action: 'answer', title: 'Answer' },
+            { action: 'decline', title: 'Decline' },
+          ],
+        }
+      : isAlarm
+      ? { actions: [{ action: 'open', title: 'Open Alarm' }] }
+      : {}),
+  });
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const targetUrl = (event.notification.data && event.notification.data.url) || '/dashboard';
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
+      for (const client of clientList) {
+        if ('focus' in client) {
+          client.focus();
+          if ('navigate' in client) return client.navigate(targetUrl);
+          return client;
+        }
+      }
+      if (self.clients.openWindow) return self.clients.openWindow(targetUrl);
+      return null;
+    })
+  );
+});

@@ -1,0 +1,17 @@
+{
+  "name": "LinkWell — Smart Networking & CRM",
+  "short_name": "LinkWell",
+  "description": "Every Connection Counts. Every Opportunity Matters.",
+  "start_url": "/login",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#1d4ed8",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

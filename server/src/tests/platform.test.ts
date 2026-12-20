@@ -6,6 +6,7 @@ import { initializeDatabase } from '../db/schema.js';
 import { createApp } from '../app.js';
 import { calculateGstTotals } from '../utils/gst.js';
 import { processDueReminders } from '../services/alarmScheduler.js';
+import { buildFcmMulticastMessage } from '../services/fcm.js';
 
 const app = createApp();
 
@@ -365,6 +366,64 @@ describe('LinkWell Platform End-to-End & Unit Tests', () => {
         .delete(`/api/admin/records/contacts/${recId}`)
         .set('Authorization', `Bearer ${adminToken}`);
       expect(deletedContact.status).toBe(200);
+    });
+  });
+
+  describe('8. Push Subscriptions & FCM High-Priority TTL Rules', () => {
+    it('builds data-only high-priority FCM payloads with 60s TTL for call/alarm and 24h TTL for chat/other', () => {
+      const callMsg = buildFcmMulticastMessage(['tok-1'], {
+        title: 'Incoming Call',
+        body: 'Tap to answer',
+        url: '/network?incomingCall=1',
+        tag: 'call-1',
+        data: { type: 'call', callId: '1' },
+      });
+      expect(callMsg.data.type).toBe('call');
+      expect(callMsg.android.priority).toBe('high');
+      expect(callMsg.android.ttl).toBe(60_000);
+      expect(callMsg.webpush.headers.TTL).toBe('60');
+      expect('notification' in callMsg).toBe(false);
+
+      const alarmMsg = buildFcmMulticastMessage(['tok-1'], {
+        title: 'Meeting Alarm',
+        body: 'Starts in 10 min',
+        data: { type: 'alarm' },
+      });
+      expect(alarmMsg.data.type).toBe('alarm');
+      expect(alarmMsg.android.ttl).toBe(60_000);
+      expect(alarmMsg.webpush.headers.TTL).toBe('60');
+
+      const chatMsg = buildFcmMulticastMessage(['tok-1'], {
+        title: 'New Message',
+        body: 'Hello!',
+        data: { type: 'chat' },
+      });
+      expect(chatMsg.data.type).toBe('chat');
+      expect(chatMsg.android.ttl).toBe(86400 * 1000);
+      expect(chatMsg.webpush.headers.TTL).toBe('86400');
+
+      const otherMsg = buildFcmMulticastMessage(['tok-1'], {
+        title: 'Event Update',
+        body: 'Tomorrow at 10am',
+        data: { type: 'event_reminder' },
+      });
+      expect(otherMsg.data.type).toBe('other');
+      expect(otherMsg.data.subtype).toBe('event_reminder');
+      expect(otherMsg.android.ttl).toBe(86400 * 1000);
+      expect(otherMsg.webpush.headers.TTL).toBe('86400');
+    });
+
+    it('stores native FCM token via /api/settings/push-subscribe', async () => {
+      const res = await request(app)
+        .post('/api/settings/push-subscribe')
+        .set('Authorization', `Bearer ${tokenA}`)
+        .send({
+          fcmToken: 'native-fcm-token-12345',
+          platform: 'Android APK',
+          userAgent: 'Capacitor/9',
+        });
+      expect(res.status).toBe(200);
+      expect(res.body.fcmRegistered).toBe(true);
     });
   });
 });

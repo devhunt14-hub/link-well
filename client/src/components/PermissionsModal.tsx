@@ -1,6 +1,13 @@
 import { useEffect, useState } from 'react';
-import { Bell, Camera, CheckCircle2, Mic, ShieldCheck, X } from 'lucide-react';
-import { enableDevicePushNotifications } from '../lib/pushNotifications';
+import { Bell, BatteryCharging, Camera, CheckCircle2, Maximize2, Mic, ShieldCheck, X } from 'lucide-react';
+import {
+  enableDevicePushNotifications,
+  getNativeAndroidSettingsStatus,
+  isCapacitorNative,
+  NativeAndroidSettingsStatus,
+  openNativeFullScreenIntentSettings,
+  requestNativeBatteryOptimizationExemption,
+} from '../lib/pushNotifications';
 import { unlockAudioContext } from '../lib/alarmAudio';
 
 type PermStatus = 'prompt' | 'granted' | 'denied' | 'unsupported';
@@ -18,14 +25,36 @@ export function PermissionsModal({ onNotificationGranted }: { onNotificationGran
   const [notifStatus, setNotifStatus] = useState<PermStatus>('prompt');
   const [micStatus, setMicStatus] = useState<PermStatus>('prompt');
   const [camStatus, setCamStatus] = useState<PermStatus>('prompt');
+  const [nativeStatus, setNativeStatus] = useState<NativeAndroidSettingsStatus>({
+    available: false,
+    canUseFullScreenIntent: true,
+    isIgnoringBatteryOptimizations: true,
+    sdkInt: 0,
+  });
 
   const checkStatuses = async () => {
-    const nPerm: PermStatus =
+    let nPerm: PermStatus =
       typeof window !== 'undefined' && 'Notification' in window
         ? Notification.permission === 'default'
           ? 'prompt'
           : (Notification.permission as PermStatus)
         : 'unsupported';
+
+    if (isCapacitorNative()) {
+      const pushPlugin = (window as any).Capacitor?.Plugins?.PushNotifications;
+      if (pushPlugin && typeof pushPlugin.checkPermissions === 'function') {
+        try {
+          const res = await pushPlugin.checkPermissions();
+          if (res?.receive === 'granted') nPerm = 'granted';
+          else if (res?.receive === 'denied') nPerm = 'denied';
+          else nPerm = 'prompt';
+        } catch {
+          // ignore
+        }
+      }
+      const ns = await getNativeAndroidSettingsStatus();
+      setNativeStatus(ns);
+    }
     setNotifStatus(nPerm);
 
     let mPerm: PermStatus = 'prompt';
@@ -212,6 +241,32 @@ export function PermissionsModal({ onNotificationGranted }: { onNotificationGran
             </div>
             {badgeFor(camStatus)}
           </div>
+
+          {nativeStatus.available && (!nativeStatus.canUseFullScreenIntent || !nativeStatus.isIgnoringBatteryOptimizations) && (
+            <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 space-y-2">
+              <p className="text-xs font-bold text-amber-900">Android Lock-Screen & Background Reliability</p>
+              <div className="flex flex-wrap gap-2">
+                {!nativeStatus.canUseFullScreenIntent && (
+                  <button
+                    type="button"
+                    onClick={() => void openNativeFullScreenIntentSettings()}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white border border-amber-300 text-[11px] font-semibold text-amber-900 hover:bg-amber-100 cursor-pointer"
+                  >
+                    <Maximize2 className="h-3.5 w-3.5" /> Allow Full-Screen Calls & Alarms
+                  </button>
+                )}
+                {!nativeStatus.isIgnoringBatteryOptimizations && (
+                  <button
+                    type="button"
+                    onClick={() => void requestNativeBatteryOptimizationExemption()}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white border border-amber-300 text-[11px] font-semibold text-amber-900 hover:bg-amber-100 cursor-pointer"
+                  >
+                    <BatteryCharging className="h-3.5 w-3.5" /> Disable Battery Optimization
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
 
           {statusMsg && (
             <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 p-2.5 rounded-xl">

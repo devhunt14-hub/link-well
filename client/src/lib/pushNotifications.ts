@@ -2,22 +2,186 @@ import { api } from './api';
 import { getFcmToken } from './firebaseMessaging';
 import { showHeadsUpNotification } from '../components/HeadsUpNotification';
 
+export function isCapacitorNative(): boolean {
+  if (typeof window === 'undefined') return false;
+  const cap = (window as any).Capacitor;
+  return Boolean(cap && typeof cap.isNativePlatform === 'function' && cap.isNativePlatform());
+}
+
+function getCapacitorPlugin<T = any>(name: string): T | null {
+  if (typeof window === 'undefined') return null;
+  return ((window as any).Capacitor?.Plugins?.[name] as T) || null;
+}
+
+export interface NativeAndroidSettingsStatus {
+  available: boolean;
+  canUseFullScreenIntent: boolean;
+  isIgnoringBatteryOptimizations: boolean;
+  sdkInt: number;
+}
+
+export async function getNativeAndroidSettingsStatus(): Promise<NativeAndroidSettingsStatus> {
+  const plugin = getCapacitorPlugin('LinkWellNative');
+  if (!plugin || typeof plugin.getDeviceSettingsStatus !== 'function') {
+    return {
+      available: false,
+      canUseFullScreenIntent: true,
+      isIgnoringBatteryOptimizations: true,
+      sdkInt: 0,
+    };
+  }
+  try {
+    const res = await plugin.getDeviceSettingsStatus();
+    return {
+      available: true,
+      canUseFullScreenIntent: Boolean(res?.canUseFullScreenIntent ?? true),
+      isIgnoringBatteryOptimizations: Boolean(res?.isIgnoringBatteryOptimizations ?? false),
+      sdkInt: Number(res?.sdkInt || 0),
+    };
+  } catch {
+    return {
+      available: false,
+      canUseFullScreenIntent: true,
+      isIgnoringBatteryOptimizations: true,
+      sdkInt: 0,
+    };
+  }
+}
+
+export async function openNativeFullScreenIntentSettings(): Promise<void> {
+  const plugin = getCapacitorPlugin('LinkWellNative');
+  if (plugin && typeof plugin.openFullScreenIntentSettings === 'function') {
+    await plugin.openFullScreenIntentSettings().catch(() => {});
+  }
+}
+
+export async function requestNativeBatteryOptimizationExemption(): Promise<void> {
+  const plugin = getCapacitorPlugin('LinkWellNative');
+  if (plugin && typeof plugin.requestIgnoreBatteryOptimizations === 'function') {
+    await plugin.requestIgnoreBatteryOptimizations().catch(() => {});
+  }
+}
+
+let nativePushListenersRegistered = false;
+
+async function registerCapacitorNativePush(requestIfPrompt: boolean): Promise<{ ok: boolean; message: string; token?: string }> {
+  const pushPlugin = getCapacitorPlugin('PushNotifications');
+  if (!pushPlugin) {
+    return { ok: false, message: 'Native PushNotifications plugin is not available.' };
+  }
+
+  let permResult = await pushPlugin.checkPermissions().catch(() => ({ receive: 'prompt' }));
+  if (permResult?.receive !== 'granted') {
+    if (!requestIfPrompt) {
+      return { ok: false, message: 'Native notification permission not yet granted.' };
+    }
+    permResult = await pushPlugin.requestPermissions().catch(() => ({ receive: 'denied' }));
+  }
+
+  if (permResult?.receive !== 'granted') {
+    return {
+      ok: false,
+      message: 'Notification permission was denied. Please enable Notifications for LinkWell in Android Settings.',
+    };
+  }
+
+  return new Promise((resolve) => {
+    let settled = false;
+    const finish = (res: { ok: boolean; message: string; token?: string }) => {
+      if (settled) return;
+      settled = true;
+      resolve(res);
+    };
+
+    const timer = window.setTimeout(() => {
+      finish({ ok: true, message: 'Native Android push notifications enabled!' });
+    }, 4500);
+
+    if (!nativePushListenersRegistered) {
+      nativePushListenersRegistered = true;
+
+      pushPlugin.addListener('registration', async (token: { value?: string }) => {
+        const fcmToken = token?.value;
+        if (!fcmToken) return;
+        try {
+          await api('/settings/push-subscribe', {
+            method: 'POST',
+            body: JSON.stringify({
+              fcmToken,
+              platform: 'Android APK',
+              userAgent: navigator.userAgent,
+            }),
+          });
+        } catch {
+          // ignore transient network failure; next sync will retry
+        }
+        window.clearTimeout(timer);
+        finish({
+          ok: true,
+          token: fcmToken,
+          message: 'Native Android FCM push notifications enabled!',
+        });
+      });
+
+      pushPlugin.addListener('registrationError', (err: any) => {
+        window.clearTimeout(timer);
+        finish({
+          ok: false,
+          message: err?.error || 'Could not register native FCM token.',
+        });
+      });
+
+      pushPlugin.addListener('pushNotificationActionPerformed', (action: any) => {
+        const url = action?.notification?.data?.url;
+        if (url && typeof window !== 'undefined') {
+          window.location.href = url;
+        }
+      });
+    }
+
+    Promise.resolve(pushPlugin.register()).catch((err: any) => {
+      window.clearTimeout(timer);
+      finish({
+        ok: false,
+        message: err?.message || 'Native push registration failed.',
+      });
+    });
+  });
+}
+
 export function getDevicePushInfo() {
   const ua = typeof navigator !== 'undefined' ? navigator.userAgent : '';
+  const isNative = isCapacitorNative();
   const isIOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   const isAndroid = /Android/i.test(ua);
   const isMac = /Macintosh|Mac OS X/i.test(ua) && !isIOS;
   const isWindows = /Windows/i.test(ua);
   const isStandalone =
-    typeof window !== 'undefined' &&
-    (window.matchMedia('(display-mode: standalone)').matches || (window.navigator as any).standalone === true);
+    isNative ||
+    (typeof window !== 'undefined' &&
+      (window.matchMedia('(display-mode: standalone)').matches || (window.navigator as any).standalone === true));
 
-  const platform = isIOS ? 'iPhone / iPad' : isAndroid ? 'Android' : isMac ? 'Mac' : isWindows ? 'Windows' : 'Web';
-  const supported = typeof window !== 'undefined' && 'Notification' in window;
-  const permission = supported ? Notification.permission : 'unsupported';
+  const platform = isNative
+    ? 'Android APK'
+    : isIOS
+      ? 'iPhone / iPad'
+      : isAndroid
+        ? 'Android'
+        : isMac
+          ? 'Mac'
+          : isWindows
+            ? 'Windows'
+            : 'Web';
+  const supported = isNative || (typeof window !== 'undefined' && 'Notification' in window);
+  const permission = isNative
+    ? 'granted'
+    : supported
+      ? Notification.permission
+      : 'unsupported';
 
   return {
     platform,
+    isNative,
     isIOS,
     isAndroid,
     isMac,
@@ -101,6 +265,10 @@ export async function showOsNotification(
 
 export async function enableDevicePushNotifications(): Promise<{ ok: boolean; message: string }> {
   const info = getDevicePushInfo();
+
+  if (info.isNative) {
+    return registerCapacitorNativePush(true);
+  }
 
   if (info.isIOS && !info.isStandalone) {
     return {
@@ -187,6 +355,10 @@ export async function enableDevicePushNotifications(): Promise<{ ok: boolean; me
 
 export async function syncFcmTokenIfGranted(): Promise<void> {
   const info = getDevicePushInfo();
+  if (info.isNative) {
+    await registerCapacitorNativePush(false).catch(() => {});
+    return;
+  }
   if (!info.supported || info.permission !== 'granted') return;
   if (info.isIOS && !info.isStandalone) return;
 

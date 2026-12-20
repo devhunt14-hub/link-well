@@ -5,12 +5,31 @@ import { api } from '../lib/api';
 import { COUNTRY_CODES } from '../lib/countryCodes';
 import { useAuthStore } from '../store/authStore';
 import { useNavigate } from 'react-router-dom';
-import { enableDevicePushNotifications, fileToCompressedDataUrl, getDevicePushInfo, showOsNotification } from '../lib/pushNotifications';
+import {
+  enableDevicePushNotifications,
+  fileToCompressedDataUrl,
+  getDevicePushInfo,
+  getNativeAndroidSettingsStatus,
+  NativeAndroidSettingsStatus,
+  openNativeFullScreenIntentSettings,
+  requestNativeBatteryOptimizationExemption,
+  showOsNotification,
+} from '../lib/pushNotifications';
 import { previewAlarmSound, setSavedAlarmSound } from '../lib/alarmAudio';
 
 export function SettingsPage() {
   const [tab, setTab] = useState<'account' | 'notifications' | 'alarms' | 'business' | 'privacy'>('account');
   const [msg, setMsg] = useState('');
+  const [nativeStatus, setNativeStatus] = useState<NativeAndroidSettingsStatus>({
+    available: false,
+    canUseFullScreenIntent: true,
+    isIgnoringBatteryOptimizations: true,
+    sdkInt: 0,
+  });
+
+  useEffect(() => {
+    void getNativeAndroidSettingsStatus().then(setNativeStatus);
+  }, []);
   const logout = useAuthStore((s) => s.logout);
   const navigate = useNavigate();
 
@@ -336,6 +355,37 @@ export function SettingsPage() {
               <p className="text-xs text-blue-800 bg-blue-50 border border-blue-200 rounded-xl p-3">
                 iPhone/iPad tip: Tap the <strong>Share</strong> icon in Safari and select <strong>Add to Home Screen</strong>, then open LinkWell from your Home Screen to receive push notifications.
               </p>
+            )}
+            {nativeStatus.available && (
+              <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
+                <div className="text-xs text-slate-600">
+                  <span>Full-Screen Calls/Alarms: </span>
+                  <strong className={nativeStatus.canUseFullScreenIntent ? 'text-emerald-700' : 'text-amber-700'}>
+                    {nativeStatus.canUseFullScreenIntent ? 'Allowed' : 'Needs Permission'}
+                  </strong>
+                  <span className="mx-2 text-slate-300">|</span>
+                  <span>Battery Optimization: </span>
+                  <strong className={nativeStatus.isIgnoringBatteryOptimizations ? 'text-emerald-700' : 'text-amber-700'}>
+                    {nativeStatus.isIgnoringBatteryOptimizations ? 'Unrestricted' : 'Optimized'}
+                  </strong>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => void openNativeFullScreenIntentSettings()}
+                    className="px-3 py-1.5 rounded-lg border border-slate-200 hover:border-blue-300 text-[11px] font-semibold text-slate-700 cursor-pointer"
+                  >
+                    Full-Screen Intent Settings
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void requestNativeBatteryOptimizationExemption()}
+                    className="px-3 py-1.5 rounded-lg border border-slate-200 hover:border-blue-300 text-[11px] font-semibold text-slate-700 cursor-pointer"
+                  >
+                    Battery Optimization Settings
+                  </button>
+                </div>
+              </div>
             )}
           </div>
 

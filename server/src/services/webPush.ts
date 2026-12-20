@@ -121,7 +121,7 @@ export async function sendWebPushToUser(
             },
             bodyJson,
             {
-              TTL: payload.data?.type === 'call' ? 60 : 300,
+              TTL: payload.data?.type === 'call' || payload.data?.type === 'alarm' ? 60 : 86400,
               urgency: 'high',
             }
           );
