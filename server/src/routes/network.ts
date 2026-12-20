@@ -427,6 +427,50 @@ router.get('/search', requireAuth, async (req: Request, res: Response) => {
     hasPendingRequest: pendingSet.has(u.id),
   });
 
+  // Find 2nd-degree connections (connections of my connections)
+  let related: Array<ReturnType<typeof enrich> & { mutualCount: number; mutualNames: string[] }> = [];
+  if (myConnections.length > 0) {
+    const secondDegreeRows = await queryAll<{
+      suggested_id: string;
+      mutual_id: string;
+      mutual_name: string;
+    }>(
+      `SELECT c2.connected_user_id AS suggested_id, c1.connected_user_id AS mutual_id, u.full_name AS mutual_name
+       FROM connections c1
+       JOIN connections c2 ON c2.user_id = c1.connected_user_id
+       JOIN users u ON u.id = c1.connected_user_id
+       WHERE c1.user_id = ? AND c2.connected_user_id != ?`,
+      [userId, userId]
+    );
+
+    const mutualMap = new Map<string, { count: number; names: string[] }>();
+    for (const row of secondDegreeRows) {
+      if (connectedSet.has(row.suggested_id)) continue;
+      const entry = mutualMap.get(row.suggested_id) || { count: 0, names: [] };
+      entry.count += 1;
+      if (row.mutual_name && !entry.names.includes(row.mutual_name)) {
+        entry.names.push(row.mutual_name);
+      }
+      mutualMap.set(row.suggested_id, entry);
+    }
+
+    const userById = new Map(allUsers.map((u) => [u.id, u]));
+    related = Array.from(mutualMap.entries())
+      .map(([uid, info]) => {
+        const u = userById.get(uid);
+        if (!u) return null;
+        return {
+          ...enrich(u),
+          isConnected: false,
+          mutualCount: info.count,
+          mutualNames: info.names.slice(0, 2),
+        };
+      })
+      .filter((x): x is NonNullable<typeof x> => x !== null)
+      .sort((a, b) => b.mutualCount - a.mutualCount)
+      .slice(0, 20);
+  }
+
   const matches = rawQ
     ? allUsers
         .filter((u) =>
@@ -436,7 +480,7 @@ router.get('/search', requireAuth, async (req: Request, res: Response) => {
         .map(enrich)
     : [];
 
-  res.json({ results: matches, related: [] });
+  res.json({ results: matches, related });
 });
 
 router.post('/requests', requireAuth, async (req: Request, res: Response) => {

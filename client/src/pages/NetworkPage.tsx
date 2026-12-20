@@ -297,7 +297,7 @@ export function NetworkPage() {
   const { data: searchData, isFetching: searching } = useQuery({
     queryKey: ['user-search', searchQ],
     queryFn: () => api<{ results: any[]; related: any[] }>(`/network/search?q=${encodeURIComponent(searchQ)}`),
-    enabled: tab === 'search' && searchQ.trim().length > 0,
+    enabled: tab === 'search',
   });
 
   const { data: convData, isLoading: loadingConv } = useQuery({
@@ -915,9 +915,61 @@ export function NetworkPage() {
             )}
           </div>
 
-          {/* Empty search -> Recent Searches */}
+          {/* Empty search -> Suggested (Connections' Connections) + Recent Searches */}
           {searchQ.trim() === '' ? (
-            <div className="card p-4 sm:p-5 space-y-3">
+            <div className="space-y-4">
+              {(searchData?.related || []).length > 0 && (
+                <div className="card p-4 sm:p-5 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <h2 className="text-sm font-bold text-slate-900">Suggested from your connections</h2>
+                    <span className="text-[11px] font-semibold text-blue-700">
+                      {(searchData?.related || []).length} people
+                    </span>
+                  </div>
+                  <div className="divide-y divide-slate-100">
+                    {(searchData?.related || []).map((u: any) => (
+                      <div key={u.id} className="py-3 flex items-center justify-between gap-3">
+                        <button
+                          type="button"
+                          onClick={() => setViewingProfileId(u.id)}
+                          className="flex items-center gap-3 min-w-0 flex-1 text-left cursor-pointer"
+                        >
+                          <Avatar name={u.full_name} url={u.avatar_url} size="md" />
+                          <div className="min-w-0">
+                            <p className="font-bold text-sm text-slate-900 truncate">{u.full_name}</p>
+                            <p className="text-xs text-blue-700 font-semibold truncate">
+                              @{u.username || 'member'}
+                              {u.business_name ? ` • ${u.business_name}` : ''}
+                            </p>
+                            <p className="text-[11px] text-slate-500 truncate">
+                              {u.mutualNames?.length
+                                ? `Connected with ${u.mutualNames.join(', ')}${u.mutualCount > u.mutualNames.length ? ` +${u.mutualCount - u.mutualNames.length}` : ''}`
+                                : `${u.mutualCount || 1} mutual connection${(u.mutualCount || 1) > 1 ? 's' : ''}`}
+                            </p>
+                          </div>
+                        </button>
+                        <div className="shrink-0">
+                          {u.hasPendingRequest || pendingRequestedIds.has(u.id) ? (
+                            <span className="px-3 py-1.5 rounded-xl bg-slate-100 text-slate-600 text-xs font-semibold">
+                              Requested
+                            </span>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => connectMut.mutate(u.id)}
+                              className="btn-primary px-3 py-1.5 text-xs flex items-center gap-1 cursor-pointer"
+                            >
+                              <UserPlus className="h-3.5 w-3.5" /> Connect
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <div className="card p-4 sm:p-5 space-y-3">
               <div className="flex items-center justify-between">
                 <h2 className="text-sm font-bold text-slate-900">Recent Searches</h2>
                 {recentSearches.length > 0 && (
@@ -1012,6 +1064,7 @@ export function NetworkPage() {
                   })}
                 </div>
               )}
+            </div>
             </div>
           ) : (
             /* Live Search Results */
@@ -1404,38 +1457,6 @@ export function NetworkPage() {
                       >
                         <UserPlus className="h-4 w-4" />
                       </button>
-                    </div>
-
-                    {/* Story Highlights / Quick Shortcuts Row */}
-                    <div className="flex items-center gap-4 overflow-x-auto pb-1 pt-1">
-                      {[
-                        { label: 'Search', icon: Search, action: () => setTab('search'), active: false },
-                        { label: 'My QR', icon: QrCode, action: openMyQrModal, active: true },
-                        { label: 'Edit', icon: Pencil, action: openEditProfileModal, active: true },
-                        { label: 'Messages', icon: MessageSquare, action: () => setTab('messages'), active: true },
-                        { label: 'Events', icon: CalendarPlus, action: () => setTab('invites'), active: true },
-                      ].map((item) => {
-                        const Icon = item.icon;
-                        return (
-                          <button
-                            key={item.label}
-                            type="button"
-                            onClick={item.action}
-                            className="flex flex-col items-center gap-1.5 shrink-0 cursor-pointer group"
-                          >
-                            <div
-                              className={`h-14 w-14 rounded-full flex items-center justify-center transition ${
-                                item.active
-                                  ? 'border-2 border-red-600 bg-blue-50 text-blue-700 group-hover:bg-blue-100'
-                                  : 'border-2 border-slate-300 bg-white text-slate-700 group-hover:border-blue-600'
-                              }`}
-                            >
-                              <Icon className="h-5 w-5" />
-                            </div>
-                            <span className="text-[11px] font-medium text-slate-700">{item.label}</span>
-                          </button>
-                        );
-                      })}
                     </div>
                   </div>
 
