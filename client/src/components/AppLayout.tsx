@@ -34,6 +34,7 @@ import {
   Upload,
   CheckCircle2,
   Search,
+  CalendarDays,
 } from 'lucide-react';
 import { useAuthStore } from '../store/authStore';
 import { api } from '../lib/api';
@@ -47,6 +48,7 @@ import { PermissionsModal } from './PermissionsModal';
 const SIDEBAR_ITEMS = [
   { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { to: '/contacts', label: 'Contacts', icon: Users },
+  { to: '/events', label: 'Events & Invites', icon: CalendarDays },
   { to: '/network?tab=search', label: 'Search', icon: Search },
   { to: '/network?tab=messages', label: 'Messages', icon: MessageSquare },
   { to: '/network?tab=profile', label: 'Profile', icon: User },
@@ -381,14 +383,6 @@ export function AppLayout({ children }: { children: ReactNode }) {
     navigate('/login');
   };
 
-  const triggerTestAlarm = async () => {
-    await api('/alarms/test', { method: 'POST' });
-    const active = await api<{ alarms: any[] }>('/alarms/active').catch(() => null);
-    if (active?.alarms) {
-      useAuthStore.getState().setAlarms(active.alarms);
-    }
-  };
-
   return (
     <div className="min-h-screen flex bg-slate-50 text-slate-900">
       {/* Desktop Sidebar */}
@@ -479,14 +473,6 @@ export function AppLayout({ children }: { children: ReactNode }) {
               className="hidden lg:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-semibold transition cursor-pointer"
             >
               <Plus className="h-3.5 w-3.5" /> Add
-            </button>
-            <button
-              type="button"
-              onClick={triggerTestAlarm}
-              title="Test Meeting Alarm"
-              className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-50 text-blue-800 hover:bg-blue-100 text-xs font-semibold transition cursor-pointer"
-            >
-              <BellRing className="h-3.5 w-3.5" /> Test Alarm
             </button>
 
             <Link
@@ -705,11 +691,13 @@ export function AppLayout({ children }: { children: ReactNode }) {
 
         <NavLink
           to="/network?tab=search"
-          className={({ isActive }) =>
-            `relative flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium py-1 rounded-xl ${
-              isActive ? 'text-blue-700 font-semibold' : 'text-slate-500'
-            }`
-          }
+          className={() => {
+            const tabParam = new URLSearchParams(location.search).get('tab') || 'search';
+            const active = location.pathname === '/network' && tabParam === 'search';
+            return `relative flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium py-1 rounded-xl ${
+              active ? 'text-blue-700 font-semibold' : 'text-slate-500'
+            }`;
+          }}
         >
           <div className="relative">
             <Search className="h-5 w-5 shrink-0" />
@@ -735,11 +723,13 @@ export function AppLayout({ children }: { children: ReactNode }) {
 
         <NavLink
           to="/network?tab=messages"
-          className={({ isActive }) =>
-            `relative flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium py-1 rounded-xl ${
-              isActive ? 'text-blue-700 font-semibold' : 'text-slate-500'
-            }`
-          }
+          className={() => {
+            const tabParam = new URLSearchParams(location.search).get('tab');
+            const active = location.pathname === '/network' && tabParam === 'messages';
+            return `relative flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium py-1 rounded-xl ${
+              active ? 'text-blue-700 font-semibold' : 'text-slate-500'
+            }`;
+          }}
         >
           <div className="relative">
             <MessageSquare className="h-5 w-5 shrink-0" />
@@ -754,11 +744,13 @@ export function AppLayout({ children }: { children: ReactNode }) {
 
         <NavLink
           to="/network?tab=profile"
-          className={({ isActive }) =>
-            `flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium py-1 rounded-xl ${
-              isActive ? 'text-blue-700 font-semibold' : 'text-slate-500'
-            }`
-          }
+          className={() => {
+            const tabParam = new URLSearchParams(location.search).get('tab');
+            const active = location.pathname === '/network' && tabParam === 'profile';
+            return `flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium py-1 rounded-xl ${
+              active ? 'text-blue-700 font-semibold' : 'text-slate-500'
+            }`;
+          }}
         >
           {user?.avatar_url ? (
             <img
@@ -1000,10 +992,10 @@ export function AppLayout({ children }: { children: ReactNode }) {
             </div>
             {quickErr && <p className="text-xs text-red-600 bg-red-50 p-2.5 rounded-xl">{quickErr}</p>}
             <form onSubmit={handleQuickQuotationSubmit} className="space-y-3">
-              <input required placeholder="Customer Name *" value={qqForm.customer_name} onChange={(e) => setQqForm({ ...qqForm, customer_name: e.target.value })} className="input-field" />
+              <input placeholder="Customer Name (optional)" value={qqForm.customer_name} onChange={(e) => setQqForm({ ...qqForm, customer_name: e.target.value })} className="input-field" />
               <input placeholder="Business Name" value={qqForm.business_name} onChange={(e) => setQqForm({ ...qqForm, business_name: e.target.value })} className="input-field" />
               <input placeholder="Phone Number" value={qqForm.customer_phone} onChange={(e) => setQqForm({ ...qqForm, customer_phone: e.target.value })} className="input-field" />
-              <input required placeholder="Service / Product Item *" value={qqForm.item_name} onChange={(e) => setQqForm({ ...qqForm, item_name: e.target.value })} className="input-field" />
+              <input placeholder="Service / Product Item (optional)" value={qqForm.item_name} onChange={(e) => setQqForm({ ...qqForm, item_name: e.target.value })} className="input-field" />
               <div className="grid grid-cols-3 gap-2">
                 <input type="number" min={1} placeholder="Qty" value={qqForm.quantity} onChange={(e) => setQqForm({ ...qqForm, quantity: Number(e.target.value) })} className="input-field" />
                 <input type="number" min={0} placeholder="Price" value={qqForm.unit_price} onChange={(e) => setQqForm({ ...qqForm, unit_price: Number(e.target.value) })} className="input-field" />

@@ -4,6 +4,7 @@ import { api } from '../lib/api';
 import { useAuthStore } from '../store/authStore';
 import { BrandLogo, useSiteConfig } from '../lib/siteConfig';
 import { Building2, CheckCircle2, Globe, Mail, Phone, UserPlus, XCircle } from 'lucide-react';
+import { QuotationDocumentView } from '../components/QuotationDocumentView';
 
 export function StaticInfoPage({ title, subtitle, body }: { title: string; subtitle: string; body: string[] }) {
   const siteConfig = useSiteConfig();
@@ -207,82 +208,67 @@ export function PublicQuotationPage() {
 
   const { quotation: q, items, business } = data;
 
+  const fromDetails =
+    q.from_details ||
+    [
+      business?.business_name || q.prepared_by,
+      business?.address,
+      [business?.business_phone, business?.business_email].filter(Boolean).join(' • '),
+      business?.gstin ? `GSTIN: ${business.gstin}` : '',
+    ]
+      .filter(Boolean)
+      .join('\n');
+
   return (
-    <div className="min-h-screen bg-slate-50 py-8 px-4">
-      <div className="max-w-3xl mx-auto card p-6 sm:p-8 space-y-6">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 pb-5">
-          <div>
-            <h1 className="text-2xl font-bold text-blue-800">{business?.business_name || 'LinkWell Business'}</h1>
-            {business?.gstin && <p className="text-xs text-slate-500">GSTIN: {business.gstin}</p>}
-          </div>
-          <div className="sm:text-right">
-            <p className="text-lg font-bold text-slate-900">{q.quotation_number}</p>
-            <p className="text-xs text-slate-500">Date: {q.quotation_date} • Valid Until: {q.valid_until}</p>
-            <span className="inline-block mt-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-100 text-blue-800 uppercase">{done || q.status}</span>
-          </div>
-        </div>
-
-        <div className="text-sm">
-          <p className="text-xs font-semibold text-slate-500 uppercase">Prepared For</p>
-          <p className="font-bold text-slate-900">{q.customer_name}</p>
-          {q.business_name && <p className="text-slate-600">{q.business_name}</p>}
-        </div>
-
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm text-left">
-            <thead className="bg-slate-50 text-xs uppercase text-slate-500">
-              <tr>
-                <th className="p-3">Item</th>
-                <th className="p-3 text-right">Qty</th>
-                <th className="p-3 text-right">Price</th>
-                <th className="p-3 text-right">Tax</th>
-                <th className="p-3 text-right">Total</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {items.map((it: any) => (
-                <tr key={it.id}>
-                  <td className="p-3 font-medium">{it.item_name}</td>
-                  <td className="p-3 text-right">{it.quantity}</td>
-                  <td className="p-3 text-right">{q.currency} {it.unit_price}</td>
-                  <td className="p-3 text-right">{it.tax_rate}%</td>
-                  <td className="p-3 text-right font-semibold">{q.currency} {it.line_total}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-
-        <div className="flex flex-col items-end space-y-1 text-sm border-t border-slate-200 pt-4">
-          <p>Subtotal: <strong>{q.currency} {q.subtotal}</strong></p>
-          {Number(q.cgst_amount) > 0 && <p>CGST: {q.currency} {q.cgst_amount}</p>}
-          {Number(q.sgst_amount) > 0 && <p>SGST: {q.currency} {q.sgst_amount}</p>}
-          {Number(q.igst_amount) > 0 && <p>IGST: {q.currency} {q.igst_amount}</p>}
-          <p className="text-lg font-extrabold text-blue-800 pt-1">Grand Total: {q.currency} {q.grand_total}</p>
-        </div>
-
-        {done || ['accepted', 'rejected'].includes(q.status) ? (
-          <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm font-semibold text-center">
-            Quotation status recorded as: {(done || q.status).toUpperCase()}
-          </div>
-        ) : (
-          <div className="border-t border-slate-200 pt-5 space-y-3">
-            <h3 className="font-bold text-sm">Customer Acceptance / Response</h3>
-            <div className="grid sm:grid-cols-2 gap-3">
-              <input value={name} onChange={(e) => setName(e.target.value)} className="input-field" placeholder="Your Full Name" />
-              <input value={signature} onChange={(e) => setSignature(e.target.value)} className="input-field" placeholder="Digital Signature (Type Name)" />
-            </div>
-            <textarea rows={2} value={comments} onChange={(e) => setComments(e.target.value)} className="input-field" placeholder="Optional comments or notes..." />
-            <div className="flex flex-col sm:flex-row gap-3">
-              <button type="button" onClick={() => respond('accepted')} className="btn-primary flex-1 py-3 text-sm flex items-center justify-center gap-2 cursor-pointer">
-                <CheckCircle2 className="h-4 w-4" /> Accept Quotation
-              </button>
-              <button type="button" onClick={() => respond('rejected')} className="flex-1 py-3 rounded-xl border border-red-300 text-red-700 font-semibold text-sm flex items-center justify-center gap-2 hover:bg-red-50 cursor-pointer">
-                <XCircle className="h-4 w-4" /> Reject
-              </button>
-            </div>
-          </div>
-        )}
+    <div className="min-h-screen bg-slate-50 py-6 px-3 sm:px-4">
+      <div className="max-w-3xl mx-auto space-y-5">
+        <QuotationDocumentView
+          quotationNumber={q.quotation_number}
+          issuedDate={q.quotation_date}
+          validDate={q.valid_until}
+          fromDetails={fromDetails}
+          billToName={q.customer_name}
+          billToBusiness={q.business_name}
+          billToPhone={q.phone}
+          billToEmail={q.email}
+          billToAddress={q.billing_address}
+          billToGstin={q.customer_gstin}
+          currency={q.currency}
+          gstMode={q.gst_mode}
+          items={items || []}
+          subtotal={Number(q.subtotal || 0)}
+          cgstAmount={Number(q.cgst_amount || 0)}
+          sgstAmount={Number(q.sgst_amount || 0)}
+          igstAmount={Number(q.igst_amount || 0)}
+          discountAmount={Number(q.item_discount_total || 0) + Number(q.overall_discount || 0)}
+          additionalCharges={Number(q.additional_charges || 0)}
+          grandTotal={Number(q.grand_total || 0)}
+          termsAndConditions={q.terms_and_conditions}
+          footerAction={
+            done || ['accepted', 'rejected'].includes(q.status) ? (
+              <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm font-semibold text-center">
+                Quotation status recorded as: {(done || q.status).toUpperCase()}
+              </div>
+            ) : (
+              <div className="border-t border-slate-200 pt-5 space-y-3">
+                <h3 className="font-bold text-sm">Customer Acceptance / Response</h3>
+                <div className="grid sm:grid-cols-2 gap-3">
+                  <input value={name} onChange={(e) => setName(e.target.value)} className="input-field" placeholder="Your Full Name" />
+                  <input value={signature} onChange={(e) => setSignature(e.target.value)} className="input-field" placeholder="Digital Signature (Type Name)" />
+                </div>
+                <textarea rows={2} value={comments} onChange={(e) => setComments(e.target.value)} className="input-field" placeholder="Optional comments or notes..." />
+                <div className="flex flex-col sm:flex-row gap-3">
+                  <button type="button" onClick={() => respond('accepted')} className="btn-primary flex-1 py-3 text-sm flex items-center justify-center gap-2 cursor-pointer">
+                    <CheckCircle2 className="h-4 w-4" /> Accept Quotation
+                  </button>
+                  <button type="button" onClick={() => respond('rejected')} className="flex-1 py-3 rounded-xl border border-red-300 text-red-700 font-semibold text-sm flex items-center justify-center gap-2 hover:bg-red-50 cursor-pointer">
+                    <XCircle className="h-4 w-4" /> Reject
+                  </button>
+                </div>
+              </div>
+            )
+          }
+        />
       </div>
     </div>
   );

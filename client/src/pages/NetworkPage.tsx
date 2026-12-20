@@ -19,6 +19,7 @@ import {
   MessageSquare,
   Mic,
   Phone,
+  Pencil,
   Plus,
   QrCode,
   Reply,
@@ -842,7 +843,7 @@ export function NetworkPage() {
         </div>
       )}
 
-      {/* Desktop/Tablet Section Switcher with Back Icon */}
+      {/* Desktop/Tablet Section Switcher with Back Icon (hidden on Search so only Search is shown) */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <button
@@ -854,34 +855,38 @@ export function NetworkPage() {
           >
             <ArrowLeft className="h-4 w-4" />
           </button>
-          {[
-            { key: 'search', label: 'Connection', icon: Search },
-            { key: 'messages', label: 'Message', icon: MessageCircle },
-            { key: 'profile', label: 'Profile', icon: Users },
-            {
-              key: 'invites',
-              label: `Event Invites${pendingInvitesCount > 0 ? ` (${pendingInvitesCount})` : ''}`,
-              icon: CalendarPlus,
-            },
-          ].map((t) => {
-            const Icon = t.icon;
-            const active = tab === t.key;
-            return (
-              <button
-                key={t.key}
-                type="button"
-                onClick={() => setTab(t.key as NetworkTab)}
-                className={`px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer ${
-                  active
-                    ? 'bg-blue-700 text-white shadow-sm'
-                    : 'bg-white border border-slate-200 text-slate-700 hover:border-blue-300'
-                }`}
-              >
-                <Icon className="h-3.5 w-3.5" />
-                {t.label}
-              </button>
-            );
-          })}
+          {tab === 'search' ? (
+            <h1 className="text-lg font-bold text-slate-900">Search</h1>
+          ) : (
+            [
+              { key: 'search', label: 'Connection', icon: Search },
+              { key: 'messages', label: 'Message', icon: MessageCircle },
+              { key: 'profile', label: 'Profile', icon: Users },
+              {
+                key: 'invites',
+                label: `Event Invites${pendingInvitesCount > 0 ? ` (${pendingInvitesCount})` : ''}`,
+                icon: CalendarPlus,
+              },
+            ].map((t) => {
+              const Icon = t.icon;
+              const active = tab === t.key;
+              return (
+                <button
+                  key={t.key}
+                  type="button"
+                  onClick={() => setTab(t.key as NetworkTab)}
+                  className={`px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer ${
+                    active
+                      ? 'bg-blue-700 text-white shadow-sm'
+                      : 'bg-white border border-slate-200 text-slate-700 hover:border-blue-300'
+                  }`}
+                >
+                  <Icon className="h-3.5 w-3.5" />
+                  {t.label}
+                </button>
+              );
+            })
+          )}
         </div>
       </div>
 
@@ -1238,8 +1243,8 @@ export function NetworkPage() {
               const followingList = myFollowsData?.following || [];
 
               return (
-                <div className="card overflow-hidden">
-                  {/* Top Instagram-style Username Bar */}
+                <div className="bg-white border border-slate-200 rounded-none overflow-hidden">
+                  {/* Top Profile Username Bar */}
                   <div className="px-4 sm:px-6 py-3 border-b border-slate-100 flex items-center justify-between">
                     <div className="flex items-center gap-1.5 min-w-0">
                       <Lock className="h-3.5 w-3.5 text-slate-500 shrink-0" />
@@ -1255,7 +1260,7 @@ export function NetworkPage() {
                       <button
                         type="button"
                         onClick={openMyQrModal}
-                        className="p-2 rounded-xl hover:bg-slate-100 text-slate-700 cursor-pointer"
+                        className="p-2 hover:bg-slate-100 text-slate-700 cursor-pointer"
                         title="Share QR Profile"
                       >
                         <QrCode className="h-5 w-5 text-blue-700" />
@@ -1263,10 +1268,10 @@ export function NetworkPage() {
                       <button
                         type="button"
                         onClick={openEditProfileModal}
-                        className="p-2 rounded-xl hover:bg-slate-100 text-slate-700 cursor-pointer"
+                        className="p-2 hover:bg-slate-100 text-slate-700 cursor-pointer"
                         title="Edit Profile"
                       >
-                        <SettingsIcon className="h-5 w-5" />
+                        <Pencil className="h-4 w-4" />
                       </button>
                     </div>
                   </div>
@@ -1406,7 +1411,7 @@ export function NetworkPage() {
                       {[
                         { label: 'Search', icon: Search, action: () => setTab('search'), active: false },
                         { label: 'My QR', icon: QrCode, action: openMyQrModal, active: true },
-                        { label: 'Edit', icon: SettingsIcon, action: openEditProfileModal, active: true },
+                        { label: 'Edit', icon: Pencil, action: openEditProfileModal, active: true },
                         { label: 'Messages', icon: MessageSquare, action: () => setTab('messages'), active: true },
                         { label: 'Events', icon: CalendarPlus, action: () => setTab('invites'), active: true },
                       ].map((item) => {

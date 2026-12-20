@@ -112,7 +112,15 @@ export function SwipeNavigation({ children }: { children: ReactNode }) {
         containerRef.current.style.opacity = '';
         containerRef.current.style.willChange = '';
       }, 250);
+    } else if (el) {
+      // Ensure no leftover transform/willChange breaks position:fixed bottom nav on normal navigation
+      el.style.transition = '';
+      el.style.transform = '';
+      el.style.opacity = '';
+      el.style.boxShadow = '';
+      el.style.willChange = '';
     }
+    window.scrollTo(0, 0);
   }, [location.key, navigationType]);
 
   useEffect(() => {

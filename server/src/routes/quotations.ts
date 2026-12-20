@@ -15,19 +15,20 @@ const router = Router();
 
 const itemSchema = z.object({
   product_id: z.string().optional().nullable(),
-  item_name: z.string().min(1),
+  item_name: z.string().optional().default(''),
   description: z.string().optional().nullable(),
-  quantity: z.number().positive(),
-  unit_price: z.number().nonnegative(),
+  quantity: z.number().nonnegative().optional().default(0),
+  unit_price: z.number().nonnegative().optional().default(0),
   discount_amount: z.number().nonnegative().default(0),
   tax_rate: z.number().min(0).max(100).default(18),
 });
 
 const quotationSchema = z.object({
+  quotation_number: z.string().optional().nullable(),
   contact_id: z.string().optional().nullable(),
   lead_id: z.string().optional().nullable(),
   customer_id: z.string().optional().nullable(),
-  customer_name: z.string().min(1, 'Customer name is required'),
+  customer_name: z.string().optional().default(''),
   business_name: z.string().optional().nullable(),
   phone: z.string().optional().nullable(),
   email: z.string().optional().nullable(),
@@ -35,9 +36,10 @@ const quotationSchema = z.object({
   customer_gstin: z.string().optional().nullable(),
   customer_state: z.string().optional().nullable(),
   supplier_state: z.string().optional().nullable(),
-  quotation_date: z.string().min(1),
-  valid_until: z.string().min(1),
+  quotation_date: z.string().optional().default(''),
+  valid_until: z.string().optional().default(''),
   prepared_by: z.string().optional().nullable(),
+  from_details: z.string().optional().nullable(),
   currency: z.string().default('INR'),
   gst_mode: z.enum(['cgst_sgst', 'igst', 'none']).default('cgst_sgst'),
   overall_discount: z.number().nonnegative().default(0),
@@ -46,8 +48,35 @@ const quotationSchema = z.object({
   terms_and_conditions: z.string().optional().nullable(),
   notes: z.string().optional().nullable(),
   status: z.enum(['draft', 'sent']).default('draft'),
-  items: z.array(itemSchema).min(1, 'At least one quotation item is required'),
+  items: z.array(itemSchema).optional().default([]),
 });
+
+function amountToRupeesWords(amount: number): string {
+  const whole = Math.round(Math.max(0, Number(amount || 0)));
+  if (whole === 0) return 'Rupees Zero Only';
+  const ones = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten',
+    'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen'];
+  const tens = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
+  const twoDigits = (n: number): string => {
+    if (n < 20) return ones[n];
+    return `${tens[Math.floor(n / 10)]}${n % 10 ? ' ' + ones[n % 10] : ''}`.trim();
+  };
+  const threeDigits = (n: number): string => {
+    const h = Math.floor(n / 100);
+    const rem = n % 100;
+    return `${h ? ones[h] + ' Hundred' : ''}${h && rem ? ' ' : ''}${rem ? twoDigits(rem) : ''}`.trim();
+  };
+  const parts: string[] = [];
+  const crore = Math.floor(whole / 10000000);
+  const lakh = Math.floor((whole % 10000000) / 100000);
+  const thousand = Math.floor((whole % 100000) / 1000);
+  const rest = whole % 1000;
+  if (crore) parts.push(`${threeDigits(crore)} Crore`);
+  if (lakh) parts.push(`${twoDigits(lakh)} Lakh`);
+  if (thousand) parts.push(`${twoDigits(thousand)} Thousand`);
+  if (rest) parts.push(threeDigits(rest));
+  return `Rupees ${parts.join(' ')} Only`;
+}
 
 async function nextQuotationBaseNumber(userId: string): Promise<string> {
   const biz = await queryOne<{ quotation_prefix: string | null }>(
@@ -109,13 +138,17 @@ router.post('/', requireAuth, async (req: Request, res: Response) => {
     const d = parsed.data;
     const userId = req.user!.id;
 
-    const calc = calculateGstTotals(d.items, {
+    const cleanItems = (d.items || []).filter(
+      (it) => it.item_name.trim() || (it.description && it.description.trim()) || Number(it.quantity) > 0 || Number(it.unit_price) > 0
+    );
+
+    const calc = calculateGstTotals(cleanItems, {
       gstMode: d.gst_mode,
       overallDiscount: d.overall_discount,
       additionalCharges: d.additional_charges,
     });
 
-    const baseNumber = await nextQuotationBaseNumber(userId);
+    const baseNumber = d.quotation_number?.trim() || (await nextQuotationBaseNumber(userId));
     const id = uuidv4();
     const shareToken = `qt_${generateSecureToken(16)}`;
     const sentAt = d.status === 'sent' ? new Date().toISOString() : null;
@@ -124,11 +157,11 @@ router.post('/', requireAuth, async (req: Request, res: Response) => {
       `INSERT INTO quotations (
         id, user_id, quotation_number, base_number, version, contact_id, lead_id, customer_id,
         customer_name, business_name, phone, email, billing_address, customer_gstin,
-        customer_state, supplier_state, quotation_date, valid_until, prepared_by, currency,
+        customer_state, supplier_state, quotation_date, valid_until, prepared_by, from_details, currency,
         gst_mode, subtotal, item_discount_total, overall_discount, taxable_amount,
         cgst_amount, sgst_amount, igst_amount, additional_charges, grand_total,
         payment_terms, terms_and_conditions, notes, status, share_token, sent_at
-      ) VALUES (?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ) VALUES (?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         id,
         userId,
@@ -137,7 +170,7 @@ router.post('/', requireAuth, async (req: Request, res: Response) => {
         d.contact_id || null,
         d.lead_id || null,
         d.customer_id || null,
-        d.customer_name,
+        d.customer_name || '',
         d.business_name || null,
         d.phone || null,
         d.email || null,
@@ -145,9 +178,10 @@ router.post('/', requireAuth, async (req: Request, res: Response) => {
         d.customer_gstin || null,
         d.customer_state || null,
         d.supplier_state || null,
-        d.quotation_date,
-        d.valid_until,
-        d.prepared_by || req.user!.full_name,
+        d.quotation_date || '',
+        d.valid_until || '',
+        d.prepared_by || null,
+        d.from_details || null,
         d.currency,
         d.gst_mode,
         calc.subtotal,
@@ -159,7 +193,7 @@ router.post('/', requireAuth, async (req: Request, res: Response) => {
         calc.igstAmount,
         calc.additionalCharges,
         calc.grandTotal,
-        d.payment_terms || 'Net 15 Days',
+        d.payment_terms || '',
         d.terms_and_conditions || null,
         d.notes || null,
         d.status,
@@ -494,193 +528,259 @@ router.get('/:id/pdf', requireAuth, async (req: Request, res: Response) => {
   const items = await queryAll<Record<string, any>>(`SELECT * FROM quotation_items WHERE quotation_id = ? ORDER BY sort_order ASC`, [q.id]);
   const biz = await queryOne<Record<string, any>>(`SELECT * FROM business_profiles WHERE user_id = ?`, [userId]);
 
-  const doc = new PDFDocument({ margin: 40, size: 'A4' });
+  const doc = new PDFDocument({ margin: 36, size: 'A4', autoFirstPage: true });
   res.setHeader('Content-Type', 'application/pdf');
-  res.setHeader('Content-Disposition', `attachment; filename="${q.quotation_number}.pdf"`);
+  res.setHeader('Content-Disposition', `attachment; filename="${q.quotation_number || 'quotation'}.pdf"`);
   doc.pipe(res);
 
   const pageWidth = doc.page.width;
   const pageHeight = doc.page.height;
-  const left = 40;
-  const contentWidth = pageWidth - 80;
+  const left = 36;
+  const contentWidth = pageWidth - 72;
+  const bottomLimit = pageHeight - 72;
   const cur = q.currency || 'INR';
+  const curSym = cur === 'INR' ? '₹' : `${cur} `;
 
-  const drawWatermark = () => {
+  const fmtMoney = (val: unknown) =>
+    `${curSym}${Number(val || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+  const drawWatermarkAndFooter = () => {
     doc.save();
-    doc.fillColor('#1d4ed8').opacity(0.06);
-    doc.font('Helvetica-Bold').fontSize(64);
-    doc.translate(pageWidth / 2, pageHeight / 2);
-    doc.rotate(-35);
-    doc.text('LinkWell', -160, -32, { width: 320, align: 'center' });
+    doc.fillColor('#2563eb').opacity(0.11);
+    doc.font('Helvetica-Bold').fontSize(38);
+    doc.text('Generated by LinkWell', left, pageHeight * 0.52, {
+      width: contentWidth,
+      align: 'center',
+    });
+    doc.font('Helvetica-Bold').fontSize(20);
+    doc.text('from Techkey Monk', left, pageHeight * 0.52 + 44, {
+      width: contentWidth,
+      align: 'center',
+    });
     doc.restore();
+
+    doc.save();
     doc.opacity(1);
+    doc.moveTo(left, pageHeight - 54).lineTo(pageWidth - left, pageHeight - 54).strokeColor('#e2e8f0').lineWidth(0.75).stroke();
+    doc.font('Helvetica-Bold').fontSize(8.5).fillColor('#1d4ed8').text(
+      'Generated by LinkWell from Techkey Monk',
+      left,
+      pageHeight - 42,
+      { width: contentWidth, align: 'center', lineBreak: false }
+    );
+    doc.restore();
   };
 
-  drawWatermark();
-  doc.on('pageAdded', drawWatermark);
+  drawWatermarkAndFooter();
+  doc.on('pageAdded', drawWatermarkAndFooter);
 
-  // Top Accent Bar
-  doc.rect(0, 0, pageWidth, 8).fill('#1d4ed8');
-  doc.rect(0, 8, pageWidth, 3).fill('#dc2626');
+  // Header: QUOTATION on left, 3-cell rounded box on right
+  const headerY = 40;
+  doc.font('Helvetica-Bold').fontSize(22).fillColor('#1d4ed8').text('QUOTATION', left, headerY + 6, {
+    width: 220,
+    characterSpacing: 1.5,
+  });
 
-  // Header Section
-  const headerY = 28;
-  doc.font('Helvetica-Bold').fontSize(18).fillColor('#0f172a').text(biz?.business_name || req.user!.full_name, left, headerY, { width: 300 });
-  let leftInfoY = doc.y + 3;
-  doc.font('Helvetica').fontSize(9).fillColor('#475569');
-  if (biz?.address) {
-    doc.text(biz.address, left, leftInfoY, { width: 280 });
-    leftInfoY = doc.y + 2;
-  }
-  const contactParts = [biz?.business_phone, biz?.business_email || req.user!.email].filter(Boolean);
-  if (contactParts.length > 0) {
-    doc.text(contactParts.join('  •  '), left, leftInfoY, { width: 280 });
-    leftInfoY = doc.y + 2;
-  }
-  if (biz?.gstin) {
-    doc.font('Helvetica-Bold').text(`GSTIN: ${biz.gstin}`, left, leftInfoY, { width: 280 });
-    leftInfoY = doc.y + 2;
-  }
+  const metaBoxW = 264;
+  const metaBoxX = pageWidth - left - metaBoxW;
+  const metaBoxH = 44;
+  doc.roundedRect(metaBoxX, headerY, metaBoxW, metaBoxH, 6).strokeColor('#e2e8f0').lineWidth(1).stroke();
+  const cellW = metaBoxW / 3;
+  doc.moveTo(metaBoxX + cellW, headerY + 6).lineTo(metaBoxX + cellW, headerY + metaBoxH - 6).strokeColor('#e2e8f0').lineWidth(0.75).stroke();
+  doc.moveTo(metaBoxX + cellW * 2, headerY + 6).lineTo(metaBoxX + cellW * 2, headerY + metaBoxH - 6).strokeColor('#e2e8f0').lineWidth(0.75).stroke();
 
-  // Right Quotation Badge & Number
-  doc.roundedRect(pageWidth - 210, headerY, 170, 56, 6).fill('#eff6ff').stroke('#bfdbfe');
-  doc.font('Helvetica-Bold').fontSize(14).fillColor('#1d4ed8').text('QUOTATION', pageWidth - 200, headerY + 8, { width: 150, align: 'right' });
-  doc.font('Helvetica-Bold').fontSize(10).fillColor('#0f172a').text(String(q.quotation_number), pageWidth - 200, headerY + 27, { width: 150, align: 'right' });
-  doc.font('Helvetica').fontSize(8.5).fillColor('#475569').text(`Status: ${String(q.status || 'draft').toUpperCase()}`, pageWidth - 200, headerY + 41, { width: 150, align: 'right' });
-
-  const dividerY = Math.max(leftInfoY, headerY + 66) + 10;
-  doc.moveTo(left, dividerY).lineTo(pageWidth - 40, dividerY).strokeColor('#e2e8f0').lineWidth(1).stroke();
-
-  // Two-column Bill To & Quote Meta Cards
-  const cardsY = dividerY + 12;
-  const colW = (contentWidth - 14) / 2;
-
-  doc.roundedRect(left, cardsY, colW, 86, 6).fill('#f8fafc').stroke('#e2e8f0');
-  doc.font('Helvetica-Bold').fontSize(8.5).fillColor('#1d4ed8').text('BILL TO', left + 12, cardsY + 10);
-  doc.font('Helvetica-Bold').fontSize(10.5).fillColor('#0f172a').text(q.customer_name || '-', left + 12, cardsY + 24, { width: colW - 24 });
-  let billY = doc.y + 2;
-  doc.font('Helvetica').fontSize(8.5).fillColor('#475569');
-  if (q.business_name) {
-    doc.text(q.business_name, left + 12, billY, { width: colW - 24 });
-    billY = doc.y + 1;
-  }
-  if (q.billing_address) {
-    doc.text(q.billing_address, left + 12, billY, { width: colW - 24 });
-    billY = doc.y + 1;
-  }
-  if (q.customer_gstin) {
-    doc.text(`GSTIN: ${q.customer_gstin}`, left + 12, billY, { width: colW - 24 });
-  }
-
-  const metaX = left + colW + 14;
-  doc.roundedRect(metaX, cardsY, colW, 86, 6).fill('#f8fafc').stroke('#e2e8f0');
-  doc.font('Helvetica-Bold').fontSize(8.5).fillColor('#1d4ed8').text('QUOTATION DETAILS', metaX + 12, cardsY + 10);
-  const metaRows = [
-    ['Quotation Date', String(q.quotation_date || '-')],
-    ['Valid Until', String(q.valid_until || '-')],
-    ['Payment Terms', String(q.payment_terms || 'Net 15 Days')],
-    ['Currency / Tax', `${cur} • ${String(q.gst_mode || 'cgst_sgst').toUpperCase()}`],
+  const metaCols = [
+    { label: 'Quotation No.', value: q.quotation_number ? String(q.quotation_number) : '—' },
+    { label: 'Issued Date', value: q.quotation_date ? String(q.quotation_date) : '—' },
+    { label: 'Valid Date', value: q.valid_until ? String(q.valid_until) : '—' },
   ];
-  let mY = cardsY + 25;
-  for (const [k, v] of metaRows) {
-    doc.font('Helvetica').fontSize(8.5).fillColor('#64748b').text(k, metaX + 12, mY, { width: 95 });
-    doc.font('Helvetica-Bold').fontSize(8.5).fillColor('#0f172a').text(v, metaX + 105, mY, { width: colW - 117, align: 'right' });
-    mY += 14;
-  }
+  metaCols.forEach((mc, i) => {
+    const cx = metaBoxX + i * cellW + 10;
+    doc.font('Helvetica').fontSize(7.5).fillColor('#64748b').text(mc.label, cx, headerY + 8, { width: cellW - 16, lineBreak: false });
+    doc.font('Helvetica-Bold').fontSize(9).fillColor('#0f172a').text(mc.value, cx, headerY + 21, { width: cellW - 16, ellipsis: true, lineBreak: false });
+  });
 
-  // Line Items Table
-  let tableY = cardsY + 102;
+  // FROM and BILL TO columns
+  let curY = headerY + 64;
+  const colGap = 24;
+  const colW = (contentWidth - colGap) / 2;
+  const rightColX = left + colW + colGap;
+
+  doc.font('Helvetica-Bold').fontSize(8.5).fillColor('#1d4ed8').text('FROM', left, curY, { width: colW });
+  doc.font('Helvetica-Bold').fontSize(8.5).fillColor('#1d4ed8').text('BILL TO', rightColX, curY, { width: colW });
+  curY += 14;
+  doc.moveTo(left, curY).lineTo(left + colW, curY).strokeColor('#1d4ed8').lineWidth(1.5).stroke();
+  doc.moveTo(rightColX, curY).lineTo(rightColX + colW, curY).strokeColor('#1d4ed8').lineWidth(1.5).stroke();
+  curY += 8;
+
+  const fromLines: string[] = [];
+  if (q.from_details && String(q.from_details).trim()) {
+    fromLines.push(String(q.from_details).trim());
+  } else {
+    if (biz?.business_name || q.prepared_by) fromLines.push(String(biz?.business_name || q.prepared_by));
+    if (biz?.address) fromLines.push(String(biz.address));
+    const bizContact = [biz?.business_phone, biz?.business_email].filter(Boolean).join(' • ');
+    if (bizContact) fromLines.push(bizContact);
+    if (biz?.gstin) fromLines.push(`GSTIN: ${biz.gstin}`);
+  }
+  const billToLines: string[] = [];
+  if (q.customer_name) billToLines.push(String(q.customer_name));
+  if (q.business_name) billToLines.push(String(q.business_name));
+  if (q.billing_address) billToLines.push(String(q.billing_address));
+  const custContact = [q.phone, q.email].filter(Boolean).join(' • ');
+  if (custContact) billToLines.push(custContact);
+  if (q.customer_gstin) billToLines.push(`GSTIN: ${q.customer_gstin}`);
+
+  const fromText = fromLines.join('\n');
+  const billToText = billToLines.join('\n');
+
+  doc.font('Helvetica').fontSize(9).fillColor('#334155');
+  const fromH = fromText ? doc.heightOfString(fromText, { width: colW }) : 12;
+  const billH = billToText ? doc.heightOfString(billToText, { width: colW }) : 12;
+
+  if (fromText) doc.text(fromText, left, curY, { width: colW });
+  if (billToText) doc.text(billToText, rightColX, curY, { width: colW });
+  curY += Math.max(fromH, billH) + 18;
+
+  // Line Items
+  const ensureSpace = (needed: number) => {
+    if (curY + needed > bottomLimit) {
+      doc.addPage();
+      curY = 42;
+      return true;
+    }
+    return false;
+  };
+
+  ensureSpace(60);
+  doc.font('Helvetica-Bold').fontSize(11).fillColor('#0f172a').text('Line Items', left, curY);
+  curY += 18;
+
   const cols = {
-    no: { x: left, w: 26 },
-    item: { x: left + 26, w: 204 },
-    qty: { x: left + 230, w: 42 },
-    rate: { x: left + 272, w: 68 },
-    disc: { x: left + 340, w: 52 },
-    tax: { x: left + 392, w: 58 },
-    total: { x: left + 450, w: 65 },
+    no: { x: left + 4, w: 24 },
+    svc: { x: left + 30, w: 155 },
+    deliv: { x: left + 190, w: 195 },
+    qty: { x: left + 390, w: 45 },
+    amt: { x: left + 440, w: contentWidth - 444 },
   };
 
   const drawTableHeader = (y: number) => {
-    doc.rect(left, y, contentWidth, 24).fill('#1e3a8a');
-    doc.font('Helvetica-Bold').fontSize(8.5).fillColor('#ffffff');
-    doc.text('#', cols.no.x + 6, y + 7, { width: cols.no.w - 6 });
-    doc.text('ITEM & DESCRIPTION', cols.item.x + 4, y + 7, { width: cols.item.w - 8 });
-    doc.text('QTY', cols.qty.x, y + 7, { width: cols.qty.w - 4, align: 'right' });
-    doc.text('RATE', cols.rate.x, y + 7, { width: cols.rate.w - 4, align: 'right' });
-    doc.text('DISC', cols.disc.x, y + 7, { width: cols.disc.w - 4, align: 'right' });
-    doc.text('TAX', cols.tax.x, y + 7, { width: cols.tax.w - 4, align: 'right' });
-    doc.text('TOTAL', cols.total.x, y + 7, { width: cols.total.w - 6, align: 'right' });
+    doc.rect(left, y, contentWidth, 24).fill('#f8fafc');
+    doc.moveTo(left, y + 24).lineTo(left + contentWidth, y + 24).strokeColor('#1d4ed8').lineWidth(1.5).stroke();
+    doc.font('Helvetica-Bold').fontSize(8.5).fillColor('#1e3a8a');
+    doc.text('#', cols.no.x, y + 7, { width: cols.no.w });
+    doc.text('Services', cols.svc.x, y + 7, { width: cols.svc.w });
+    doc.text('Deliverables', cols.deliv.x, y + 7, { width: cols.deliv.w });
+    doc.text('Qty', cols.qty.x, y + 7, { width: cols.qty.w, align: 'right' });
+    doc.text('Amount', cols.amt.x, y + 7, { width: cols.amt.w, align: 'right' });
   };
 
-  drawTableHeader(tableY);
-  tableY += 24;
+  drawTableHeader(curY);
+  curY += 26;
 
   items.forEach((it, idx) => {
-    if (tableY > pageHeight - 170) {
-      doc.addPage();
-      tableY = 40;
-      drawTableHeader(tableY);
-      tableY += 24;
-    }
-    const rowH = it.description ? 30 : 22;
-    if (idx % 2 === 1) {
-      doc.rect(left, tableY, contentWidth, rowH).fill('#f8fafc');
-    }
-    doc.rect(left, tableY, contentWidth, rowH).strokeColor('#e2e8f0').lineWidth(0.5).stroke();
+    const svcText = String(it.item_name || '—');
+    const delivText = String(it.description || '—');
+    doc.font('Helvetica-Bold').fontSize(8.5);
+    const svcH = doc.heightOfString(svcText, { width: cols.svc.w - 4 });
+    doc.font('Helvetica').fontSize(8.5);
+    const delivH = doc.heightOfString(delivText, { width: cols.deliv.w - 4 });
+    const rowH = Math.max(24, Math.max(svcH, delivH) + 12);
 
-    doc.font('Helvetica').fontSize(8.5).fillColor('#475569').text(String(idx + 1), cols.no.x + 6, tableY + 6, { width: cols.no.w - 6 });
-    doc.font('Helvetica-Bold').fontSize(8.5).fillColor('#0f172a').text(String(it.item_name || ''), cols.item.x + 4, tableY + 6, { width: cols.item.w - 8 });
-    if (it.description) {
-      doc.font('Helvetica').fontSize(7.5).fillColor('#64748b').text(String(it.description), cols.item.x + 4, tableY + 17, { width: cols.item.w - 8 });
+    if (ensureSpace(rowH)) {
+      drawTableHeader(curY);
+      curY += 26;
     }
-    doc.font('Helvetica').fontSize(8.5).fillColor('#0f172a');
-    doc.text(String(it.quantity ?? 1), cols.qty.x, tableY + 6, { width: cols.qty.w - 4, align: 'right' });
-    doc.text(`${Number(it.unit_price || 0).toLocaleString()}`, cols.rate.x, tableY + 6, { width: cols.rate.w - 4, align: 'right' });
-    doc.text(`${Number(it.discount_amount || 0).toLocaleString()}`, cols.disc.x, tableY + 6, { width: cols.disc.w - 4, align: 'right' });
-    doc.text(`${it.tax_rate || 0}%`, cols.tax.x, tableY + 6, { width: cols.tax.w - 4, align: 'right' });
-    doc.font('Helvetica-Bold').text(`${Number(it.line_total || 0).toLocaleString()}`, cols.total.x, tableY + 6, { width: cols.total.w - 6, align: 'right' });
-    tableY += rowH;
+
+    doc.font('Helvetica').fontSize(8.5).fillColor('#475569').text(String(idx + 1), cols.no.x, curY + 6, { width: cols.no.w });
+    doc.font('Helvetica-Bold').fontSize(8.5).fillColor('#0f172a').text(svcText, cols.svc.x, curY + 6, { width: cols.svc.w - 4 });
+    doc.font('Helvetica').fontSize(8.5).fillColor('#475569').text(delivText, cols.deliv.x, curY + 6, { width: cols.deliv.w - 4 });
+    doc.font('Helvetica').fontSize(8.5).fillColor('#0f172a').text(String(it.quantity ?? 0), cols.qty.x, curY + 6, { width: cols.qty.w, align: 'right' });
+    doc.font('Helvetica-Bold').fontSize(8.5).fillColor('#0f172a').text(fmtMoney(it.line_total ?? 0), cols.amt.x, curY + 6, { width: cols.amt.w, align: 'right' });
+
+    doc.moveTo(left, curY + rowH).lineTo(left + contentWidth, curY + rowH).strokeColor('#f1f5f9').lineWidth(0.75).stroke();
+    curY += rowH;
   });
 
-  // Summary Totals Box (Right) + Terms (Left)
-  let summaryY = tableY + 16;
-  if (summaryY > pageHeight - 160) {
-    doc.addPage();
-    summaryY = 40;
-  }
+  curY += 16;
 
-  const sumBoxW = 215;
-  const sumBoxX = pageWidth - 40 - sumBoxW;
-  const totalLines: Array<[string, string, boolean?]> = [
-    ['Subtotal', `${cur} ${Number(q.subtotal || 0).toLocaleString()}`],
-    ['Taxable Amount', `${cur} ${Number(q.taxable_amount || 0).toLocaleString()}`],
+  // SUMMARY (Right-aligned)
+  const sumW = 225;
+  const sumX = pageWidth - left - sumW;
+  const totalTax = Number(q.cgst_amount || 0) + Number(q.sgst_amount || 0) + Number(q.igst_amount || 0);
+  const totalDisc = Number(q.item_discount_total || 0) + Number(q.overall_discount || 0);
+  const avgTaxPct = Number(q.taxable_amount || 0) > 0 ? Math.round((totalTax / Number(q.taxable_amount)) * 100) : 0;
+  const halfPct = avgTaxPct / 2;
+
+  const summaryRows: Array<[string, string]> = [
+    ['Subtotal', fmtMoney(q.subtotal)],
+    ...(q.gst_mode === 'igst'
+      ? [[`IGST (${avgTaxPct}%)`, fmtMoney(q.igst_amount)] as [string, string]]
+      : [
+          [`CGST (${halfPct}%)`, fmtMoney(q.cgst_amount)] as [string, string],
+          [`SGST (${halfPct}%)`, fmtMoney(q.sgst_amount)] as [string, string],
+        ]),
+    [`Total GST (${avgTaxPct}%)`, fmtMoney(totalTax)],
+    ['Discount', `- ${fmtMoney(totalDisc)}`],
   ];
-  if (Number(q.cgst_amount) > 0) totalLines.push(['CGST', `${cur} ${Number(q.cgst_amount).toLocaleString()}`]);
-  if (Number(q.sgst_amount) > 0) totalLines.push(['SGST', `${cur} ${Number(q.sgst_amount).toLocaleString()}`]);
-  if (Number(q.igst_amount) > 0) totalLines.push(['IGST', `${cur} ${Number(q.igst_amount).toLocaleString()}`]);
-  if (Number(q.additional_charges) > 0) totalLines.push(['Additional Charges', `${cur} ${Number(q.additional_charges).toLocaleString()}`]);
-
-  const boxH = totalLines.length * 16 + 38;
-  doc.roundedRect(sumBoxX, summaryY, sumBoxW, boxH, 6).fill('#f8fafc').stroke('#cbd5e1');
-
-  let lineY = summaryY + 10;
-  for (const [label, val] of totalLines) {
-    doc.font('Helvetica').fontSize(8.5).fillColor('#475569').text(label, sumBoxX + 12, lineY, { width: 100 });
-    doc.font('Helvetica-Bold').fontSize(8.5).fillColor('#0f172a').text(val, sumBoxX + 112, lineY, { width: sumBoxW - 124, align: 'right' });
-    lineY += 16;
+  if (Number(q.additional_charges || 0) > 0) {
+    summaryRows.push(['Additional Charges', fmtMoney(q.additional_charges)]);
   }
 
-  doc.rect(sumBoxX, summaryY + boxH - 28, sumBoxW, 28).fill('#1d4ed8');
-  doc.font('Helvetica-Bold').fontSize(10).fillColor('#ffffff').text('GRAND TOTAL', sumBoxX + 12, summaryY + boxH - 19, { width: 95 });
-  doc.font('Helvetica-Bold').fontSize(11).fillColor('#ffffff').text(`${cur} ${Number(q.grand_total || 0).toLocaleString()}`, sumBoxX + 105, summaryY + boxH - 20, { width: sumBoxW - 117, align: 'right' });
+  const summaryHeight = 18 + summaryRows.length * 22 + 38 + 20;
+  ensureSpace(summaryHeight);
 
-  if (q.terms_and_conditions) {
-    doc.font('Helvetica-Bold').fontSize(9).fillColor('#0f172a').text('Terms & Conditions', left, summaryY, { width: 270 });
-    doc.font('Helvetica').fontSize(8).fillColor('#475569').text(String(q.terms_and_conditions), left, summaryY + 14, { width: 270 });
+  doc.font('Helvetica-Bold').fontSize(8.5).fillColor('#1d4ed8').text('SUMMARY', sumX, curY, { width: sumW });
+  curY += 16;
+
+  for (const [label, val] of summaryRows) {
+    doc.font('Helvetica').fontSize(9).fillColor('#475569').text(label, sumX, curY, { width: 120 });
+    doc.font('Helvetica').fontSize(9).fillColor('#0f172a').text(val, sumX + 120, curY, { width: sumW - 120, align: 'right' });
+    doc.moveTo(sumX, curY + 16).lineTo(sumX + sumW, curY + 16).strokeColor('#f1f5f9').lineWidth(0.75).stroke();
+    curY += 22;
   }
 
-  // Footer
-  doc.font('Helvetica').fontSize(8).fillColor('#94a3b8').text('Generated with LinkWell CRM', left, pageHeight - 36, { width: contentWidth, align: 'center' });
+  curY += 4;
+  doc.roundedRect(sumX, curY, sumW, 30, 6).fill('#1d4ed8');
+  doc.font('Helvetica-Bold').fontSize(10).fillColor('#ffffff').text('Total Price', sumX + 12, curY + 9, { width: 100 });
+  doc.font('Helvetica-Bold').fontSize(10.5).fillColor('#ffffff').text(fmtMoney(q.grand_total), sumX + 112, curY + 9, { width: sumW - 124, align: 'right' });
+  curY += 38;
+
+  doc.font('Helvetica').fontSize(8).fillColor('#64748b').text(amountToRupeesWords(Number(q.grand_total || 0)), sumX, curY, {
+    width: sumW,
+    align: 'right',
+  });
+  curY += 26;
+
+  // TERMS & CONDITIONS
+  const termsText = q.terms_and_conditions && String(q.terms_and_conditions).trim()
+    ? String(q.terms_and_conditions).trim()
+    : 'No terms added';
+  doc.font('Helvetica').fontSize(9);
+  const termsH = doc.heightOfString(termsText, { width: contentWidth });
+  ensureSpace(termsH + 40);
+
+  doc.font('Helvetica-Bold').fontSize(8.5).fillColor('#1d4ed8').text('TERMS & CONDITIONS', left, curY);
+  curY += 14;
+  doc.moveTo(left, curY).lineTo(left + contentWidth, curY).strokeColor('#1d4ed8').lineWidth(1.5).stroke();
+  curY += 8;
+
+  if (q.terms_and_conditions && String(q.terms_and_conditions).trim()) {
+    doc.font('Helvetica').fontSize(9).fillColor('#334155').text(termsText, left, curY, { width: contentWidth });
+  } else {
+    doc.font('Helvetica-Oblique').fontSize(9).fillColor('#64748b').text('No terms added', left, curY, { width: contentWidth });
+  }
+  curY += termsH + 34;
+
+  // Signatures
+  ensureSpace(45);
+  const sigW = 160;
+  const sigRightX = pageWidth - left - sigW;
+  doc.moveTo(left, curY).lineTo(left + sigW, curY).strokeColor('#334155').lineWidth(0.75).stroke();
+  doc.moveTo(sigRightX, curY).lineTo(sigRightX + sigW, curY).strokeColor('#334155').lineWidth(0.75).stroke();
+  curY += 6;
+  doc.font('Helvetica').fontSize(8.5).fillColor('#64748b').text('Client acceptance', left, curY, { width: sigW, align: 'center' });
+  doc.font('Helvetica').fontSize(8.5).fillColor('#64748b').text('Authorised signatory', sigRightX, curY, { width: sigW, align: 'center' });
 
   doc.end();
 });

@@ -1,15 +1,28 @@
-import { FormEvent, useState } from 'react';
+import { FormEvent, useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CalendarDays, Clock, Download, MapPin, Plus, Send, Trash2, UserPlus, Users, X } from 'lucide-react';
+import { CalendarDays, Check, Clock, Download, MapPin, Plus, Send, Trash2, UserPlus, Users, X } from 'lucide-react';
 import { api } from '../lib/api';
 
 export function EventsPage() {
+  const [searchParams, setSearchParams] = useSearchParams();
   const queryClient = useQueryClient();
-  const [showModal, setShowModal] = useState(false);
+  const [activeTab, setActiveTab] = useState<'events' | 'invites'>(
+    searchParams.get('tab') === 'invites' ? 'invites' : 'events'
+  );
+  const [showModal, setShowModal] = useState(searchParams.get('create') === '1');
   const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
   const [inviteOpen, setInviteOpen] = useState(false);
   const [selectedConnIds, setSelectedConnIds] = useState<string[]>([]);
+  const [createInviteIds, setCreateInviteIds] = useState<string[]>([]);
   const [toastMsg, setToastMsg] = useState('');
+
+  useEffect(() => {
+    if (searchParams.get('create') === '1') {
+      setShowModal(true);
+      setActiveTab('events');
+    }
+  }, [searchParams]);
   const [form, setForm] = useState({
     name: '',
     event_type: 'Conference',
@@ -37,13 +50,47 @@ export function EventsPage() {
     queryFn: () => api<{ connections: any[] }>('/network'),
   });
 
+  const { data: receivedInvitesData } = useQuery({
+    queryKey: ['event-invites-received'],
+    queryFn: () => api<{ invites: any[] }>('/events/invites/received'),
+  });
+
+  const { data: sentInvitesData } = useQuery({
+    queryKey: ['event-invites-sent'],
+    queryFn: () => api<{ invites: any[] }>('/events/invites/sent'),
+  });
+
   const createMut = useMutation({
-    mutationFn: (payload: any) => api('/events', { method: 'POST', body: JSON.stringify(payload) }),
+    mutationFn: async (payload: any) => {
+      const res = await api<{ event: any }>('/events', { method: 'POST', body: JSON.stringify(payload) });
+      if (res?.event?.id && createInviteIds.length > 0) {
+        await api(`/events/${res.event.id}/invite`, {
+          method: 'POST',
+          body: JSON.stringify({ recipientIds: createInviteIds }),
+        });
+      }
+      return res;
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['events'] });
       queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+      queryClient.invalidateQueries({ queryKey: ['event-invites-sent'] });
       setShowModal(false);
+      if (searchParams.get('create')) setSearchParams({}, { replace: true });
+      setToastMsg(createInviteIds.length > 0 ? 'Event created & invites sent!' : 'Event created!');
+      window.setTimeout(() => setToastMsg(''), 3500);
+      setCreateInviteIds([]);
       setForm({ name: '', event_type: 'Conference', event_date: new Date().toISOString().slice(0, 10), event_time: '10:00', location: '', organizer: '', description: '', notes: '' });
+    },
+  });
+
+  const respondInviteMut = useMutation({
+    mutationFn: ({ inviteId, decision }: { inviteId: string; decision: 'accepted' | 'declined' }) =>
+      api(`/events/invites/${inviteId}/respond`, { method: 'POST', body: JSON.stringify({ decision }) }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['event-invites-received'] });
+      queryClient.invalidateQueries({ queryKey: ['event-invites-sent'] });
+      queryClient.invalidateQueries({ queryKey: ['events'] });
     },
   });
 
@@ -78,20 +125,54 @@ export function EventsPage() {
 
   const events = data?.events || [];
   const connections = netData?.connections || [];
+  const receivedInvites = receivedInvitesData?.invites || [];
+  const sentInvites = sentInvitesData?.invites || [];
+  const pendingInvitesCount = receivedInvites.filter((i: any) => i.status === 'pending').length;
 
   const toggleConn = (uid: string) => {
     setSelectedConnIds((prev) => (prev.includes(uid) ? prev.filter((id) => id !== uid) : [...prev, uid]));
   };
 
+  const toggleCreateInvite = (uid: string) => {
+    setCreateInviteIds((prev) => (prev.includes(uid) ? prev.filter((id) => id !== uid) : [...prev, uid]));
+  };
+
   return (
     <div className="space-y-5">
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold text-slate-900">Networking Events</h1>
-          <p className="text-sm text-slate-500">Organize conferences, meetups, invite connections & track event ROI</p>
+          <p className="text-sm text-slate-500">Create events, invite connections & manage event invites</p>
         </div>
-        <button type="button" onClick={() => setShowModal(true)} className="btn-primary px-4 py-2.5 text-xs inline-flex items-center gap-1.5 cursor-pointer shrink-0">
+        <button type="button" onClick={() => setShowModal(true)} className="btn-primary px-4 py-2.5 text-xs inline-flex items-center gap-1.5 cursor-pointer shrink-0 self-start sm:self-auto">
           <Plus className="h-4 w-4" /> Create Event
+        </button>
+      </div>
+
+      {/* Events / Event Invites Switcher */}
+      <div className="flex flex-wrap gap-2">
+        <button
+          type="button"
+          onClick={() => setActiveTab('events')}
+          className={`px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer transition ${
+            activeTab === 'events' ? 'bg-blue-700 text-white' : 'bg-white border border-slate-200 text-slate-700'
+          }`}
+        >
+          My Events ({events.length})
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab('invites')}
+          className={`px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer transition inline-flex items-center gap-1.5 ${
+            activeTab === 'invites' ? 'bg-blue-700 text-white' : 'bg-white border border-slate-200 text-slate-700'
+          }`}
+        >
+          Event Invites
+          {pendingInvitesCount > 0 && (
+            <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${activeTab === 'invites' ? 'bg-white text-blue-700' : 'bg-red-600 text-white'}`}>
+              {pendingInvitesCount}
+            </span>
+          )}
         </button>
       </div>
 
@@ -101,6 +182,81 @@ export function EventsPage() {
         </div>
       )}
 
+      {activeTab === 'invites' ? (
+        <div className="grid lg:grid-cols-2 gap-5">
+          <div className="card p-5 space-y-3">
+            <h2 className="font-bold text-base text-slate-900">Received Invites ({receivedInvites.length})</h2>
+            {receivedInvites.length === 0 ? (
+              <p className="text-xs text-slate-500 py-6 text-center">No event invites received yet.</p>
+            ) : (
+              <div className="space-y-3">
+                {receivedInvites.map((inv: any) => (
+                  <div key={inv.id} className="p-3.5 rounded-xl border border-slate-200 bg-slate-50/50 space-y-2">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="font-bold text-sm text-slate-900 truncate">{inv.event_name}</p>
+                        <p className="text-xs text-slate-600">
+                          Invited by <span className="font-semibold">{inv.sender_name || inv.sender_username}</span>
+                        </p>
+                        <p className="text-[11px] text-slate-500 mt-0.5">
+                          {inv.event_date} {inv.event_time ? `• ${inv.event_time}` : ''} {inv.location ? `• ${inv.location}` : ''}
+                        </p>
+                      </div>
+                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase shrink-0 ${
+                        inv.status === 'accepted' ? 'bg-emerald-100 text-emerald-800' : inv.status === 'declined' ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-800'
+                      }`}>
+                        {inv.status}
+                      </span>
+                    </div>
+                    {inv.status === 'pending' && (
+                      <div className="flex items-center gap-2 pt-1">
+                        <button
+                          type="button"
+                          onClick={() => respondInviteMut.mutate({ inviteId: inv.id, decision: 'accepted' })}
+                          className="btn-primary px-3 py-1.5 text-xs inline-flex items-center gap-1 cursor-pointer"
+                        >
+                          <Check className="h-3.5 w-3.5" /> Accept
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => respondInviteMut.mutate({ inviteId: inv.id, decision: 'declined' })}
+                          className="px-3 py-1.5 rounded-xl border border-red-200 text-red-600 hover:bg-red-50 text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
+                        >
+                          <X className="h-3.5 w-3.5" /> Decline
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="card p-5 space-y-3">
+            <h2 className="font-bold text-base text-slate-900">Sent Invites ({sentInvites.length})</h2>
+            {sentInvites.length === 0 ? (
+              <p className="text-xs text-slate-500 py-6 text-center">No event invites sent yet. Select an event or create one to invite connections.</p>
+            ) : (
+              <div className="space-y-3">
+                {sentInvites.map((inv: any) => (
+                  <div key={inv.id} className="p-3.5 rounded-xl border border-slate-200 bg-slate-50/50 flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="font-bold text-sm text-slate-900 truncate">{inv.event_name}</p>
+                      <p className="text-xs text-slate-600 truncate">To: {inv.recipient_name || inv.recipient_username}</p>
+                      <p className="text-[11px] text-slate-500">{inv.event_date}</p>
+                    </div>
+                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase shrink-0 ${
+                      inv.status === 'accepted' ? 'bg-emerald-100 text-emerald-800' : inv.status === 'declined' ? 'bg-red-100 text-red-700' : 'bg-blue-100 text-blue-800'
+                    }`}>
+                      {inv.status}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      ) : (
       <div className="grid lg:grid-cols-3 gap-5">
         <div className="lg:col-span-2 grid sm:grid-cols-2 gap-4">
           {events.length === 0 ? (
@@ -209,10 +365,11 @@ export function EventsPage() {
           )}
         </div>
       </div>
+      )}
 
       {showModal && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
-          <div className="w-full max-w-lg bg-white rounded-2xl p-6 space-y-4">
+        <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4 overflow-y-auto">
+          <div className="w-full max-w-lg bg-white rounded-2xl p-5 sm:p-6 max-h-[90vh] overflow-y-auto space-y-4">
             <div className="flex items-center justify-between pb-2 border-b border-slate-100">
               <h2 className="font-bold text-lg">Create Networking Event</h2>
               <button type="button" onClick={() => setShowModal(false)} className="p-1.5 rounded-lg bg-slate-100"><X className="h-4 w-4" /></button>
@@ -256,9 +413,38 @@ export function EventsPage() {
                 <label className="block text-xs font-semibold mb-1">Description</label>
                 <textarea rows={2} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} className="input-field" />
               </div>
+              {connections.length > 0 && (
+                <div>
+                  <label className="block text-xs font-semibold mb-1">Invite Connections (Optional)</label>
+                  <div className="max-h-32 overflow-y-auto space-y-1.5 border border-slate-200 rounded-xl p-2 bg-slate-50/50">
+                    {connections.map((c: any) => {
+                      const uid = c.connected_user_id;
+                      const checked = createInviteIds.includes(uid);
+                      return (
+                        <label key={uid} className="flex items-center gap-2.5 p-1.5 rounded-lg hover:bg-white cursor-pointer text-xs">
+                          <input type="checkbox" checked={checked} onChange={() => toggleCreateInvite(uid)} className="h-3.5 w-3.5 accent-blue-700" />
+                          <span className="font-semibold text-slate-800 truncate">{c.full_name}</span>
+                          {c.username && <span className="text-slate-500 truncate">@{c.username}</span>}
+                        </label>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
               <div className="flex justify-end gap-2 pt-2">
-                <button type="button" onClick={() => setShowModal(false)} className="px-4 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold">Cancel</button>
-                <button type="submit" disabled={createMut.isPending} className="btn-primary px-6 py-2.5 text-sm cursor-pointer">Save Event</button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowModal(false);
+                    if (searchParams.get('create')) setSearchParams({}, { replace: true });
+                  }}
+                  className="px-4 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button type="submit" disabled={createMut.isPending} className="btn-primary px-6 py-2.5 text-sm cursor-pointer">
+                  {createMut.isPending ? 'Saving...' : createInviteIds.length > 0 ? `Create & Invite (${createInviteIds.length})` : 'Save Event'}
+                </button>
               </div>
             </form>
           </div>

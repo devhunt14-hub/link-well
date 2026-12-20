@@ -15,6 +15,7 @@ import {
   QrCode,
   Plus,
   BellRing,
+  CalendarPlus,
 } from 'lucide-react';
 import { api } from '../lib/api';
 import { useAuthStore } from '../store/authStore';
@@ -40,11 +41,12 @@ export function DashboardPage() {
     { label: 'Quotations', value: stats.totalQuotations ?? 0, icon: FileText, to: '/quotations' },
     { label: 'Accepted Quotes', value: stats.acceptedQuotations ?? 0, icon: CheckCircle2, to: '/quotations' },
     { label: 'Invoices', value: stats.totalInvoices ?? 0, icon: Receipt, to: '/invoices' },
-    { label: 'Events', value: stats.totalEvents ?? 0, icon: CalendarDays, to: '/network' },
+    { label: 'Events', value: stats.totalEvents ?? 0, icon: CalendarDays, to: '/events' },
   ];
 
   const storyActions = [
     { label: 'Add Contact', to: '/contacts?add=1', icon: UserPlus, accent: true },
+    { label: 'Create Event', to: '/events?create=1', icon: CalendarPlus },
     { label: 'Scan QR', to: '/qr-scanner', icon: ScanLine },
     { label: 'My QR', to: '/my-qr', icon: QrCode },
     { label: 'Add Lead', to: '/leads?add=1', icon: TrendingUp },
@@ -65,9 +67,12 @@ export function DashboardPage() {
           </h1>
           <p className="text-xs text-blue-100 mt-0.5">Every Connection Counts. Every Opportunity Matters.</p>
         </div>
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
           <Link to="/contacts?add=1" className="px-4 py-2 rounded-xl bg-white text-blue-800 hover:bg-blue-50 text-xs font-bold inline-flex items-center gap-1.5">
             <UserPlus className="h-3.5 w-3.5" /> Add Contact
+          </Link>
+          <Link to="/events?create=1" className="px-4 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold inline-flex items-center gap-1.5">
+            <CalendarPlus className="h-3.5 w-3.5" /> Create Event
           </Link>
           <Link to="/my-qr" className="px-4 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold inline-flex items-center gap-1.5">
             <QrCode className="h-3.5 w-3.5" /> My QR

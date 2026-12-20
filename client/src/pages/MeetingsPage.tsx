@@ -187,20 +187,6 @@ export function MeetingsPage() {
         <div className="flex gap-2">
           <button
             type="button"
-            onClick={async () => {
-              await api('/alarms/test', { method: 'POST' });
-              const active = await api<{ alarms: any[] }>('/alarms/active').catch(() => null);
-              if (active?.alarms) {
-                const { useAuthStore } = await import('../store/authStore');
-                useAuthStore.getState().setAlarms(active.alarms);
-              }
-            }}
-            className="px-3.5 py-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
-          >
-            <BellRing className="h-4 w-4" /> Ring Test Alarm
-          </button>
-          <button
-            type="button"
             onClick={() => {
               setEditingId(null);
               setFormError('');

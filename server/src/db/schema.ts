@@ -499,6 +499,7 @@ const SCHEMA_STATEMENTS = [
     quotation_date TEXT NOT NULL,
     valid_until TEXT NOT NULL,
     prepared_by TEXT,
+    from_details TEXT,
     currency TEXT NOT NULL DEFAULT 'INR',
     gst_mode TEXT NOT NULL DEFAULT 'cgst_sgst', -- 'cgst_sgst' | 'igst' | 'none'
     subtotal REAL NOT NULL DEFAULT 0,
@@ -760,6 +761,8 @@ export async function initializeDatabase(): Promise<void> {
   try { await db.execute(`ALTER TABLE users ADD COLUMN user_code TEXT`); } catch {}
   try { await db.execute(`ALTER TABLE users ADD COLUMN is_online INTEGER NOT NULL DEFAULT 0`); } catch {}
   try { await db.execute(`ALTER TABLE users ADD COLUMN last_seen_at TEXT`); } catch {}
+  try { await db.execute(`ALTER TABLE quotations ADD COLUMN from_details TEXT`); } catch {}
+  try { await db.execute(`DELETE FROM meetings WHERE contact_name = 'Rajesh Kumar (Test)'`); } catch {}
   try { await db.execute(`CREATE UNIQUE INDEX IF NOT EXISTS idx_users_username ON users(username)`); } catch {}
   try { await db.execute(`CREATE UNIQUE INDEX IF NOT EXISTS idx_users_user_code ON users(user_code)`); } catch {}
 
