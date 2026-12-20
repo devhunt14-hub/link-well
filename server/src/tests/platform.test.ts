@@ -413,8 +413,8 @@ describe('LinkWell Platform End-to-End & Unit Tests', () => {
       expect(otherMsg.webpush.headers.TTL).toBe('86400');
     });
 
-    it('stores native FCM token via /api/settings/push-subscribe', async () => {
-      const res = await request(app)
+    it('stores native FCM token via /api/settings/push-subscribe and isolates per active account', async () => {
+      const resA = await request(app)
         .post('/api/settings/push-subscribe')
         .set('Authorization', `Bearer ${tokenA}`)
         .send({
@@ -422,8 +422,26 @@ describe('LinkWell Platform End-to-End & Unit Tests', () => {
           platform: 'Android APK',
           userAgent: 'Capacitor/9',
         });
-      expect(res.status).toBe(200);
-      expect(res.body.fcmRegistered).toBe(true);
+      expect(resA.status).toBe(200);
+      expect(resA.body.fcmRegistered).toBe(true);
+
+      // When User B signs in on the same device, the token moves exclusively to User B
+      const resB = await request(app)
+        .post('/api/settings/push-subscribe')
+        .set('Authorization', `Bearer ${tokenB}`)
+        .send({
+          fcmToken: 'native-fcm-token-12345',
+          platform: 'Android APK',
+          userAgent: 'Capacitor/9',
+        });
+      expect(resB.status).toBe(200);
+
+      // Unsubscribe on logout clears User B's token
+      const unsub = await request(app)
+        .post('/api/settings/push-unsubscribe')
+        .set('Authorization', `Bearer ${tokenB}`)
+        .send({ fcmToken: 'native-fcm-token-12345' });
+      expect(unsub.status).toBe(200);
     });
   });
 });

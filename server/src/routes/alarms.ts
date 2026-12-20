@@ -14,12 +14,21 @@ router.get('/cron', async (_req: Request, res: Response) => {
 
 router.get('/active', requireAuth, async (req: Request, res: Response) => {
   await processDueReminders().catch(() => {});
-  const rows = await queryAll<{ id: string; payload: string; triggered_at: string }>(
-    `SELECT id, payload, triggered_at FROM alarm_events WHERE user_id = ? AND status = 'ringing' ORDER BY triggered_at DESC`,
-    [req.user!.id]
-  );
+  const [rows, nextRow] = await Promise.all([
+    queryAll<{ id: string; payload: string; triggered_at: string }>(
+      `SELECT id, payload, triggered_at FROM alarm_events WHERE user_id = ? AND status = 'ringing' ORDER BY triggered_at DESC`,
+      [req.user!.id]
+    ),
+    queryOne<{ trigger_at: string }>(
+      `SELECT mr.trigger_at FROM meeting_reminders mr
+       JOIN meetings m ON m.id = mr.meeting_id
+       WHERE mr.user_id = ? AND mr.status = 'scheduled' AND m.status NOT IN ('cancelled', 'completed', 'missed')
+       ORDER BY mr.trigger_at ASC LIMIT 1`,
+      [req.user!.id]
+    ),
+  ]);
   const alarms = rows.map((r) => ({ ...JSON.parse(r.payload), alarmId: r.id, triggeredAt: r.triggered_at }));
-  res.json({ alarms });
+  res.json({ alarms, nextTriggerAt: nextRow?.trigger_at || null });
 });
 
 router.get('/history', requireAuth, async (req: Request, res: Response) => {

@@ -1,5 +1,5 @@
 import { FormEvent, useEffect, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, BellRing, Camera, Copy, Download, Eye, EyeOff, Save, Trash2 } from 'lucide-react';
 import { api } from '../lib/api';
 import { COUNTRY_CODES } from '../lib/countryCodes';
@@ -14,10 +14,12 @@ import {
   openNativeFullScreenIntentSettings,
   requestNativeBatteryOptimizationExemption,
   showOsNotification,
+  unregisterDevicePushOnLogout,
 } from '../lib/pushNotifications';
 import { previewAlarmSound, setSavedAlarmSound } from '../lib/alarmAudio';
 
 export function SettingsPage() {
+  const queryClient = useQueryClient();
   const [tab, setTab] = useState<'account' | 'notifications' | 'alarms' | 'business' | 'privacy'>('account');
   const [msg, setMsg] = useState('');
   const [nativeStatus, setNativeStatus] = useState<NativeAndroidSettingsStatus>({
@@ -173,7 +175,9 @@ export function SettingsPage() {
 
   const handleDeleteAccount = async () => {
     if (!confirm('Permanently delete your account and all data? This cannot be undone.')) return;
+    await unregisterDevicePushOnLogout().catch(() => {});
     await api('/settings/account', { method: 'DELETE' });
+    queryClient.clear();
     logout();
     navigate('/');
   };

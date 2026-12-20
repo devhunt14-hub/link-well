@@ -66,6 +66,25 @@ export function CallOverlay() {
   const secondsRef = useRef(0);
   const speakerOnRef = useRef(true);
   const vibrateIntervalRef = useRef<number | null>(null);
+  const dismissedCallIdsRef = useRef<Set<string>>(new Set());
+  const declinedTimerRef = useRef<number | null>(null);
+  const callIdRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    callIdRef.current = callId;
+  }, [callId]);
+
+  const clearIncomingCallQueryParam = () => {
+    try {
+      const url = new URL(window.location.href);
+      if (url.searchParams.has('incomingCall')) {
+        url.searchParams.delete('incomingCall');
+        window.history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`);
+      }
+    } catch {
+      // ignore
+    }
+  };
 
   const stopRingAndVibrate = () => {
     stopCallRingtone();
@@ -106,8 +125,16 @@ export function CallOverlay() {
   };
 
   const endCall = async (reason: 'ended' | 'rejected' = 'ended') => {
-    const id = callId;
+    const id = callIdRef.current || callId;
     const dur = secondsRef.current;
+    if (id) {
+      dismissedCallIdsRef.current.add(id);
+    }
+    if (declinedTimerRef.current !== null) {
+      window.clearTimeout(declinedTimerRef.current);
+      declinedTimerRef.current = null;
+    }
+    clearIncomingCallQueryParam();
     cleanupMedia();
     setCallState('idle');
     setCallId(null);
@@ -379,11 +406,51 @@ export function CallOverlay() {
     return () => window.removeEventListener('linkwell:start-call', onStartCall);
   }, [callState]);
 
+  // Reset call state on logout / user switch
+  useEffect(() => {
+    if (!user) {
+      if (declinedTimerRef.current !== null) {
+        window.clearTimeout(declinedTimerRef.current);
+        declinedTimerRef.current = null;
+      }
+      dismissedCallIdsRef.current.clear();
+      cleanupMedia();
+      setCallState('idle');
+      setCallId(null);
+      setCallError('');
+    }
+  }, [user?.id]);
+
+  // Listen for instant call:ended socket events
+  useEffect(() => {
+    const onSocketCallEnded = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ id?: string; status?: string }>).detail;
+      const endedId = detail?.id;
+      if (endedId) {
+        dismissedCallIdsRef.current.add(endedId);
+      }
+      if (!endedId || endedId === callIdRef.current) {
+        clearIncomingCallQueryParam();
+        cleanupMedia();
+        setCallId(null);
+        if (detail?.status === 'rejected' && isCallerRef.current) {
+          setCallState('declined');
+          if (declinedTimerRef.current !== null) window.clearTimeout(declinedTimerRef.current);
+          declinedTimerRef.current = window.setTimeout(() => setCallState('idle'), 2200);
+        } else {
+          setCallState('idle');
+        }
+      }
+    };
+    window.addEventListener('linkwell:call-ended', onSocketCallEnded);
+    return () => window.removeEventListener('linkwell:call-ended', onSocketCallEnded);
+  }, []);
+
   // Poll for incoming calls when idle
   useEffect(() => {
     if (!user || callState !== 'idle') return;
     const handleIncomingCall = (call: any) => {
-      if (call && call.status === 'ringing') {
+      if (call && call.status === 'ringing' && !dismissedCallIdsRef.current.has(call.id)) {
         isCallerRef.current = false;
         incomingOfferRef.current = call.offer_sdp;
         setCallId(call.id);
@@ -430,16 +497,25 @@ export function CallOverlay() {
         const res = await api<{ call: any }>(`/network/calls/${callId}`);
         const c = res.call;
         if (!c || c.status === 'ended') {
+          dismissedCallIdsRef.current.add(callId);
+          clearIncomingCallQueryParam();
           cleanupMedia();
           setCallState('idle');
           setCallId(null);
           return;
         }
         if (c.status === 'rejected') {
+          dismissedCallIdsRef.current.add(callId);
+          clearIncomingCallQueryParam();
           cleanupMedia();
           setCallId(null);
-          setCallState('declined');
-          window.setTimeout(() => setCallState('idle'), 2200);
+          if (isCallerRef.current) {
+            setCallState('declined');
+            if (declinedTimerRef.current !== null) window.clearTimeout(declinedTimerRef.current);
+            declinedTimerRef.current = window.setTimeout(() => setCallState('idle'), 2200);
+          } else {
+            setCallState('idle');
+          }
           return;
         }
 

@@ -7,6 +7,7 @@ import {
   generateSecureToken,
   hashPassword,
   signJwt,
+  verifyJwt,
   verifyPassword,
 } from '../utils/crypto.js';
 import { env } from '../config/env.js';
@@ -250,7 +251,43 @@ router.get('/me', requireAuth, async (req: Request, res: Response) => {
   });
 });
 
-router.post('/logout', (_req: Request, res: Response) => {
+router.post('/logout', async (req: Request, res: Response) => {
+  try {
+    const authHeader = req.headers.authorization;
+    const token =
+      (authHeader && authHeader.startsWith('Bearer ') ? authHeader.slice(7) : null) ||
+      req.cookies?.linkwell_token;
+    const { fcmToken, endpoint } = (req.body || {}) as { fcmToken?: string; endpoint?: string };
+
+    if (token) {
+      try {
+        const payload = verifyJwt(token);
+        if (payload?.userId) {
+          if (fcmToken) {
+            await execute(`DELETE FROM push_subscriptions WHERE user_id = ? AND fcm_token = ?`, [
+              payload.userId,
+              fcmToken,
+            ]);
+          }
+          if (endpoint) {
+            await execute(`DELETE FROM push_subscriptions WHERE user_id = ? AND endpoint = ?`, [
+              payload.userId,
+              endpoint,
+            ]);
+          }
+          await execute(
+            `UPDATE users SET is_online = 0, last_seen_at = datetime('now') WHERE id = ?`,
+            [payload.userId]
+          ).catch(() => {});
+        }
+      } catch {
+        // ignore invalid/expired token on logout
+      }
+    }
+  } catch {
+    // ignore cleanup errors
+  }
+
   res.clearCookie('linkwell_token', {
     httpOnly: true,
     sameSite: 'lax',

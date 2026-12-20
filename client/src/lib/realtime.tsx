@@ -39,14 +39,27 @@ export function RealtimeBridge() {
       unsubFcm = unsub;
     });
 
-    // Fetch & poll active ringing alarms so due alarms ring reliably on serverless too
+    // Fetch & poll active ringing alarms + schedule exact timeout for next due reminder
+    let exactAlarmTimer: number | null = null;
     const fetchActiveAlarms = () => {
-      api<{ alarms: AlarmPayload[] }>('/alarms/active')
-        .then((res) => setAlarms(res.alarms || []))
+      api<{ alarms: AlarmPayload[]; nextTriggerAt?: string | null }>('/alarms/active')
+        .then((res) => {
+          setAlarms(res.alarms || []);
+          if (exactAlarmTimer !== null) {
+            window.clearTimeout(exactAlarmTimer);
+            exactAlarmTimer = null;
+          }
+          if (res.nextTriggerAt) {
+            const delay = new Date(res.nextTriggerAt).getTime() - Date.now() + 50;
+            if (delay > 0 && delay <= 3_600_000) {
+              exactAlarmTimer = window.setTimeout(fetchActiveAlarms, delay);
+            }
+          }
+        })
         .catch(() => {});
     };
     fetchActiveAlarms();
-    const alarmPollId = window.setInterval(fetchActiveAlarms, 10_000);
+    const alarmPollId = window.setInterval(fetchActiveAlarms, 5_000);
 
     // Presence heartbeat (WhatsApp-style online / last seen across serverless & Socket.IO)
     const pingOnline = () => {
@@ -115,7 +128,10 @@ export function RealtimeBridge() {
     socket.on('contacts:changed', () => invalidateAndBroadcast(['contacts', 'dashboard', 'events', 'analytics']));
     socket.on('events:changed', () => invalidateAndBroadcast(['events', 'event-invites-received', 'event-invites-sent', 'dashboard', 'analytics']));
     socket.on('network:changed', () => invalidateAndBroadcast(['network', 'user-search', 'dashboard', 'notifications']));
-    socket.on('meetings:changed', () => invalidateAndBroadcast(['meetings', 'dashboard', 'analytics']));
+    socket.on('meetings:changed', () => {
+      invalidateAndBroadcast(['meetings', 'dashboard', 'analytics']);
+      fetchActiveAlarms();
+    });
     socket.on('followups:changed', () => invalidateAndBroadcast(['followups', 'dashboard']));
     socket.on('leads:changed', () => invalidateAndBroadcast(['leads', 'dashboard', 'analytics']));
     socket.on('customers:changed', () => invalidateAndBroadcast(['customers', 'dashboard', 'analytics']));
@@ -164,6 +180,9 @@ export function RealtimeBridge() {
         window.dispatchEvent(new CustomEvent('linkwell:incoming-call', { detail: call }));
       }
     });
+    socket.on('call:ended', (data: any) => {
+      window.dispatchEvent(new CustomEvent('linkwell:call-ended', { detail: data || {} }));
+    });
     socket.on('site-config:changed', () => invalidateAndBroadcast(['site-config']));
 
     socket.on('alarm:ring', (payload: AlarmPayload) => {
@@ -190,6 +209,7 @@ export function RealtimeBridge() {
 
     return () => {
       unsubFcm?.();
+      if (exactAlarmTimer !== null) window.clearTimeout(exactAlarmTimer);
       window.clearInterval(alarmPollId);
       window.clearInterval(presencePollId);
       document.removeEventListener('visibilitychange', onVisibilityChange);

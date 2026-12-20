@@ -62,6 +62,65 @@ export async function requestNativeBatteryOptimizationExemption(): Promise<void>
   }
 }
 
+const DEVICE_FCM_KEY = 'linkwell_device_fcm_token';
+const DEVICE_ENDPOINT_KEY = 'linkwell_device_push_endpoint';
+
+function rememberDevicePushTokens(fcmToken?: string | null, endpoint?: string | null) {
+  try {
+    if (fcmToken) localStorage.setItem(DEVICE_FCM_KEY, fcmToken);
+    if (endpoint) localStorage.setItem(DEVICE_ENDPOINT_KEY, endpoint);
+  } catch {
+    // ignore
+  }
+}
+
+export async function unregisterDevicePushOnLogout(): Promise<void> {
+  let fcmToken: string | null = null;
+  let endpoint: string | null = null;
+  try {
+    fcmToken = localStorage.getItem(DEVICE_FCM_KEY);
+    endpoint = localStorage.getItem(DEVICE_ENDPOINT_KEY);
+  } catch {
+    // ignore
+  }
+
+  try {
+    await api('/settings/push-unsubscribe', {
+      method: 'POST',
+      body: JSON.stringify({ fcmToken: fcmToken || undefined, endpoint: endpoint || undefined }),
+    }).catch(() => {});
+  } catch {
+    // ignore
+  }
+
+  try {
+    await api('/auth/logout', {
+      method: 'POST',
+      body: JSON.stringify({ fcmToken: fcmToken || undefined, endpoint: endpoint || undefined }),
+    }).catch(() => {});
+  } catch {
+    // ignore
+  }
+
+  try {
+    if (isCapacitorNative()) {
+      const pushPlugin = getCapacitorPlugin('PushNotifications');
+      if (pushPlugin && typeof pushPlugin.unregister === 'function') {
+        await pushPlugin.unregister().catch(() => {});
+      }
+    }
+  } catch {
+    // ignore
+  }
+
+  try {
+    localStorage.removeItem(DEVICE_FCM_KEY);
+    localStorage.removeItem(DEVICE_ENDPOINT_KEY);
+  } catch {
+    // ignore
+  }
+}
+
 let nativePushListenersRegistered = false;
 
 async function registerCapacitorNativePush(requestIfPrompt: boolean): Promise<{ ok: boolean; message: string; token?: string }> {
@@ -103,6 +162,7 @@ async function registerCapacitorNativePush(requestIfPrompt: boolean): Promise<{ 
       pushPlugin.addListener('registration', async (token: { value?: string }) => {
         const fcmToken = token?.value;
         if (!fcmToken) return;
+        rememberDevicePushTokens(fcmToken, null);
         try {
           await api('/settings/push-subscribe', {
             method: 'POST',
@@ -334,6 +394,8 @@ export async function enableDevicePushNotifications(): Promise<{ ok: boolean; me
     // Continue with browser/SW notification registration
   }
 
+  rememberDevicePushTokens(fcmToken, subscriptionJson.endpoint);
+
   await api('/settings/push-subscribe', {
     method: 'POST',
     body: JSON.stringify({
@@ -397,6 +459,8 @@ export async function syncFcmTokenIfGranted(): Promise<void> {
 
   const fcmToken = await getFcmToken().catch(() => null);
   if (!fcmToken && !subscriptionJson.endpoint) return;
+
+  rememberDevicePushTokens(fcmToken, subscriptionJson.endpoint);
 
   await api('/settings/push-subscribe', {
     method: 'POST',

@@ -51,6 +51,9 @@ async function ensureMessageReadColumn() {
     `ALTER TABLE connection_messages ADD COLUMN is_read INTEGER NOT NULL DEFAULT 0`,
     `ALTER TABLE connection_messages ADD COLUMN deleted_for_sender INTEGER NOT NULL DEFAULT 0`,
     `ALTER TABLE connection_messages ADD COLUMN deleted_for_everyone INTEGER NOT NULL DEFAULT 0`,
+    `ALTER TABLE connection_messages ADD COLUMN reply_to_id TEXT`,
+    `ALTER TABLE connection_messages ADD COLUMN reply_to_preview TEXT`,
+    `ALTER TABLE connection_messages ADD COLUMN reply_to_sender TEXT`,
   ]) {
     try {
       await execute(col);
@@ -654,6 +657,9 @@ router.post('/messages/:otherUserId', requireAuth, chatUpload.single('media'), a
   const messageType = (req.body.message_type as string) || (req.file ? (req.file.mimetype.startsWith('audio/') ? 'voice' : 'photo') : 'text');
   const textContent = String(req.body.text_content || '').trim() || null;
   const durationSeconds = req.body.duration_seconds ? Number(req.body.duration_seconds) : null;
+  const replyToId = req.body.reply_to_id ? String(req.body.reply_to_id) : null;
+  const replyToPreview = req.body.reply_to_preview ? String(req.body.reply_to_preview).slice(0, 140) : null;
+  const replyToSender = req.body.reply_to_sender ? String(req.body.reply_to_sender).slice(0, 80) : null;
   const mediaDataUrl = typeof req.body.media_data_url === 'string' && req.body.media_data_url.startsWith('data:')
     ? req.body.media_data_url
     : null;
@@ -671,9 +677,9 @@ router.post('/messages/:otherUserId', requireAuth, chatUpload.single('media'), a
   const id = uuidv4();
   const createdAt = new Date().toISOString();
   await execute(
-    `INSERT INTO connection_messages (id, sender_id, recipient_id, message_type, text_content, media_url, duration_seconds, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-    [id, userId, otherId, messageType, textContent, mediaUrl, durationSeconds, createdAt]
+    `INSERT INTO connection_messages (id, sender_id, recipient_id, message_type, text_content, media_url, duration_seconds, reply_to_id, reply_to_preview, reply_to_sender, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [id, userId, otherId, messageType, textContent, mediaUrl, durationSeconds, replyToId, replyToPreview, replyToSender, createdAt]
   );
 
   const msg = {
@@ -684,6 +690,9 @@ router.post('/messages/:otherUserId', requireAuth, chatUpload.single('media'), a
     text_content: textContent,
     media_url: mediaUrl,
     duration_seconds: durationSeconds,
+    reply_to_id: replyToId,
+    reply_to_preview: replyToPreview,
+    reply_to_sender: replyToSender,
     is_read: 0,
     deleted_for_sender: 0,
     deleted_for_everyone: 0,

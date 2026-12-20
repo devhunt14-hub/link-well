@@ -146,15 +146,15 @@ export function PermissionsModal({ onNotificationGranted }: { onNotificationGran
       }
     }
 
-    await checkStatuses();
+    const statuses = await checkStatuses();
     setBusy(false);
+    markDone();
 
-    if (!pushRes.ok && pushRes.message) {
+    if (!pushRes.ok && pushRes.message && statuses.mPerm !== 'granted' && statuses.cPerm !== 'granted') {
       setStatusMsg(pushRes.message);
       return;
     }
 
-    markDone();
     setOpen(false);
   };
 

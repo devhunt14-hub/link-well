@@ -21,6 +21,7 @@ import {
   Phone,
   Plus,
   QrCode,
+  Reply,
   Search,
   Send,
   Settings as SettingsIcon,
@@ -182,6 +183,10 @@ export function NetworkPage() {
   const [movedLeadIds, setMovedLeadIds] = useState<string[]>([]);
   const [viewerPhotoUrl, setViewerPhotoUrl] = useState<string | null>(null);
   const [deleteMsgModal, setDeleteMsgModal] = useState<{ id: string } | null>(null);
+  const [replyTo, setReplyTo] = useState<{ id: string; sender: string; preview: string } | null>(null);
+  const [swipeOffset, setSwipeOffset] = useState<{ id: string; x: number } | null>(null);
+  const swipeStartRef = useRef<{ id: string; x: number; y: number; lockedHorizontal?: boolean } | null>(null);
+  const textInputRef = useRef<HTMLInputElement | null>(null);
   const [recentMsgActionUser, setRecentMsgActionUser] = useState<any>(null);
   const [longPressUser, setLongPressUser] = useState<any>(null);
   const longPressTimerRef = useRef<number | null>(null);
@@ -625,12 +630,34 @@ export function NetworkPage() {
   }) => {
     setActiveChat(person);
     setChatError('');
+    setReplyTo(null);
+  };
+
+  const getMessagePreview = (m: any): string => {
+    if (m.message_type === 'photo') return 'Photo';
+    if (m.message_type === 'voice') return 'Voice message';
+    if (m.message_type === 'call') return m.text_content || 'Voice call';
+    return m.text_content || 'Message';
+  };
+
+  const triggerReply = (m: any) => {
+    if (!m || m.deleted_for_everyone || m.message_type === 'deleted') return;
+    setReplyTo({
+      id: m.id,
+      sender: m.sender_id === user?.id ? 'You' : activeChat?.full_name || 'Connection',
+      preview: getMessagePreview(m).slice(0, 120),
+    });
+    if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+      navigator.vibrate(15);
+    }
+    window.setTimeout(() => textInputRef.current?.focus(), 40);
   };
 
   const sendTextMessage = async (e: FormEvent) => {
     e.preventDefault();
     if (!activeChat || !textInput.trim() || sending) return;
     const textToSend = textInput.trim();
+    const currentReply = replyTo;
     const otherId = activeChat.connected_user_id;
     const tempId = `temp-${Date.now()}`;
     const optimisticMsg = {
@@ -639,11 +666,15 @@ export function NetworkPage() {
       recipient_id: otherId,
       message_type: 'text',
       text_content: textToSend,
+      reply_to_id: currentReply?.id || null,
+      reply_to_preview: currentReply?.preview || null,
+      reply_to_sender: currentReply?.sender || null,
       created_at: new Date().toISOString().replace('T', ' ').slice(0, 19),
     };
 
     setChatError('');
     setTextInput('');
+    setReplyTo(null);
     setSending(true);
 
     const prevData = queryClient.getQueryData<{ messages: any[] }>(['chat-messages', otherId]);
@@ -654,7 +685,13 @@ export function NetworkPage() {
     try {
       const res = await api<{ message: any }>(`/network/messages/${otherId}`, {
         method: 'POST',
-        body: JSON.stringify({ message_type: 'text', text_content: textToSend }),
+        body: JSON.stringify({
+          message_type: 'text',
+          text_content: textToSend,
+          reply_to_id: currentReply?.id || undefined,
+          reply_to_preview: currentReply?.preview || undefined,
+          reply_to_sender: currentReply?.sender || undefined,
+        }),
       });
       if (res?.message) {
         queryClient.setQueryData<{ messages: any[]; peerPresence?: any }>(['chat-messages', otherId], (old) => ({
@@ -681,6 +718,8 @@ export function NetworkPage() {
     setChatError('');
     setSending(true);
     const otherId = activeChat.connected_user_id;
+    const currentReply = replyTo;
+    setReplyTo(null);
     try {
       const dataUrl = await fileToCompressedDataUrl(file, 720);
       const tempId = `temp-photo-${Date.now()}`;
@@ -690,6 +729,9 @@ export function NetworkPage() {
         recipient_id: otherId,
         message_type: 'photo',
         media_url: dataUrl,
+        reply_to_id: currentReply?.id || null,
+        reply_to_preview: currentReply?.preview || null,
+        reply_to_sender: currentReply?.sender || null,
         created_at: new Date().toISOString().replace('T', ' ').slice(0, 19),
       };
       queryClient.setQueryData<{ messages: any[] }>(['chat-messages', otherId], (old) => ({
@@ -698,7 +740,13 @@ export function NetworkPage() {
 
       await api(`/network/messages/${otherId}`, {
         method: 'POST',
-        body: JSON.stringify({ message_type: 'photo', media_data_url: dataUrl }),
+        body: JSON.stringify({
+          message_type: 'photo',
+          media_data_url: dataUrl,
+          reply_to_id: currentReply?.id || undefined,
+          reply_to_preview: currentReply?.preview || undefined,
+          reply_to_sender: currentReply?.sender || undefined,
+        }),
       });
       queryClient.invalidateQueries({ queryKey: ['chat-messages', otherId] });
       queryClient.invalidateQueries({ queryKey: ['network-conversations'] });
@@ -740,6 +788,12 @@ export function NetworkPage() {
             const fd = new FormData();
             fd.append('message_type', 'voice');
             fd.append('duration_seconds', String(recordSeconds));
+            if (replyTo) {
+              fd.append('reply_to_id', replyTo.id);
+              fd.append('reply_to_preview', replyTo.preview);
+              fd.append('reply_to_sender', replyTo.sender);
+              setReplyTo(null);
+            }
             fd.append('media', blob, 'voice-message.webm');
             await api(`/network/messages/${activeChat.connected_user_id}`, { method: 'POST', body: fd });
             queryClient.invalidateQueries({ queryKey: ['chat-messages', activeChat.connected_user_id] });
@@ -2420,7 +2474,7 @@ export function NetworkPage() {
               </div>
             </div>
 
-            <div className="flex-1 overflow-y-auto p-4 space-y-3 bg-slate-50">
+            <div className="flex-1 overflow-y-auto scroll-smooth p-4 space-y-3 bg-slate-50">
               {messages.length === 0 ? (
                 <div className="text-center text-xs text-slate-400 py-12">
                   Say hello to {activeChat.full_name}! Send a text, voice note, or photo.
@@ -2428,15 +2482,93 @@ export function NetworkPage() {
               ) : (
                 messages.map((m) => {
                   const isMine = m.sender_id === user?.id;
+                  const currentX = swipeOffset && swipeOffset.id === m.id ? swipeOffset.x : 0;
+                  const canReply = !m.deleted_for_everyone && m.message_type !== 'deleted';
                   return (
-                    <div key={m.id} className={`flex ${isMine ? 'justify-end' : 'justify-start'}`}>
+                    <div
+                      key={m.id}
+                      id={`chat-msg-${m.id}`}
+                      className={`group relative flex items-center ${isMine ? 'justify-end' : 'justify-start'}`}
+                      onTouchStart={(e) => {
+                        if (!canReply || e.touches.length !== 1) return;
+                        swipeStartRef.current = {
+                          id: m.id,
+                          x: e.touches[0].clientX,
+                          y: e.touches[0].clientY,
+                        };
+                      }}
+                      onTouchMove={(e) => {
+                        const start = swipeStartRef.current;
+                        if (!start || start.id !== m.id || e.touches.length !== 1) return;
+                        const dx = e.touches[0].clientX - start.x;
+                        const dy = e.touches[0].clientY - start.y;
+                        if (start.lockedHorizontal === undefined) {
+                          if (Math.abs(dy) > Math.abs(dx) && Math.abs(dy) > 8) {
+                            swipeStartRef.current = null;
+                            setSwipeOffset(null);
+                            return;
+                          }
+                          if (dx < -8 && Math.abs(dx) > Math.abs(dy)) {
+                            start.lockedHorizontal = true;
+                          }
+                        }
+                        if (start.lockedHorizontal && dx < 0) {
+                          setSwipeOffset({ id: m.id, x: Math.max(-68, dx) });
+                        }
+                      }}
+                      onTouchEnd={() => {
+                        const start = swipeStartRef.current;
+                        if (start && start.id === m.id && swipeOffset && swipeOffset.id === m.id && swipeOffset.x <= -42) {
+                          triggerReply(m);
+                        }
+                        swipeStartRef.current = null;
+                        setSwipeOffset(null);
+                      }}
+                      onTouchCancel={() => {
+                        swipeStartRef.current = null;
+                        setSwipeOffset(null);
+                      }}
+                    >
+                      {currentX < -12 && (
+                        <div
+                          className="absolute right-2 flex items-center justify-center h-7 w-7 rounded-full bg-blue-100 text-blue-700 transition-opacity"
+                          style={{ opacity: Math.min(1, Math.abs(currentX) / 42) }}
+                        >
+                          <Reply className="h-3.5 w-3.5" />
+                        </div>
+                      )}
                       <div
+                        style={{
+                          transform: currentX ? `translateX(${currentX}px)` : undefined,
+                          transition: currentX ? 'none' : 'transform 180ms cubic-bezier(0.22, 1, 0.36, 1)',
+                        }}
                         className={`max-w-[80%] rounded-2xl px-3.5 py-2.5 text-sm shadow-sm ${
                           isMine
                             ? 'bg-blue-700 text-white rounded-br-sm'
                             : 'bg-white text-slate-800 border border-slate-200 rounded-bl-sm'
                         }`}
                       >
+                        {m.reply_to_preview && !m.deleted_for_everyone && m.message_type !== 'deleted' && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (m.reply_to_id) {
+                                document.getElementById(`chat-msg-${m.reply_to_id}`)?.scrollIntoView({
+                                  behavior: 'smooth',
+                                  block: 'center',
+                                });
+                              }
+                            }}
+                            className={`w-full text-left mb-1.5 px-2.5 py-1.5 rounded-lg border-l-4 text-xs cursor-pointer ${
+                              isMine
+                                ? 'bg-blue-800/60 border-blue-200 text-blue-100'
+                                : 'bg-slate-100 border-blue-600 text-slate-700'
+                            }`}
+                          >
+                            <p className="font-bold text-[10px] truncate">{m.reply_to_sender || 'Reply'}</p>
+                            <p className="truncate opacity-90">{m.reply_to_preview}</p>
+                          </button>
+                        )}
                         {m.message_type === 'deleted' || m.deleted_for_everyone ? (
                           <p className={`italic text-xs ${isMine ? 'text-blue-200' : 'text-slate-400'}`}>
                             This message was deleted
@@ -2484,6 +2616,18 @@ export function NetworkPage() {
                             {formatMessageTime(m.created_at)}
                             {isMine && Boolean(m.is_read) && ' • Seen'}
                           </p>
+                          {canReply && (
+                            <button
+                              type="button"
+                              onClick={() => triggerReply(m)}
+                              className={`opacity-70 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity cursor-pointer ${
+                                isMine ? 'text-blue-200 hover:text-white' : 'text-slate-400 hover:text-blue-700'
+                              }`}
+                              title="Reply (or swipe left)"
+                            >
+                              <Reply className="h-3 w-3" />
+                            </button>
+                          )}
                           {isMine && !m.deleted_for_everyone && m.message_type !== 'deleted' && !String(m.id).startsWith('temp-') && (
                             <button
                               type="button"
@@ -2504,6 +2648,26 @@ export function NetworkPage() {
             </div>
 
             {chatError && <p className="px-4 py-2 text-xs text-red-600 bg-red-50">{chatError}</p>}
+
+            {replyTo && (
+              <div className="px-3 py-2 bg-blue-50 border-t border-blue-100 flex items-center justify-between gap-2 animate-fade-up">
+                <div className="flex items-center gap-2 min-w-0 border-l-4 border-blue-700 pl-2.5">
+                  <Reply className="h-3.5 w-3.5 text-blue-700 shrink-0" />
+                  <div className="min-w-0">
+                    <p className="text-[11px] font-bold text-blue-800 truncate">Replying to {replyTo.sender}</p>
+                    <p className="text-xs text-slate-600 truncate">{replyTo.preview}</p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setReplyTo(null)}
+                  className="p-1 rounded-lg hover:bg-blue-100 text-slate-500 cursor-pointer shrink-0"
+                  title="Cancel reply"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            )}
 
             <form onSubmit={sendTextMessage} className="p-3 bg-white border-t border-slate-200 flex items-center gap-2">
               <label
@@ -2543,9 +2707,10 @@ export function NetworkPage() {
               )}
 
               <input
+                ref={textInputRef}
                 value={textInput}
                 onChange={(e) => setTextInput(e.target.value)}
-                placeholder="Type a message..."
+                placeholder={replyTo ? `Reply to ${replyTo.sender}...` : 'Type a message...'}
                 className="input-field flex-1"
                 disabled={recording || sending}
               />

@@ -13,6 +13,7 @@ export async function processDueReminders(): Promise<number> {
 
   try {
     const nowIso = new Date().toISOString();
+    const lookaheadIso = new Date(Date.now() + 1000).toISOString();
     const dueReminders = await queryAll<{
       id: string;
       user_id: string;
@@ -44,7 +45,7 @@ export async function processDueReminders(): Promise<number> {
        JOIN meetings m ON m.id = mr.meeting_id
        LEFT JOIN user_profiles up ON up.user_id = mr.user_id
        WHERE mr.status = 'scheduled' AND mr.trigger_at <= ?`,
-      [nowIso]
+      [lookaheadIso]
     );
 
     for (const r of dueReminders) {
@@ -174,11 +175,11 @@ export function startAlarmScheduler() {
   if (schedulerTimer) return;
   schedulerTimer = setInterval(() => {
     void processDueReminders();
-  }, 5000);
+  }, 2000);
   // Run once shortly after startup
   setTimeout(() => {
     void processDueReminders();
-  }, 3000);
+  }, 1500);
 }
 
 export function stopAlarmScheduler() {

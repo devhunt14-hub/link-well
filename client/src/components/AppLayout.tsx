@@ -38,7 +38,7 @@ import {
 import { useAuthStore } from '../store/authStore';
 import { api } from '../lib/api';
 import { BrandLogo, useSiteConfig } from '../lib/siteConfig';
-import { enableDevicePushNotifications, showOsNotification } from '../lib/pushNotifications';
+import { enableDevicePushNotifications, showOsNotification, unregisterDevicePushOnLogout } from '../lib/pushNotifications';
 import { runHighAccuracyOcr } from '../lib/ocrParser';
 import { COUNTRY_CODES, getCurrentTimeStr, getTodayDateStr } from '../lib/countryCodes';
 import { CameraOcrModal } from './CameraOcrModal';
@@ -375,7 +375,8 @@ export function AppLayout({ children }: { children: ReactNode }) {
   };
 
   const handleLogout = async () => {
-    await api('/auth/logout', { method: 'POST' }).catch(() => {});
+    await unregisterDevicePushOnLogout().catch(() => {});
+    queryClient.clear();
     logout();
     navigate('/login');
   };

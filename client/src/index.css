@@ -5,6 +5,9 @@
     overscroll-behavior-x: none;
     overflow-x: hidden;
     max-width: 100%;
+    scroll-behavior: smooth;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-overflow-scrolling: touch;
   }
 
   body {

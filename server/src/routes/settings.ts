@@ -297,6 +297,14 @@ router.post('/push-subscribe', requireAuth, async (req: Request, res: Response) 
 
   await ensurePushSubscriptionsTable();
 
+  // Ensure this physical device token/endpoint only belongs to the currently signed-in account
+  if (fcmToken) {
+    await execute(`DELETE FROM push_subscriptions WHERE fcm_token = ? AND user_id != ?`, [fcmToken, userId]);
+  }
+  if (endpoint && endpoint.startsWith('https://')) {
+    await execute(`DELETE FROM push_subscriptions WHERE endpoint = ? AND user_id != ?`, [endpoint, userId]);
+  }
+
   const resolvedEndpoint =
     endpoint || (fcmToken ? `fcm:${fcmToken}` : `local-browser-${platform || 'web'}-${userId}`);
   const existing = await queryOne<{ id: string }>(
@@ -325,6 +333,23 @@ router.post('/push-subscribe', requireAuth, async (req: Request, res: Response) 
   );
 
   res.json({ message: 'Push notifications enabled for this device', fcmRegistered: Boolean(fcmToken) });
+});
+
+router.post('/push-unsubscribe', requireAuth, async (req: Request, res: Response) => {
+  const userId = req.user!.id;
+  const { fcmToken, endpoint } = (req.body || {}) as { fcmToken?: string; endpoint?: string };
+  await ensurePushSubscriptionsTable();
+
+  if (fcmToken) {
+    await execute(`DELETE FROM push_subscriptions WHERE user_id = ? AND fcm_token = ?`, [userId, fcmToken]);
+  }
+  if (endpoint) {
+    await execute(`DELETE FROM push_subscriptions WHERE user_id = ? AND endpoint = ?`, [userId, endpoint]);
+  }
+  if (!fcmToken && !endpoint) {
+    await execute(`DELETE FROM push_subscriptions WHERE user_id = ?`, [userId]);
+  }
+  res.json({ message: 'Push subscription removed for this device' });
 });
 
 router.post('/push-test', requireAuth, async (req: Request, res: Response) => {

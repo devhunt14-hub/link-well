@@ -230,7 +230,7 @@ export function LoginPage() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               className="input-field pl-10 py-3 rounded-2xl bg-slate-50 focus:bg-white"
-              placeholder="admin or you@company.com"
+              placeholder="Enter your username"
             />
           </div>
         </div>
