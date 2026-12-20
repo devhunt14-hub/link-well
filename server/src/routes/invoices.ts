@@ -149,6 +149,18 @@ router.post('/from-quotation/:quotationId', requireAuth, async (req: Request, re
     return;
   }
 
+  const existingInvoice = await queryOne<{ id: string; invoice_number: string }>(
+    `SELECT id, invoice_number FROM invoices WHERE quotation_id = ? AND user_id = ?`,
+    [q.id, userId]
+  );
+  if (existingInvoice) {
+    res.status(409).json({
+      error: `Invoice ${existingInvoice.invoice_number} has already been created for this quotation.`,
+      invoice: existingInvoice,
+    });
+    return;
+  }
+
   const qItems = await queryAll<Record<string, any>>(
     `SELECT * FROM quotation_items WHERE quotation_id = ? ORDER BY sort_order ASC`,
     [q.id]

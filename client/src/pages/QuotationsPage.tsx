@@ -7,7 +7,6 @@ import {
   Download,
   Eye,
   FileText,
-  GitBranch,
   MessageCircle,
   Minus,
   Plus,
@@ -254,11 +253,6 @@ export function QuotationsPage() {
     },
   });
 
-  const reviseMut = useMutation({
-    mutationFn: (id: string) => api(`/quotations/${id}/revise`, { method: 'POST', body: JSON.stringify({}) }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['quotations'] }),
-  });
-
   const sendMut = useMutation({
     mutationFn: (id: string) => api(`/quotations/${id}/send`, { method: 'POST', body: JSON.stringify({ sendEmail: true }) }),
     onSuccess: () => {
@@ -270,8 +264,12 @@ export function QuotationsPage() {
   const convertToInvoiceMut = useMutation({
     mutationFn: (id: string) => api(`/invoices/from-quotation/${id}`, { method: 'POST' }),
     onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['quotations'] });
       queryClient.invalidateQueries({ queryKey: ['invoices'] });
       navigate('/invoices');
+    },
+    onError: (err: any) => {
+      setErrMsg(err?.message || 'Could not convert quotation to invoice');
     },
   });
 
@@ -470,21 +468,23 @@ export function QuotationsPage() {
                     </IconActionBtn>
                   )}
 
-                  <IconActionBtn
-                    label="Create Revision"
-                    onClick={() => reviseMut.mutate(q.id)}
-                    className="bg-amber-50 text-amber-800 hover:bg-amber-100"
-                  >
-                    <GitBranch className="h-4 w-4" />
-                  </IconActionBtn>
-
-                  <IconActionBtn
-                    label="Convert to Invoice"
-                    onClick={() => convertToInvoiceMut.mutate(q.id)}
-                    className="bg-blue-700 text-white hover:bg-blue-800"
-                  >
-                    <Receipt className="h-4 w-4" />
-                  </IconActionBtn>
+                  {q.invoice_id ? (
+                    <IconActionBtn
+                      label={`Invoice Created (${q.invoice_number || 'View'})`}
+                      onClick={() => navigate('/invoices')}
+                      className="bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+                    >
+                      <Receipt className="h-4 w-4" />
+                    </IconActionBtn>
+                  ) : (
+                    <IconActionBtn
+                      label="Convert to Invoice"
+                      onClick={() => convertToInvoiceMut.mutate(q.id)}
+                      className="bg-blue-700 text-white hover:bg-blue-800"
+                    >
+                      <Receipt className="h-4 w-4" />
+                    </IconActionBtn>
+                  )}
 
                   <IconActionBtn
                     label="Delete Quotation"

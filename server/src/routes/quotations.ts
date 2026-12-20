@@ -137,7 +137,12 @@ router.get('/stats', requireAuth, async (req: Request, res: Response) => {
 
 router.get('/', requireAuth, async (req: Request, res: Response) => {
   const quotations = await queryAll(
-    `SELECT * FROM quotations WHERE user_id = ? ORDER BY created_at DESC`,
+    `SELECT q.*,
+            (SELECT i.id FROM invoices i WHERE i.quotation_id = q.id AND i.user_id = q.user_id LIMIT 1) AS invoice_id,
+            (SELECT i.invoice_number FROM invoices i WHERE i.quotation_id = q.id AND i.user_id = q.user_id LIMIT 1) AS invoice_number
+     FROM quotations q
+     WHERE q.user_id = ?
+     ORDER BY q.created_at DESC`,
     [req.user!.id]
   );
   res.json({ quotations });
