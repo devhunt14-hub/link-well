@@ -12,15 +12,26 @@ import { sendGenericEmail } from '../services/email.js';
 import { env } from '../config/env.js';
 
 const router = Router();
+let ensuredFromDetailsColumn = false;
+
+async function ensureFromDetailsColumn() {
+  if (ensuredFromDetailsColumn) return;
+  try {
+    await execute(`ALTER TABLE quotations ADD COLUMN from_details TEXT`);
+  } catch {
+    // Column already exists
+  }
+  ensuredFromDetailsColumn = true;
+}
 
 const itemSchema = z.object({
   product_id: z.string().optional().nullable(),
-  item_name: z.string().optional().default(''),
+  item_name: z.string().nullish().transform((v) => v ?? ''),
   description: z.string().optional().nullable(),
-  quantity: z.number().nonnegative().optional().default(0),
-  unit_price: z.number().nonnegative().optional().default(0),
-  discount_amount: z.number().nonnegative().default(0),
-  tax_rate: z.number().min(0).max(100).default(18),
+  quantity: z.coerce.number().nonnegative().optional().default(0),
+  unit_price: z.coerce.number().nonnegative().optional().default(0),
+  discount_amount: z.coerce.number().nonnegative().optional().default(0),
+  tax_rate: z.coerce.number().min(0).max(100).optional().default(0),
 });
 
 const quotationSchema = z.object({
@@ -28,7 +39,7 @@ const quotationSchema = z.object({
   contact_id: z.string().optional().nullable(),
   lead_id: z.string().optional().nullable(),
   customer_id: z.string().optional().nullable(),
-  customer_name: z.string().optional().default(''),
+  customer_name: z.string().nullish().transform((v) => v ?? ''),
   business_name: z.string().optional().nullable(),
   phone: z.string().optional().nullable(),
   email: z.string().optional().nullable(),
@@ -36,18 +47,18 @@ const quotationSchema = z.object({
   customer_gstin: z.string().optional().nullable(),
   customer_state: z.string().optional().nullable(),
   supplier_state: z.string().optional().nullable(),
-  quotation_date: z.string().optional().default(''),
-  valid_until: z.string().optional().default(''),
+  quotation_date: z.string().nullish().transform((v) => v ?? ''),
+  valid_until: z.string().nullish().transform((v) => v ?? ''),
   prepared_by: z.string().optional().nullable(),
   from_details: z.string().optional().nullable(),
-  currency: z.string().default('INR'),
-  gst_mode: z.enum(['cgst_sgst', 'igst', 'none']).default('cgst_sgst'),
-  overall_discount: z.number().nonnegative().default(0),
-  additional_charges: z.number().nonnegative().default(0),
+  currency: z.string().nullish().transform((v) => v || 'INR'),
+  gst_mode: z.enum(['cgst_sgst', 'igst', 'none']).optional().default('cgst_sgst'),
+  overall_discount: z.coerce.number().nonnegative().optional().default(0),
+  additional_charges: z.coerce.number().nonnegative().optional().default(0),
   payment_terms: z.string().optional().nullable(),
   terms_and_conditions: z.string().optional().nullable(),
   notes: z.string().optional().nullable(),
-  status: z.enum(['draft', 'sent']).default('draft'),
+  status: z.enum(['draft', 'sent']).optional().default('draft'),
   items: z.array(itemSchema).optional().default([]),
 });
 
@@ -141,6 +152,7 @@ router.post('/', requireAuth, async (req: Request, res: Response) => {
     }
     const d = parsed.data;
     const userId = req.user!.id;
+    await ensureFromDetailsColumn();
 
     const cleanItems = (d.items || []).filter(
       (it) => it.item_name.trim() || (it.description && it.description.trim()) || Number(it.quantity) > 0 || Number(it.unit_price) > 0
@@ -231,9 +243,9 @@ router.post('/', requireAuth, async (req: Request, res: Response) => {
     });
 
     res.status(201).json({ quotation: created, items: calc.items });
-  } catch (err) {
+  } catch (err: any) {
     console.error('Create quotation error:', err);
-    res.status(500).json({ error: 'Failed to create quotation' });
+    res.status(500).json({ error: err?.message ? `Failed to create quotation: ${err.message}` : 'Failed to create quotation' });
   }
 });
 

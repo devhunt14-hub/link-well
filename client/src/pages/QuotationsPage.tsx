@@ -206,16 +206,19 @@ export function QuotationsPage() {
 
   const createMut = useMutation({
     mutationFn: (payload: any) => api<{ quotation: any }>('/quotations', { method: 'POST', body: JSON.stringify(payload) }),
-    onSuccess: async (res) => {
+    onSuccess: (res) => {
       setErrMsg('');
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['quotations'] }),
-        queryClient.invalidateQueries({ queryKey: ['quotation-stats'] }),
-        queryClient.invalidateQueries({ queryKey: ['dashboard'] }),
-      ]);
       setShowBuilder(false);
       setBuilderTab('form');
       resetForm();
+      if (res?.quotation) {
+        queryClient.setQueryData<{ quotations: any[] }>(['quotations'], (old) => ({
+          quotations: [res.quotation, ...(old?.quotations || []).filter((q) => q.id !== res.quotation.id)],
+        }));
+      }
+      void queryClient.invalidateQueries({ queryKey: ['quotations'] });
+      void queryClient.invalidateQueries({ queryKey: ['quotation-stats'] });
+      void queryClient.invalidateQueries({ queryKey: ['dashboard'] });
       const num = res?.quotation?.quotation_number;
       setToastMsg(num ? `Quotation ${num} created!` : 'Quotation created!');
       window.setTimeout(() => setToastMsg(''), 4000);
