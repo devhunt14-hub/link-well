@@ -1012,6 +1012,9 @@ router.post('/calls/:callId/end', requireAuth, async (req: Request, res: Respons
   }
 
   const nextStatus = reason === 'rejected' ? 'rejected' : 'ended';
+  emitToUser(call.caller_id, 'call:ended', { callId: call.id, status: nextStatus });
+  emitToUser(call.callee_id, 'call:ended', { callId: call.id, status: nextStatus });
+
   if (call.status !== 'ended' && call.status !== 'rejected') {
     await execute(
       `UPDATE call_sessions SET status = ?, updated_at = datetime('now') WHERE id = ?`,
@@ -1040,8 +1043,6 @@ router.post('/calls/:callId/end', requireAuth, async (req: Request, res: Respons
     emitToUser(call.callee_id, 'chat:message', callMsg);
   }
 
-  emitToUser(call.caller_id, 'call:ended', { callId: call.id, status: nextStatus });
-  emitToUser(call.callee_id, 'call:ended', { callId: call.id, status: nextStatus });
   res.json({ message: 'Call ended' });
 });
 

@@ -124,7 +124,7 @@ export function CallOverlay() {
     setAccepting(false);
   };
 
-  const endCall = async (reason: 'ended' | 'rejected' = 'ended') => {
+  const endCall = (reason: 'ended' | 'rejected' = 'ended') => {
     const id = callIdRef.current || callId;
     const dur = secondsRef.current;
     if (id) {
@@ -134,13 +134,14 @@ export function CallOverlay() {
       window.clearTimeout(declinedTimerRef.current);
       declinedTimerRef.current = null;
     }
+    stopRingAndVibrate();
     clearIncomingCallQueryParam();
     cleanupMedia();
     setCallState('idle');
     setCallId(null);
     setCallError('');
     if (id) {
-      await api(`/network/calls/${id}/end`, {
+      void api(`/network/calls/${id}/end`, {
         method: 'POST',
         body: JSON.stringify({ reason, durationSeconds: dur }),
       }).catch(() => {});
@@ -560,19 +561,16 @@ export function CallOverlay() {
   }, [callState]);
 
   const acceptIncomingCall = async () => {
-    if (!callId || !incomingOfferRef.current || accepting) return;
+    const activeCallId = callIdRef.current || callId;
+    if (!activeCallId || !incomingOfferRef.current || accepting) return;
     setAccepting(true);
     stopRingAndVibrate();
     setCallError('');
+    setCallState('active');
     try {
       if (remoteAudioRef.current) {
         void remoteAudioRef.current.play().catch(() => {});
       }
-
-      const stream = await navigator.mediaDevices.getUserMedia({
-        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
-      });
-      localStreamRef.current = stream;
 
       const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
       pcRef.current = pc;
@@ -586,10 +584,6 @@ export function CallOverlay() {
         }
       };
 
-      stream.getAudioTracks().forEach((track) => {
-        track.enabled = true;
-        pc.addTrack(track, stream);
-      });
       pc.ontrack = (event) => {
         const remoteStream = event.streams[0] || new MediaStream([event.track]);
         attachRemoteAudio(remoteStream);
@@ -597,23 +591,33 @@ export function CallOverlay() {
 
       pc.onicecandidate = (e) => {
         if (!e.candidate) return;
-        void api(`/network/calls/${callId}/candidate`, {
+        void api(`/network/calls/${activeCallId}/candidate`, {
           method: 'POST',
           body: JSON.stringify({ candidate: e.candidate.toJSON() }),
         }).catch(() => {});
       };
 
       const offer = JSON.parse(incomingOfferRef.current);
-      await pc.setRemoteDescription(new RTCSessionDescription(offer));
+      const [stream] = await Promise.all([
+        navigator.mediaDevices.getUserMedia({
+          audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+        }),
+        pc.setRemoteDescription(new RTCSessionDescription(offer)),
+      ]);
+      localStreamRef.current = stream;
+
+      stream.getAudioTracks().forEach((track) => {
+        track.enabled = true;
+        pc.addTrack(track, stream);
+      });
+
       const answer = await pc.createAnswer();
       await pc.setLocalDescription(answer);
 
-      await api(`/network/calls/${callId}/answer`, {
+      void api(`/network/calls/${activeCallId}/answer`, {
         method: 'POST',
         body: JSON.stringify({ answerSdp: JSON.stringify(answer) }),
-      });
-
-      setCallState('active');
+      }).catch(() => {});
     } catch (err: any) {
       setCallError(err.message || 'Microphone access is required to answer.');
     } finally {
