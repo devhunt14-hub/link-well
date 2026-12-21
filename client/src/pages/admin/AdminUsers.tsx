@@ -25,7 +25,6 @@ export function AdminUsers() {
 
   const [search, setSearch] = useState('');
   const [role, setRole] = useState('all');
-  const [plan, setPlan] = useState('all');
   const [verified, setVerified] = useState(searchParams.get('verified') ?? 'all');
   const [suspended, setSuspended] = useState(searchParams.get('suspended') ?? 'all');
   const [sort, setSort] = useState('created_at');
@@ -43,7 +42,6 @@ export function AdminUsers() {
     mobile: '',
     password: '',
     role: 'user',
-    plan_id: 'plan_free',
   });
 
   const [suspendTarget, setSuspendTarget] = useState<any | null>(null);
@@ -58,11 +56,6 @@ export function AdminUsers() {
     window.setTimeout(() => setToast(''), 3500);
   };
 
-  const { data: overview } = useQuery({
-    queryKey: ['admin-overview'],
-    queryFn: () => api<any>('/admin/overview'),
-  });
-
   const queryStr = new URLSearchParams({
     page: String(page),
     limit: '20',
@@ -70,7 +63,6 @@ export function AdminUsers() {
     order,
     ...(search ? { search } : {}),
     ...(role !== 'all' ? { role } : {}),
-    ...(plan !== 'all' ? { plan } : {}),
     ...(verified !== 'all' ? { verified } : {}),
     ...(suspended !== 'all' ? { suspended } : {}),
   }).toString();
@@ -81,7 +73,6 @@ export function AdminUsers() {
       api<{ users: any[]; total: number; page: number; totalPages: number }>(`/admin/users?${queryStr}`),
   });
 
-  const plans = overview?.plans || [];
   const users = data?.users || [];
 
   const createMut = useMutation({
@@ -90,7 +81,7 @@ export function AdminUsers() {
       queryClient.invalidateQueries({ queryKey: ['admin-users'] });
       queryClient.invalidateQueries({ queryKey: ['admin-overview'] });
       setCreateOpen(false);
-      setCreateForm({ full_name: '', email: '', username: '', mobile: '', password: '', role: 'user', plan_id: 'plan_free' });
+      setCreateForm({ full_name: '', email: '', username: '', mobile: '', password: '', role: 'user' });
       notify('User created successfully');
     },
     onError: (err: any) => setErrorMsg(err?.message || 'Could not create user'),
@@ -119,17 +110,6 @@ export function AdminUsers() {
     onError: (err: any) => setErrorMsg(err?.message || 'Could not activate user'),
   });
 
-  const planMut = useMutation({
-    mutationFn: ({ id, planId }: { id: string; planId: string }) =>
-      api(`/admin/users/${id}/plan`, { method: 'POST', body: JSON.stringify({ planId }) }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['admin-users'] });
-      queryClient.invalidateQueries({ queryKey: ['admin-overview'] });
-      notify('Plan updated');
-    },
-    onError: (err: any) => setErrorMsg(err?.message || 'Could not change plan'),
-  });
-
   const deleteMut = useMutation({
     mutationFn: ({ id, confirmEmail }: { id: string; confirmEmail: string }) =>
       api(`/admin/users/${id}`, { method: 'DELETE', body: JSON.stringify({ confirmEmail }) }),
@@ -146,7 +126,7 @@ export function AdminUsers() {
   });
 
   const exportCsv = () => {
-    const header = ['Name', 'Email', 'Username', 'Code', 'Mobile', 'Role', 'Plan', 'Verified', 'Suspended', 'Created'];
+    const header = ['Name', 'Email', 'Username', 'Code', 'Mobile', 'Role', 'Verified', 'Suspended', 'Created'];
     const lines = [
       header.join(','),
       ...users.map((u) =>
@@ -157,7 +137,6 @@ export function AdminUsers() {
           u.user_code || '',
           u.mobile || '',
           u.role,
-          u.plan_name || 'Free',
           u.is_verified ? 'Yes' : 'No',
           u.is_suspended ? 'Yes' : 'No',
           u.created_at,
@@ -208,7 +187,7 @@ export function AdminUsers() {
       )}
 
       {/* Search & Filters */}
-      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 grid sm:grid-cols-2 lg:grid-cols-6 gap-2.5">
+      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 grid sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
         <div className="relative sm:col-span-2">
           <Search className="h-4 w-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
@@ -222,12 +201,6 @@ export function AdminUsers() {
           <option value="all">All Roles</option>
           <option value="user">User</option>
           <option value="admin">Admin</option>
-        </select>
-        <select value={plan} onChange={(e) => { setPlan(e.target.value); setPage(1); }} className="input-field dark:bg-slate-950 dark:border-slate-700 dark:text-white">
-          <option value="all">All Plans</option>
-          {plans.map((p: any) => (
-            <option key={p.id} value={p.id}>{p.name}</option>
-          ))}
         </select>
         <select value={verified} onChange={(e) => { setVerified(e.target.value); setPage(1); }} className="input-field dark:bg-slate-950 dark:border-slate-700 dark:text-white">
           <option value="all">Verified: Any</option>
@@ -290,22 +263,6 @@ export function AdminUsers() {
             key: 'role',
             header: 'Role',
             render: (u) => <StatusTag label={u.role} variant={u.role === 'admin' ? 'info' : 'neutral'} />,
-          },
-          {
-            key: 'plan',
-            header: 'Plan',
-            render: (u) => (
-              <select
-                value={u.plan_id || 'plan_free'}
-                onClick={(e) => e.stopPropagation()}
-                onChange={(e) => planMut.mutate({ id: u.id, planId: e.target.value })}
-                className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2 py-1 text-xs font-semibold"
-              >
-                {plans.map((p: any) => (
-                  <option key={p.id} value={p.id}>{p.name}</option>
-                ))}
-              </select>
-            ),
           },
           {
             key: 'status',
@@ -401,15 +358,10 @@ export function AdminUsers() {
               <input placeholder="Username (optional)" value={createForm.username} onChange={(e) => setCreateForm({ ...createForm, username: e.target.value })} className="input-field dark:bg-slate-950 dark:border-slate-700 dark:text-white" />
               <input placeholder="Mobile (optional)" value={createForm.mobile} onChange={(e) => setCreateForm({ ...createForm, mobile: e.target.value })} className="input-field dark:bg-slate-950 dark:border-slate-700 dark:text-white" />
               <input type="password" required minLength={6} placeholder="Password (min 6 chars) *" value={createForm.password} onChange={(e) => setCreateForm({ ...createForm, password: e.target.value })} className="input-field dark:bg-slate-950 dark:border-slate-700 dark:text-white" />
-              <div className="grid grid-cols-2 gap-2">
+              <div>
                 <select value={createForm.role} onChange={(e) => setCreateForm({ ...createForm, role: e.target.value })} className="input-field dark:bg-slate-950 dark:border-slate-700 dark:text-white">
                   <option value="user">User</option>
                   <option value="admin">Admin</option>
-                </select>
-                <select value={createForm.plan_id} onChange={(e) => setCreateForm({ ...createForm, plan_id: e.target.value })} className="input-field dark:bg-slate-950 dark:border-slate-700 dark:text-white">
-                  {plans.map((p: any) => (
-                    <option key={p.id} value={p.id}>{p.name}</option>
-                  ))}
                 </select>
               </div>
               <div className="flex gap-2 pt-1">

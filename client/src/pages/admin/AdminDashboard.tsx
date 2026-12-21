@@ -19,9 +19,6 @@ import {
   Bar,
   BarChart,
   CartesianGrid,
-  Cell,
-  Pie,
-  PieChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -31,8 +28,6 @@ import { api } from '../../lib/api';
 import { useSiteConfig } from '../../lib/siteConfig';
 import { StatCard } from '../../components/admin/StatCard';
 import { StatusTag } from '../../components/admin/StatusTag';
-
-const PIE_COLORS = ['#1d4ed8', '#0ea5e9', '#10b981', '#f59e0b', '#ef4444', '#6366f1'];
 
 export function AdminDashboard() {
   const siteConfig = useSiteConfig();
@@ -49,7 +44,6 @@ export function AdminDashboard() {
   });
 
   const stats = overview?.stats || {};
-  const usersByPlan = (overview?.usersByPlan || []) as { name: string; value: number }[];
   const activityTrend = (overview?.activityTrend || []) as { day: string; count: number }[];
   const recentSignups = (overview?.recentSignups || []) as any[];
   const recentAuditLogs = (overview?.recentAuditLogs || []) as any[];
@@ -72,40 +66,18 @@ export function AdminDashboard() {
       </div>
 
       {/* Charts */}
-      <div className="grid lg:grid-cols-3 gap-4">
-        <div className="lg:col-span-2 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-3">
-          <h2 className="font-bold text-sm">Signups per Month (Last 12 Months)</h2>
-          <div className="h-60 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={signupsSeries}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                <XAxis dataKey="month" tick={{ fontSize: 11 }} />
-                <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
-                <Tooltip />
-                <Bar dataKey="count" fill={brand} radius={[6, 6, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        </div>
-
-        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-3">
-          <h2 className="font-bold text-sm">Users by Plan</h2>
-          {usersByPlan.length === 0 ? (
-            <p className="text-xs text-slate-500 py-16 text-center">No plan data yet.</p>
-          ) : (
-            <div className="h-60 w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                  <Pie data={usersByPlan} dataKey="value" nameKey="name" innerRadius={48} outerRadius={80} paddingAngle={3}>
-                    {usersByPlan.map((_entry, idx) => (
-                      <Cell key={idx} fill={PIE_COLORS[idx % PIE_COLORS.length]} />
-                    ))}
-                  </Pie>
-                  <Tooltip />
-                </PieChart>
-              </ResponsiveContainer>
-            </div>
-          )}
+      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-3">
+        <h2 className="font-bold text-sm">Signups per Month (Last 12 Months)</h2>
+        <div className="h-60 w-full">
+          <ResponsiveContainer width="100%" height="100%">
+            <BarChart data={signupsSeries}>
+              <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+              <XAxis dataKey="month" tick={{ fontSize: 11 }} />
+              <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
+              <Tooltip />
+              <Bar dataKey="count" fill={brand} radius={[6, 6, 0, 0]} />
+            </BarChart>
+          </ResponsiveContainer>
         </div>
       </div>
 
@@ -186,8 +158,7 @@ export function AdminDashboard() {
                     <p className="text-[11px] text-slate-500 truncate">{u.email}</p>
                   </div>
                   <div className="flex items-center gap-1.5 shrink-0">
-                    <StatusTag label={u.plan_name || 'Free'} variant="info" />
-                    {u.is_suspended ? <StatusTag label="Suspended" variant="danger" /> : null}
+                    {u.is_suspended ? <StatusTag label="Suspended" variant="danger" /> : <StatusTag label="Active" variant="success" />}
                   </div>
                 </Link>
               ))}

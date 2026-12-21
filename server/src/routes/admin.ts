@@ -1363,4 +1363,63 @@ router.put('/settings', async (req: Request, res: Response) => {
   res.json({ message: 'Settings saved', ...parsed.data });
 });
 
+// Logged-in admin can change their own username, email, name & password
+router.put('/account', async (req: Request, res: Response) => {
+  const adminId = req.user!.id;
+  const schema = z.object({
+    full_name: z.string().min(2).max(120).optional(),
+    email: z.string().email().max(200).optional(),
+    username: z.string().min(3).max(60).optional(),
+    password: z.string().min(6).max(100).optional(),
+  });
+  const parsed = schema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.errors[0]?.message || 'Invalid credentials' });
+    return;
+  }
+
+  const { full_name, email, username, password } = parsed.data;
+  if (username) {
+    const cleanUser = username.toLowerCase().trim().replace(/[^a-z0-9_]/g, '');
+    if (cleanUser.length < 3) {
+      res.status(400).json({ error: 'Username must be at least 3 characters' });
+      return;
+    }
+    const taken = await queryOne(`SELECT id FROM users WHERE lower(username) = ? AND id != ?`, [cleanUser, adminId]);
+    if (taken) {
+      res.status(409).json({ error: 'Username is already taken' });
+      return;
+    }
+    await execute(`UPDATE users SET username = ?, updated_at = datetime('now') WHERE id = ?`, [cleanUser, adminId]);
+  }
+
+  if (email) {
+    const cleanEmail = email.toLowerCase().trim();
+    const taken = await queryOne(`SELECT id FROM users WHERE lower(email) = ? AND id != ?`, [cleanEmail, adminId]);
+    if (taken) {
+      res.status(409).json({ error: 'Email is already in use' });
+      return;
+    }
+    await execute(`UPDATE users SET email = ?, updated_at = datetime('now') WHERE id = ?`, [cleanEmail, adminId]);
+  }
+
+  if (full_name) {
+    await execute(`UPDATE users SET full_name = ?, updated_at = datetime('now') WHERE id = ?`, [full_name.trim(), adminId]);
+  }
+
+  if (password) {
+    const hash = await hashPassword(password);
+    await execute(`UPDATE users SET password_hash = ?, updated_at = datetime('now') WHERE id = ?`, [hash, adminId]);
+  }
+
+  invalidateAuthUserCache(adminId);
+  await writeAuditLog(req, 'admin.account_update', { targetUserId: adminId, details: { changedPassword: Boolean(password) } });
+
+  const updated = await queryOne(
+    `SELECT id, full_name, email, username, user_code, role, is_verified, onboarding_completed FROM users WHERE id = ?`,
+    [adminId]
+  );
+  res.json({ message: 'Admin credentials updated', user: updated });
+});
+
 export default router;

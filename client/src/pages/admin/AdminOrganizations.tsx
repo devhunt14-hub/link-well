@@ -10,24 +10,16 @@ import { StatusTag } from '../../components/admin/StatusTag';
 export function AdminOrganizations() {
   const navigate = useNavigate();
   const [search, setSearch] = useState('');
-  const [plan, setPlan] = useState('all');
   const [status, setStatus] = useState('all');
   const [page, setPage] = useState(1);
 
-  const { data: overview } = useQuery({
-    queryKey: ['admin-overview'],
-    queryFn: () => api<any>('/admin/overview'),
-  });
-
   const { data, isLoading, error } = useQuery({
-    queryKey: ['admin-orgs', search, plan, status, page],
+    queryKey: ['admin-orgs', search, status, page],
     queryFn: () =>
       api<{ organizations: any[]; total: number; page: number; totalPages: number }>(
-        `/admin/organizations?search=${encodeURIComponent(search)}&plan=${encodeURIComponent(plan)}&status=${encodeURIComponent(status)}&page=${page}&limit=20`
+        `/admin/organizations?search=${encodeURIComponent(search)}&status=${encodeURIComponent(status)}&page=${page}&limit=20`
       ),
   });
-
-  const plans = overview?.plans || [];
 
   return (
     <div className="space-y-4">
@@ -41,16 +33,6 @@ export function AdminOrganizations() {
             className="input-field pl-10 dark:bg-slate-950 dark:border-slate-700 dark:text-white"
           />
         </div>
-        <select
-          value={plan}
-          onChange={(e) => { setPlan(e.target.value); setPage(1); }}
-          className="input-field sm:w-44 dark:bg-slate-950 dark:border-slate-700 dark:text-white"
-        >
-          <option value="all">All Plans</option>
-          {plans.map((p: any) => (
-            <option key={p.id} value={p.id}>{p.name}</option>
-          ))}
-        </select>
         <select
           value={status}
           onChange={(e) => { setStatus(e.target.value); setPage(1); }}
@@ -89,11 +71,6 @@ export function AdminOrganizations() {
                 <p className="text-[11px] text-slate-500">{r.owner_email}</p>
               </div>
             ),
-          },
-          {
-            key: 'plan',
-            header: 'Plan',
-            render: (r) => <StatusTag label={r.plan_name || 'Free'} variant="info" />,
           },
           {
             key: 'contacts',

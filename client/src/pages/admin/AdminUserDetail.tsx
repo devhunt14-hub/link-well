@@ -28,11 +28,6 @@ export function AdminUserDetail() {
     window.setTimeout(() => setToast(''), 3500);
   };
 
-  const { data: overview } = useQuery({
-    queryKey: ['admin-overview'],
-    queryFn: () => api<any>('/admin/overview'),
-  });
-
   const { data, isLoading, error } = useQuery({
     queryKey: ['admin-user-detail', id],
     queryFn: () => api<any>(`/admin/users/${id}`),
@@ -74,15 +69,6 @@ export function AdminUserDetail() {
     onError: (err: any) => setErrorMsg(err?.message || 'Activate failed'),
   });
 
-  const planMut = useMutation({
-    mutationFn: (planId: string) => api(`/admin/users/${id}/plan`, { method: 'POST', body: JSON.stringify({ planId }) }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['admin-user-detail', id] });
-      notify('Plan updated');
-    },
-    onError: (err: any) => setErrorMsg(err?.message || 'Plan update failed'),
-  });
-
   const deleteMut = useMutation({
     mutationFn: (confirmEmail: string) =>
       api(`/admin/users/${id}`, { method: 'DELETE', body: JSON.stringify({ confirmEmail }) }),
@@ -110,7 +96,6 @@ export function AdminUserDetail() {
   const up = data.userProfile;
   const bp = data.businessProfile;
   const usage = data.usage || {};
-  const plans = overview?.plans || [];
 
   const tabs: { key: DetailTab; label: string }[] = [
     { key: 'contacts', label: `Contacts (${usage.contacts ?? 0})` },
@@ -180,15 +165,6 @@ export function AdminUserDetail() {
               <Ban className="h-3.5 w-3.5" /> Suspend
             </button>
           )}
-          <select
-            value={u.plan_id || 'plan_free'}
-            onChange={(e) => planMut.mutate(e.target.value)}
-            className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs font-semibold"
-          >
-            {plans.map((p: any) => (
-              <option key={p.id} value={p.id}>{p.name}</option>
-            ))}
-          </select>
           <button
             type="button"
             onClick={() => setDeleteOpen(true)}
@@ -200,7 +176,7 @@ export function AdminUserDetail() {
       </div>
 
       {/* Info Cards */}
-      <div className="grid md:grid-cols-3 gap-4 text-xs">
+      <div className="grid md:grid-cols-2 gap-4 text-xs">
         <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-2">
           <h3 className="font-bold text-sm">Profile Details</h3>
           <p><span className="text-slate-500">Mobile:</span> {u.mobile || '—'}</p>
@@ -219,12 +195,6 @@ export function AdminUserDetail() {
           <p><span className="text-slate-500">City:</span> {bp?.city || '—'}</p>
           <p><span className="text-slate-500">Website:</span> {bp?.website || '—'}</p>
           <p><span className="text-slate-500">GSTIN:</span> {bp?.gstin || '—'}</p>
-        </div>
-
-        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-2">
-          <h3 className="font-bold text-sm">Subscription &amp; Plan</h3>
-          <p><span className="text-slate-500">Current Plan:</span> <strong>{u.plan_name || 'Free'}</strong></p>
-          <p><span className="text-slate-500">Status:</span> {u.subscription_status || 'active'}</p>
           {u.is_suspended && (
             <div className="p-2.5 rounded-xl bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 mt-2">
               <p className="font-bold">Suspended</p>
