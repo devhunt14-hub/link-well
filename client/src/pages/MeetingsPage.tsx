@@ -8,7 +8,8 @@ import { buildMeetingWhatsAppUrl, formatMinutesAsHoursMinutes } from '../lib/sha
 
 function isMeetingOverdue(m: any): boolean {
   if (!m) return false;
-  if (m.status === 'completed' || m.status === 'cancelled') return false;
+  if (m.status === 'missed') return true;
+  if (m.status === 'completed' || m.status === 'cancelled' || m.status === 'confirmed') return false;
   const raw = m.scheduled_at || (m.meeting_date ? `${m.meeting_date}T${m.meeting_time || '23:59'}:00` : '');
   if (!raw) return false;
   const ts = new Date(raw).getTime();
@@ -96,10 +97,41 @@ export function MeetingsPage() {
 
   const statusMut = useMutation({
     mutationFn: ({ id, status }: { id: string; status: string }) =>
-      api(`/meetings/${id}`, { method: 'PUT', body: JSON.stringify({ status }) }),
-    onSuccess: () => {
+      api<{ meeting?: any }>(`/meetings/${id}`, { method: 'PUT', body: JSON.stringify({ status }) }),
+    onMutate: async ({ id, status }) => {
+      await queryClient.cancelQueries({ queryKey: ['meetings'] });
+      const prev = queryClient.getQueryData<{ meetings: any[] }>(['meetings']);
+      if (prev?.meetings) {
+        queryClient.setQueryData(['meetings'], {
+          ...prev,
+          meetings: prev.meetings.map((m) => (m.id === id ? { ...m, status } : m)),
+        });
+      }
+      return { prev };
+    },
+    onError: (err: any, _vars, ctx) => {
+      if (ctx?.prev) {
+        queryClient.setQueryData(['meetings'], ctx.prev);
+      }
+      setAlarmNotice(err?.message || 'Could not update meeting status');
+      window.setTimeout(() => setAlarmNotice(''), 3500);
+    },
+    onSuccess: (res, { id, status }) => {
+      const updated = res?.meeting;
+      if (updated) {
+        const prev = queryClient.getQueryData<{ meetings: any[] }>(['meetings']);
+        if (prev?.meetings) {
+          queryClient.setQueryData(['meetings'], {
+            ...prev,
+            meetings: prev.meetings.map((m) => (m.id === id ? { ...m, ...updated } : m)),
+          });
+        }
+      }
       queryClient.invalidateQueries({ queryKey: ['meetings'] });
       queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+      const label = status.charAt(0).toUpperCase() + status.slice(1);
+      setAlarmNotice(`Meeting status changed to ${label}`);
+      window.setTimeout(() => setAlarmNotice(''), 3000);
     },
   });
 
@@ -300,6 +332,15 @@ export function MeetingsPage() {
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <span className="text-[11px] font-bold uppercase px-2 py-0.5 rounded-full bg-blue-100 text-blue-800">{m.meeting_type}</span>
+                    {m.status === 'confirmed' && (
+                      <span className="text-[11px] font-bold uppercase px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">Confirmed</span>
+                    )}
+                    {m.status === 'completed' && (
+                      <span className="text-[11px] font-bold uppercase px-2 py-0.5 rounded-full bg-slate-200 text-slate-700">Completed</span>
+                    )}
+                    {m.status === 'cancelled' && (
+                      <span className="text-[11px] font-bold uppercase px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">Cancelled</span>
+                    )}
                     {overdue && (
                       <span className="text-[11px] font-bold uppercase px-2 py-0.5 rounded-full bg-red-600 text-white">Overdue</span>
                     )}
@@ -346,9 +387,9 @@ export function MeetingsPage() {
 
               <div className="pt-2 border-t border-slate-100 flex items-center justify-between gap-2">
                 <select
-                  value={overdue && m.status === 'upcoming' ? 'missed' : m.status}
+                  value={m.status}
                   onChange={(e) => statusMut.mutate({ id: m.id, status: e.target.value })}
-                  className="text-xs font-semibold rounded-lg border border-slate-200 px-2.5 py-1.5 bg-slate-50"
+                  className="text-xs font-semibold rounded-lg border border-slate-200 px-2.5 py-1.5 bg-slate-50 cursor-pointer"
                 >
                   <option value="upcoming">Upcoming</option>
                   <option value="confirmed">Confirmed</option>

@@ -158,8 +158,8 @@ router.post('/', requireAuth, async (req: Request, res: Response) => {
 
 router.put('/:id', requireAuth, async (req: Request, res: Response) => {
   const userId = req.user!.id;
-  const existing = await queryOne<{ id: string; meeting_date: string; meeting_time: string }>(
-    `SELECT id, meeting_date, meeting_time FROM meetings WHERE id = ? AND user_id = ?`,
+  const existing = await queryOne<{ id: string; meeting_date: string; meeting_time: string; scheduled_at: string }>(
+    `SELECT id, meeting_date, meeting_time, scheduled_at FROM meetings WHERE id = ? AND user_id = ?`,
     [String(req.params.id), userId]
   );
   if (!existing) {
@@ -175,7 +175,10 @@ router.put('/:id', requireAuth, async (req: Request, res: Response) => {
   const d = parsed.data;
   const nextDate = d.meeting_date || existing.meeting_date;
   const nextTime = d.meeting_time || existing.meeting_time;
-  const scheduledAt = computeScheduledIso(nextDate, nextTime, d.scheduled_at);
+  const shouldRecomputeTime = Boolean(d.meeting_date || d.meeting_time || d.scheduled_at);
+  const scheduledAt = shouldRecomputeTime
+    ? computeScheduledIso(nextDate, nextTime, d.scheduled_at)
+    : existing.scheduled_at;
 
   await execute(
     `UPDATE meetings SET
