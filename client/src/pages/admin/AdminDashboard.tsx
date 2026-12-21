@@ -50,7 +50,30 @@ export function AdminDashboard() {
   const signupsSeries = signupStats?.series || [];
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
+      {/* Blue Hero Banner matching User Dashboard */}
+      <div className="rounded-2xl bg-blue-700 text-white p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm">
+        <div>
+          <p className="text-[11px] font-bold uppercase tracking-wider text-blue-100">
+            {siteConfig.app_name} • Admin Console
+          </p>
+          <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight mt-0.5">
+            Platform Overview
+          </h2>
+          <p className="text-xs text-blue-100 mt-0.5">
+            Monitor users, organizations, complaints, and platform activity.
+          </p>
+        </div>
+        <div className="flex items-center gap-2 shrink-0">
+          <Link to="/admin/users" className="px-3.5 py-2 rounded-xl bg-white text-blue-800 hover:bg-blue-50 text-xs font-bold">
+            Manage Users
+          </Link>
+          <Link to="/admin/app-content" className="px-3.5 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold">
+            Edit Content
+          </Link>
+        </div>
+      </div>
+
       {/* Stat Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
         <StatCard label="Total Users" value={stats.totalUsers ?? 0} icon={Users} loading={isLoading} />
