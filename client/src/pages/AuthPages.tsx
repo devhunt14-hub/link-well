@@ -176,6 +176,8 @@ export function LoginPage() {
       setAuth(res.user, res.token);
       if (nextUrl && nextUrl.startsWith('/')) {
         navigate(nextUrl);
+      } else if (res.user.role === 'admin') {
+        navigate('/admin');
       } else {
         navigate(res.user.onboarding_completed ? '/dashboard' : '/onboarding');
       }
