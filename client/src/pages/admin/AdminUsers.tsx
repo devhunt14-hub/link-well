@@ -1,4 +1,4 @@
-import { FormEvent, useState } from 'react';
+﻿import { FormEvent, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -165,7 +165,7 @@ export function AdminUsers() {
           <button
             type="button"
             onClick={exportCsv}
-            className="btn-secondary px-3.5 py-2 text-xs gap-1.5 cursor-pointer dark:bg-slate-900 dark:border-slate-700 dark:text-slate-200"
+            className="btn-secondary px-3.5 py-2 text-xs gap-1.5 cursor-pointer"
           >
             <Download className="h-4 w-4" /> Export CSV
           </button>
@@ -173,12 +173,12 @@ export function AdminUsers() {
       </div>
 
       {toast && (
-        <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900 text-emerald-800 dark:text-emerald-300 text-xs font-semibold">
+        <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold">
           {toast}
         </div>
       )}
       {errorMsg && (
-        <div className="p-3 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 text-red-700 dark:text-red-300 text-xs font-semibold">
+        <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-semibold">
           {errorMsg}
         </div>
       )}
@@ -207,7 +207,7 @@ export function AdminUsers() {
 
       <div className="flex items-center justify-end gap-2 text-xs">
         <span className="text-slate-500">Sort by:</span>
-        <select value={sort} onChange={(e) => setSort(e.target.value)} className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5">
+        <select value={sort} onChange={(e) => setSort(e.target.value)} className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5">
           <option value="created_at">Joined Date</option>
           <option value="full_name">Name</option>
           <option value="email">Email</option>
@@ -216,7 +216,7 @@ export function AdminUsers() {
         <button
           type="button"
           onClick={() => setOrder((o) => (o === 'asc' ? 'desc' : 'asc'))}
-          className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5 font-semibold cursor-pointer"
+          className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-semibold cursor-pointer"
         >
           {order === 'asc' ? 'Asc' : 'Desc'}
         </button>
@@ -234,7 +234,7 @@ export function AdminUsers() {
             header: 'User',
             render: (u) => (
               <div className="flex items-center gap-2.5 min-w-0">
-                <div className="h-8 w-8 rounded-full bg-slate-200 dark:bg-slate-800 flex items-center justify-center font-bold text-xs shrink-0 overflow-hidden">
+                <div className="h-8 w-8 rounded-full bg-slate-200 flex items-center justify-center font-bold text-xs shrink-0 overflow-hidden">
                   {u.avatar_url ? (
                     <img src={u.avatar_url} alt={u.full_name} className="h-full w-full object-cover" />
                   ) : (
@@ -242,7 +242,7 @@ export function AdminUsers() {
                   )}
                 </div>
                 <div className="min-w-0">
-                  <Link to={`/admin/users/${u.id}`} className="font-bold text-slate-900 dark:text-white hover:underline block truncate">
+                  <Link to={`/admin/users/${u.id}`} className="font-bold text-slate-900 hover:underline block truncate">
                     {u.full_name}
                   </Link>
                   <p className="text-[11px] text-slate-500 truncate">{u.email}</p>
@@ -281,7 +281,7 @@ export function AdminUsers() {
                 <button
                   type="button"
                   onClick={() => navigate(`/admin/users/${u.id}`)}
-                  className="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-blue-50 text-slate-700 dark:text-slate-200 cursor-pointer"
+                  className="p-1.5 rounded-lg bg-slate-100 hover:bg-blue-50 text-slate-700 cursor-pointer"
                   title="View user"
                 >
                   <Eye className="h-3.5 w-3.5" />
@@ -329,10 +329,10 @@ export function AdminUsers() {
       {/* Create User Modal */}
       {createOpen && (
         <div className="fixed inset-0 z-[100] bg-slate-950/70 flex items-start sm:items-center justify-center ios-modal-overlay">
-          <div className="w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 my-auto p-5 ios-modal-card space-y-4">
-            <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
+          <div className="w-full max-w-md rounded-2xl bg-white border border-slate-200 my-auto p-5 ios-modal-card space-y-4">
+            <div className="flex items-center justify-between pb-2 border-b border-slate-100">
               <h3 className="font-bold text-base">Create User</h3>
-              <button type="button" onClick={() => setCreateOpen(false)} className="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 cursor-pointer">
+              <button type="button" onClick={() => setCreateOpen(false)} className="p-1.5 rounded-lg bg-slate-100 cursor-pointer">
                 <X className="h-4 w-4" />
               </button>
             </div>
@@ -343,13 +343,13 @@ export function AdminUsers() {
               }}
               className="space-y-3"
             >
-              <input required placeholder="Full Name *" value={createForm.full_name} onChange={(e) => setCreateForm({ ...createForm, full_name: e.target.value })} className="input-field dark:bg-slate-950 dark:border-slate-700 dark:text-white" />
-              <input type="email" required placeholder="Email *" value={createForm.email} onChange={(e) => setCreateForm({ ...createForm, email: e.target.value })} className="input-field dark:bg-slate-950 dark:border-slate-700 dark:text-white" />
-              <input placeholder="Username (optional)" value={createForm.username} onChange={(e) => setCreateForm({ ...createForm, username: e.target.value })} className="input-field dark:bg-slate-950 dark:border-slate-700 dark:text-white" />
-              <input placeholder="Mobile (optional)" value={createForm.mobile} onChange={(e) => setCreateForm({ ...createForm, mobile: e.target.value })} className="input-field dark:bg-slate-950 dark:border-slate-700 dark:text-white" />
-              <input type="password" required minLength={6} placeholder="Password (min 6 chars) *" value={createForm.password} onChange={(e) => setCreateForm({ ...createForm, password: e.target.value })} className="input-field dark:bg-slate-950 dark:border-slate-700 dark:text-white" />
+              <input required placeholder="Full Name *" value={createForm.full_name} onChange={(e) => setCreateForm({ ...createForm, full_name: e.target.value })} className="input-field" />
+              <input type="email" required placeholder="Email *" value={createForm.email} onChange={(e) => setCreateForm({ ...createForm, email: e.target.value })} className="input-field" />
+              <input placeholder="Username (optional)" value={createForm.username} onChange={(e) => setCreateForm({ ...createForm, username: e.target.value })} className="input-field" />
+              <input placeholder="Mobile (optional)" value={createForm.mobile} onChange={(e) => setCreateForm({ ...createForm, mobile: e.target.value })} className="input-field" />
+              <input type="password" required minLength={6} placeholder="Password (min 6 chars) *" value={createForm.password} onChange={(e) => setCreateForm({ ...createForm, password: e.target.value })} className="input-field" />
               <div>
-                <select value={createForm.role} onChange={(e) => setCreateForm({ ...createForm, role: e.target.value })} className="input-field dark:bg-slate-950 dark:border-slate-700 dark:text-white">
+                <select value={createForm.role} onChange={(e) => setCreateForm({ ...createForm, role: e.target.value })} className="input-field">
                   <option value="user">User</option>
                   <option value="admin">Admin</option>
                 </select>
@@ -394,7 +394,7 @@ export function AdminUsers() {
               value={suspendReason}
               onChange={(e) => setSuspendReason(e.target.value)}
               placeholder="Explain why this account is being suspended..."
-              className="input-field dark:bg-slate-950 dark:border-slate-700 dark:text-white"
+              className="input-field"
             />
           </div>
           <div>
@@ -402,7 +402,7 @@ export function AdminUsers() {
             <select
               value={suspendDuration}
               onChange={(e) => setSuspendDuration(e.target.value as any)}
-              className="input-field dark:bg-slate-950 dark:border-slate-700 dark:text-white"
+              className="input-field"
             >
               <option value="7">7 days</option>
               <option value="30">30 days</option>

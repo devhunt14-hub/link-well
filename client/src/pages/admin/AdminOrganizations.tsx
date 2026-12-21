@@ -1,4 +1,4 @@
-import { useState } from 'react';
+﻿import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { Search } from 'lucide-react';
@@ -23,20 +23,20 @@ export function AdminOrganizations() {
 
   return (
     <div className="space-y-4">
-      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 flex flex-col sm:flex-row gap-3">
+      <div className="rounded-2xl border border-slate-200 bg-white p-4 flex flex-col sm:flex-row gap-3">
         <div className="relative flex-1">
           <Search className="h-4 w-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             value={search}
             onChange={(e) => { setSearch(e.target.value); setPage(1); }}
             placeholder="Search business name, owner, or email..."
-            className="input-field pl-10 dark:bg-slate-950 dark:border-slate-700 dark:text-white"
+            className="input-field pl-10"
           />
         </div>
         <select
           value={status}
           onChange={(e) => { setStatus(e.target.value); setPage(1); }}
-          className="input-field sm:w-40 dark:bg-slate-950 dark:border-slate-700 dark:text-white"
+          className="input-field sm:w-40"
         >
           <option value="all">All Status</option>
           <option value="active">Active</option>
@@ -57,7 +57,7 @@ export function AdminOrganizations() {
             header: 'Business Name',
             render: (r) => (
               <div>
-                <p className="font-bold text-slate-900 dark:text-white">{r.business_name || 'Unnamed Business'}</p>
+                <p className="font-bold text-slate-900">{r.business_name || 'Unnamed Business'}</p>
                 {r.business_category && <p className="text-[11px] text-slate-500">{r.business_category}</p>}
               </div>
             ),

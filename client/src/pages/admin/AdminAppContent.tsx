@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+﻿import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CheckCircle2, RotateCcw, Save } from 'lucide-react';
 import { api } from '../../lib/api';
@@ -127,7 +127,7 @@ export function AdminAppContent() {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-xs text-slate-600 dark:text-slate-400">
+        <p className="text-xs text-slate-600">
           Edit branding, logos, landing page, auth text, legal pages, and support details.
         </p>
         <div className="flex gap-2">
@@ -135,7 +135,7 @@ export function AdminAppContent() {
             type="button"
             disabled={resetMut.isPending}
             onClick={() => resetMut.mutate()}
-            className="btn-secondary px-3.5 py-2 text-xs gap-1.5 cursor-pointer dark:bg-slate-900 dark:border-slate-700 dark:text-slate-200"
+            className="btn-secondary px-3.5 py-2 text-xs gap-1.5 cursor-pointer"
           >
             <RotateCcw className="h-3.5 w-3.5" /> Reset to default
           </button>
@@ -184,7 +184,7 @@ export function AdminAppContent() {
 
       {/* Live Preview: Landing Hero + Login Card */}
       <div className="grid lg:grid-cols-2 gap-4">
-        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-3">
+        <div className="rounded-2xl border border-slate-200 bg-white p-5 space-y-3">
           <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Live Landing Hero Preview</p>
           <div className="rounded-xl p-5 text-white space-y-2.5" style={{ backgroundColor: primary }}>
             <span className="inline-block px-2.5 py-0.5 rounded-full bg-white/20 text-[10px] font-bold uppercase">
@@ -207,7 +207,7 @@ export function AdminAppContent() {
           </div>
         </div>
 
-        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-3">
+        <div className="rounded-2xl border border-slate-200 bg-white p-5 space-y-3">
           <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Live Login Preview</p>
           <div className="rounded-xl border border-slate-200 bg-slate-50 p-5 text-center space-y-2.5 text-slate-900">
             <div className="flex items-center justify-center gap-2">
@@ -237,8 +237,8 @@ export function AdminAppContent() {
       {/* Field Sections */}
       <div className="space-y-4">
         {SECTIONS.map((sec) => (
-          <div key={sec.title} className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-3.5">
-            <h3 className="font-bold text-sm border-b border-slate-100 dark:border-slate-800 pb-2">{sec.title}</h3>
+          <div key={sec.title} className="rounded-2xl border border-slate-200 bg-white p-5 space-y-3.5">
+            <h3 className="font-bold text-sm border-b border-slate-100 pb-2">{sec.title}</h3>
             <div className="grid sm:grid-cols-2 gap-3.5">
               {sec.fields.map((f) => (
                 <div key={f.key} className={f.multiline ? 'sm:col-span-2' : ''}>
@@ -248,7 +248,7 @@ export function AdminAppContent() {
                       rows={3}
                       value={draft[f.key] || ''}
                       onChange={(e) => setDraft((prev) => ({ ...prev, [f.key]: e.target.value }))}
-                      className="input-field dark:bg-slate-950 dark:border-slate-700 dark:text-white"
+                      className="input-field"
                     />
                   ) : f.type === 'color' ? (
                     <div className="flex items-center gap-2">
@@ -261,14 +261,14 @@ export function AdminAppContent() {
                       <input
                         value={draft[f.key] || ''}
                         onChange={(e) => setDraft((prev) => ({ ...prev, [f.key]: e.target.value }))}
-                        className="input-field flex-1 dark:bg-slate-950 dark:border-slate-700 dark:text-white"
+                        className="input-field flex-1"
                       />
                     </div>
                   ) : (
                     <input
                       value={draft[f.key] || ''}
                       onChange={(e) => setDraft((prev) => ({ ...prev, [f.key]: e.target.value }))}
-                      className="input-field dark:bg-slate-950 dark:border-slate-700 dark:text-white"
+                      className="input-field"
                     />
                   )}
                 </div>

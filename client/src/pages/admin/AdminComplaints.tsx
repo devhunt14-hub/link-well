@@ -1,4 +1,4 @@
-import { useState } from 'react';
+﻿import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, Ban, CheckCircle2, Trash2, X } from 'lucide-react';
@@ -82,15 +82,15 @@ export function AdminComplaints() {
       {toast && <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold">{toast}</div>}
       {errorMsg && <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-semibold">{errorMsg}</div>}
 
-      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 flex flex-wrap gap-3">
-        <select value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }} className="input-field sm:w-44 dark:bg-slate-950 dark:border-slate-700 dark:text-white">
+      <div className="rounded-2xl border border-slate-200 bg-white p-4 flex flex-wrap gap-3">
+        <select value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }} className="input-field sm:w-44">
           <option value="all">All Status</option>
           <option value="open">Open</option>
           <option value="under_review">Under Review</option>
           <option value="resolved">Resolved</option>
           <option value="dismissed">Dismissed</option>
         </select>
-        <select value={reason} onChange={(e) => { setReason(e.target.value); setPage(1); }} className="input-field sm:w-44 dark:bg-slate-950 dark:border-slate-700 dark:text-white">
+        <select value={reason} onChange={(e) => { setReason(e.target.value); setPage(1); }} className="input-field sm:w-44">
           <option value="all">All Reasons</option>
           <option value="violence">Violence / Abuse</option>
           <option value="spam">Spam</option>
@@ -159,28 +159,28 @@ export function AdminComplaints() {
       {/* Detail Modal */}
       {selectedId && detail && (
         <div className="fixed inset-0 z-[100] bg-slate-950/70 flex items-start sm:items-center justify-center ios-modal-overlay">
-          <div className="w-full max-w-lg rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 my-auto p-5 ios-modal-card space-y-4">
-            <div className="flex items-start justify-between gap-2 pb-2 border-b border-slate-100 dark:border-slate-800">
+          <div className="w-full max-w-lg rounded-2xl bg-white border border-slate-200 my-auto p-5 ios-modal-card space-y-4">
+            <div className="flex items-start justify-between gap-2 pb-2 border-b border-slate-100">
               <div>
                 <h3 className="font-bold text-base flex items-center gap-1.5">
                   <AlertTriangle className="h-4 w-4 text-amber-500" /> Complaint Detail
                 </h3>
                 <p className="text-[11px] text-slate-500 font-mono">ID: {detail.id}</p>
               </div>
-              <button type="button" onClick={() => setSelectedId(null)} className="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 cursor-pointer">
+              <button type="button" onClick={() => setSelectedId(null)} className="p-1.5 rounded-lg bg-slate-100 cursor-pointer">
                 <X className="h-4 w-4" />
               </button>
             </div>
 
             <div className="grid grid-cols-2 gap-3 text-xs">
-              <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-950">
+              <div className="p-3 rounded-xl bg-slate-50">
                 <p className="text-slate-500">Reported User</p>
                 <Link to={`/admin/users/${detail.reported_user_id}`} className="font-bold text-blue-700 hover:underline">
                   {detail.reported_name}
                 </Link>
                 <p className="text-[11px] text-slate-500 mt-0.5">Previous complaints: <strong>{prevCount}</strong></p>
               </div>
-              <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-950">
+              <div className="p-3 rounded-xl bg-slate-50">
                 <p className="text-slate-500">Complainant</p>
                 <p className="font-bold">{detail.complainant_name}</p>
                 <p className="text-[11px] text-slate-500">{detail.complainant_email}</p>
@@ -189,7 +189,7 @@ export function AdminComplaints() {
 
             <div className="space-y-1.5 text-xs">
               <p className="font-bold">Reason: <StatusTag label={detail.reason} variant="danger" /></p>
-              <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-950 text-slate-700 dark:text-slate-200 whitespace-pre-wrap">
+              <div className="p-3 rounded-xl bg-slate-50 text-slate-700 whitespace-pre-wrap">
                 {detail.description}
               </div>
               {detail.evidence_url && (
@@ -206,23 +206,23 @@ export function AdminComplaints() {
                 value={adminNote}
                 onChange={(e) => setAdminNote(e.target.value)}
                 placeholder="Internal review note or warning context..."
-                className="input-field dark:bg-slate-950 dark:border-slate-700 dark:text-white"
+                className="input-field"
               />
             </div>
 
-            <div className="p-3 rounded-xl border border-amber-200 dark:border-amber-900 bg-amber-50/60 dark:bg-amber-950/30 space-y-2">
-              <p className="text-xs font-bold text-amber-800 dark:text-amber-300">Suspend Reported User</p>
+            <div className="p-3 rounded-xl border border-amber-200 bg-amber-50/60 space-y-2">
+              <p className="text-xs font-bold text-amber-800">Suspend Reported User</p>
               <input
                 value={suspendReason}
                 onChange={(e) => setSuspendReason(e.target.value)}
                 placeholder="Required suspension reason..."
-                className="input-field text-xs dark:bg-slate-900 dark:border-slate-700 dark:text-white"
+                className="input-field text-xs"
               />
               <div className="flex gap-2">
                 <select
                   value={suspendDuration}
                   onChange={(e) => setSuspendDuration(e.target.value as any)}
-                  className="input-field text-xs flex-1 dark:bg-slate-900 dark:border-slate-700 dark:text-white"
+                  className="input-field text-xs flex-1"
                 >
                   <option value="7">7 days</option>
                   <option value="30">30 days</option>
@@ -254,7 +254,7 @@ export function AdminComplaints() {
                 type="button"
                 disabled={actionMut.isPending}
                 onClick={() => actionMut.mutate({ id: detail.id, payload: { action: 'dismiss', admin_note: adminNote } })}
-                className="btn-secondary flex-1 py-2 text-xs cursor-pointer dark:bg-slate-800 dark:border-slate-700 dark:text-slate-200"
+                className="btn-secondary flex-1 py-2 text-xs cursor-pointer"
               >
                 Dismiss
               </button>

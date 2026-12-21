@@ -1,4 +1,4 @@
-import { useState } from 'react';
+﻿import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Ban, KeyRound, Trash2, UserCheck } from 'lucide-react';
@@ -110,7 +110,7 @@ export function AdminUserDetail() {
 
   return (
     <div className="space-y-5">
-      <Link to="/admin/users" className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 dark:text-slate-400 hover:text-blue-700">
+      <Link to="/admin/users" className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-blue-700">
         <ArrowLeft className="h-4 w-4" /> Back to Users
       </Link>
 
@@ -118,9 +118,9 @@ export function AdminUserDetail() {
       {errorMsg && <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-semibold">{errorMsg}</div>}
 
       {/* Header */}
-      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="rounded-2xl border border-slate-200 bg-white p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="flex items-center gap-4 min-w-0">
-          <div className="h-14 w-14 rounded-2xl bg-slate-200 dark:bg-slate-800 flex items-center justify-center font-extrabold text-xl overflow-hidden shrink-0">
+          <div className="h-14 w-14 rounded-2xl bg-slate-200 flex items-center justify-center font-extrabold text-xl overflow-hidden shrink-0">
             {up?.avatar_url ? (
               <img src={up.avatar_url} alt={u.full_name} className="h-full w-full object-cover" />
             ) : (
@@ -143,7 +143,7 @@ export function AdminUserDetail() {
             type="button"
             disabled={resetPwMut.isPending}
             onClick={() => resetPwMut.mutate()}
-            className="btn-secondary px-3 py-2 text-xs gap-1.5 cursor-pointer dark:bg-slate-800 dark:border-slate-700 dark:text-slate-200"
+            className="btn-secondary px-3 py-2 text-xs gap-1.5 cursor-pointer"
           >
             <KeyRound className="h-3.5 w-3.5" /> Reset Password
           </button>
@@ -176,25 +176,25 @@ export function AdminUserDetail() {
 
       {/* Info Cards */}
       <div className="grid md:grid-cols-2 gap-4 text-xs">
-        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-2">
+        <div className="rounded-2xl border border-slate-200 bg-white p-4 space-y-2">
           <h3 className="font-bold text-sm">Profile Details</h3>
-          <p><span className="text-slate-500">Mobile:</span> {u.mobile || '—'}</p>
-          <p><span className="text-slate-500">Username:</span> @{u.username || '—'}</p>
-          <p><span className="text-slate-500">User Code:</span> {u.user_code || '—'}</p>
-          <p><span className="text-slate-500">Last Login:</span> {u.last_login_at ? new Date(u.last_login_at).toLocaleString() : '—'}</p>
-          <p><span className="text-slate-500">Last Seen:</span> {u.last_seen_at ? new Date(u.last_seen_at).toLocaleString() : '—'}</p>
+          <p><span className="text-slate-500">Mobile:</span> {u.mobile || 'â€”'}</p>
+          <p><span className="text-slate-500">Username:</span> @{u.username || 'â€”'}</p>
+          <p><span className="text-slate-500">User Code:</span> {u.user_code || 'â€”'}</p>
+          <p><span className="text-slate-500">Last Login:</span> {u.last_login_at ? new Date(u.last_login_at).toLocaleString() : 'â€”'}</p>
+          <p><span className="text-slate-500">Last Seen:</span> {u.last_seen_at ? new Date(u.last_seen_at).toLocaleString() : 'â€”'}</p>
           <p><span className="text-slate-500">Joined:</span> {new Date(u.created_at).toLocaleDateString()}</p>
         </div>
 
-        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-2">
+        <div className="rounded-2xl border border-slate-200 bg-white p-4 space-y-2">
           <h3 className="font-bold text-sm">Business Profile</h3>
-          <p><span className="text-slate-500">Business:</span> {bp?.business_name || '—'}</p>
-          <p><span className="text-slate-500">Category:</span> {bp?.business_category || '—'}</p>
-          <p><span className="text-slate-500">City:</span> {bp?.city || '—'}</p>
-          <p><span className="text-slate-500">Website:</span> {bp?.website || '—'}</p>
-          <p><span className="text-slate-500">GSTIN:</span> {bp?.gstin || '—'}</p>
+          <p><span className="text-slate-500">Business:</span> {bp?.business_name || 'â€”'}</p>
+          <p><span className="text-slate-500">Category:</span> {bp?.business_category || 'â€”'}</p>
+          <p><span className="text-slate-500">City:</span> {bp?.city || 'â€”'}</p>
+          <p><span className="text-slate-500">Website:</span> {bp?.website || 'â€”'}</p>
+          <p><span className="text-slate-500">GSTIN:</span> {bp?.gstin || 'â€”'}</p>
           {u.is_suspended && (
-            <div className="p-2.5 rounded-xl bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 mt-2">
+            <div className="p-2.5 rounded-xl bg-red-50 text-red-700 mt-2">
               <p className="font-bold">Suspended</p>
               <p>{u.suspended_reason || 'No reason provided'}</p>
               {u.suspended_until && <p>Until: {new Date(u.suspended_until).toLocaleString()}</p>}
@@ -216,7 +216,7 @@ export function AdminUserDetail() {
           ['Events', usage.events],
           ['QR Scans', usage.qrScans],
         ].map(([lbl, val]) => (
-          <div key={String(lbl)} className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3">
+          <div key={String(lbl)} className="rounded-xl border border-slate-200 bg-white p-3">
             <p className="text-lg font-extrabold tabular-nums">{val ?? 0}</p>
             <p className="text-[10px] font-semibold uppercase text-slate-500">{lbl}</p>
           </div>
@@ -234,7 +234,7 @@ export function AdminUserDetail() {
               className={`px-3.5 py-2 rounded-xl text-xs font-semibold cursor-pointer ${
                 tab === t.key
                   ? 'bg-blue-700 text-white'
-                  : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300'
+                  : 'bg-white border border-slate-200 text-slate-700'
               }`}
             >
               {t.label}
@@ -258,12 +258,12 @@ export function AdminUserDetail() {
             {
               key: 'status',
               header: 'Status / Detail',
-              render: (r) => <span>{r.status || r.business_name || r.purpose || '—'}</span>,
+              render: (r) => <span>{r.status || r.business_name || r.purpose || 'â€”'}</span>,
             },
             {
               key: 'created_at',
               header: 'Created',
-              render: (r) => <span>{r.created_at ? new Date(r.created_at).toLocaleDateString() : '—'}</span>,
+              render: (r) => <span>{r.created_at ? new Date(r.created_at).toLocaleDateString() : 'â€”'}</span>,
             },
           ]}
         />
@@ -276,7 +276,7 @@ export function AdminUserDetail() {
           emptyText="No user activity logged."
           columns={[
             { key: 'action', header: 'Action', render: (r) => <StatusTag label={r.action} variant="info" /> },
-            { key: 'description', header: 'Description', render: (r) => r.description || '—' },
+            { key: 'description', header: 'Description', render: (r) => r.description || 'â€”' },
             { key: 'created_at', header: 'When', render: (r) => new Date(r.created_at).toLocaleString() },
           ]}
         />
@@ -290,7 +290,7 @@ export function AdminUserDetail() {
           columns={[
             { key: 'action', header: 'Action', render: (r) => <StatusTag label={r.action} variant="warning" /> },
             { key: 'admin', header: 'Admin', render: (r) => r.admin_name || r.admin_username || 'Admin' },
-            { key: 'details', header: 'Details', render: (r) => <span className="text-[11px] font-mono">{r.details || '—'}</span> },
+            { key: 'details', header: 'Details', render: (r) => <span className="text-[11px] font-mono">{r.details || 'â€”'}</span> },
             { key: 'created_at', header: 'When', render: (r) => new Date(r.created_at).toLocaleString() },
           ]}
         />
@@ -303,7 +303,7 @@ export function AdminUserDetail() {
           emptyText="No complaints against this user."
           columns={[
             { key: 'reason', header: 'Reason', render: (r) => <StatusTag label={r.reason} variant="danger" /> },
-            { key: 'complainant', header: 'Reported By', render: (r) => r.complainant_name || r.complainant_email || '—' },
+            { key: 'complainant', header: 'Reported By', render: (r) => r.complainant_name || r.complainant_email || 'â€”' },
             { key: 'description', header: 'Description', render: (r) => r.description },
             { key: 'status', header: 'Status', render: (r) => <StatusTag label={r.status} variant={r.status === 'open' ? 'warning' : 'neutral'} /> },
           ]}
@@ -326,8 +326,8 @@ export function AdminUserDetail() {
         }}
       >
         <div className="space-y-3">
-          <textarea rows={2} value={suspendReason} onChange={(e) => setSuspendReason(e.target.value)} placeholder="Suspension reason..." className="input-field dark:bg-slate-950 dark:border-slate-700 dark:text-white" />
-          <select value={suspendDuration} onChange={(e) => setSuspendDuration(e.target.value as any)} className="input-field dark:bg-slate-950 dark:border-slate-700 dark:text-white">
+          <textarea rows={2} value={suspendReason} onChange={(e) => setSuspendReason(e.target.value)} placeholder="Suspension reason..." className="input-field" />
+          <select value={suspendDuration} onChange={(e) => setSuspendDuration(e.target.value as any)} className="input-field">
             <option value="7">7 days</option>
             <option value="30">30 days</option>
             <option value="forever">Until further notice</option>
