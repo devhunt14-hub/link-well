@@ -1,15 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import {
   AlertTriangle,
   Ban,
-  CalendarDays,
-  FileText,
-  Receipt,
   ShieldAlert,
-  TrendingUp,
-  UserCheck,
-  Users,
 } from 'lucide-react';
 import {
   Bar,
@@ -22,15 +16,13 @@ import {
 } from 'recharts';
 import { api } from '../../lib/api';
 import { useSiteConfig } from '../../lib/siteConfig';
-import { StatCard } from '../../components/admin/StatCard';
 import { StatusTag } from '../../components/admin/StatusTag';
 
 export function AdminDashboard() {
   const siteConfig = useSiteConfig();
-  const navigate = useNavigate();
   const brand = siteConfig.primary_color || '#1d4ed8';
 
-  const { data: overview, isLoading } = useQuery({
+  const { data: overview } = useQuery({
     queryKey: ['admin-overview'],
     queryFn: () => api<any>('/admin/overview'),
   });
@@ -68,19 +60,6 @@ export function AdminDashboard() {
             Edit Content
           </Link>
         </div>
-      </div>
-
-      {/* Clickable Stat Cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3">
-        <StatCard label="Total Users" value={stats.totalUsers ?? 0} icon={Users} loading={isLoading} onClick={() => navigate('/admin/users')} />
-        <StatCard label="Active" value={stats.activeUsers ?? 0} icon={UserCheck} tone="success" loading={isLoading} onClick={() => navigate('/admin/users?suspended=0')} />
-        <StatCard label="Suspended" value={stats.suspendedUsers ?? 0} icon={Ban} tone={(stats.suspendedUsers ?? 0) > 0 ? 'danger' : 'default'} loading={isLoading} onClick={() => navigate('/admin/users?suspended=1')} />
-        <StatCard label="Open Complaints" value={stats.openComplaints ?? 0} icon={AlertTriangle} tone={(stats.openComplaints ?? 0) > 0 ? 'warning' : 'default'} loading={isLoading} onClick={() => navigate('/admin/complaints?status=open')} />
-        <StatCard label="Contacts" value={stats.totalContacts ?? 0} icon={Users} loading={isLoading} onClick={() => navigate('/admin/organizations')} />
-        <StatCard label="Leads" value={stats.totalLeads ?? 0} icon={TrendingUp} loading={isLoading} onClick={() => navigate('/admin/users')} />
-        <StatCard label="Quotations" value={stats.totalQuotations ?? 0} icon={FileText} loading={isLoading} onClick={() => navigate('/admin/users')} />
-        <StatCard label="Invoices" value={stats.totalInvoices ?? 0} icon={Receipt} loading={isLoading} onClick={() => navigate('/admin/users')} />
-        <StatCard label="Events" value={stats.totalEvents ?? 0} icon={CalendarDays} loading={isLoading} onClick={() => navigate('/admin/users')} />
       </div>
 
       {/* Signups Chart + Needs Attention */}
