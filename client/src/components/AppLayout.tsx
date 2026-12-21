@@ -19,7 +19,6 @@ import {
   Sparkles,
   BarChart3,
   Settings,
-  Shield,
   Plus,
   Menu,
   X,
@@ -454,21 +453,6 @@ export function AppLayout({ children }: { children: ReactNode }) {
               </NavLink>
             );
           })}
-          {user?.role === 'admin' && (
-            <NavLink
-              to="/admin"
-              className={({ isActive }) =>
-                `flex items-center gap-3 px-3 py-2 rounded-xl text-[13.5px] font-medium transition ${
-                  isActive
-                    ? 'bg-red-50 text-red-700 font-semibold'
-                    : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
-                }`
-              }
-            >
-              <Shield className="h-4 w-4 shrink-0" />
-              <span>Admin Portal</span>
-            </NavLink>
-          )}
         </nav>
 
         <div className="p-3 border-t border-slate-100 space-y-1.5">
@@ -1110,16 +1094,6 @@ export function AppLayout({ children }: { children: ReactNode }) {
                   </Link>
                 );
               })}
-              {user?.role === 'admin' && (
-                <Link
-                  to="/admin"
-                  onClick={() => setMoreOpen(false)}
-                  className="flex flex-col items-center gap-1.5 p-3 rounded-2xl bg-red-50 text-red-700 text-center"
-                >
-                  <Shield className="h-5 w-5" />
-                  <span className="text-xs font-medium">Admin</span>
-                </Link>
-              )}
             </div>
             <div className="space-y-2">
               <button

@@ -32,7 +32,6 @@ import { ProductsPage } from './pages/ProductsPage';
 import { InvoicesPage } from './pages/InvoicesPage';
 import { AiAssistantPage } from './pages/AiAssistantPage';
 import { AnalyticsPage } from './pages/AnalyticsPage';
-import { AdminPortalPage } from './pages/AdminPortalPage';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -95,18 +94,6 @@ function ProtectedRoute({ children }: { children: ReactNode }) {
       <RouteErrorBoundary>{children}</RouteErrorBoundary>
     </AppLayout>
   );
-}
-
-function AdminRoute({ children }: { children: ReactNode }) {
-  const user = useAuthStore((s) => s.user);
-  const token = useAuthStore((s) => s.token);
-  if (!token || !user) {
-    return <Navigate to="/login" replace />;
-  }
-  if (user.role !== 'admin') {
-    return <Navigate to="/dashboard" replace />;
-  }
-  return <RouteErrorBoundary>{children}</RouteErrorBoundary>;
 }
 
 function AppRoutes() {
@@ -219,7 +206,6 @@ function AppRoutes() {
           <Route path="/ai-assistant" element={<ProtectedRoute><AiAssistantPage /></ProtectedRoute>} />
           <Route path="/analytics" element={<ProtectedRoute><AnalyticsPage /></ProtectedRoute>} />
           <Route path="/settings" element={<ProtectedRoute><SettingsPage /></ProtectedRoute>} />
-          <Route path="/admin" element={<AdminRoute><AdminPortalPage /></AdminRoute>} />
 
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>

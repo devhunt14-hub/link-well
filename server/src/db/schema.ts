@@ -1,4 +1,3 @@
-import bcrypt from 'bcryptjs';
 import { getDb } from './client.js';
 
 const SCHEMA_STATEMENTS = [
@@ -704,25 +703,6 @@ const SCHEMA_STATEMENTS = [
   `CREATE INDEX IF NOT EXISTS idx_activity_user ON activity_logs(user_id, created_at);`,
 ];
 
-async function ensureDefaultAdmin(db: ReturnType<typeof getDb>) {
-  const existing = await db.execute({
-    sql: `SELECT id FROM users WHERE username = 'admin' OR email = 'admin@linkwell.app' LIMIT 1`,
-    args: [],
-  });
-  if (existing.rows.length > 0) return;
-
-  const adminId = 'usr_admin_default';
-  const passwordHash = await bcrypt.hash('admin@123', 10);
-  await db.execute({
-    sql: `INSERT OR IGNORE INTO users (id, full_name, email, username, user_code, password_hash, role, is_verified, onboarding_completed)
-          VALUES (?, 'Platform Admin', 'admin@linkwell.app', 'admin', 'LW-ADMIN1', ?, 'admin', 1, 1)`,
-    args: [adminId, passwordHash],
-  });
-  await db.execute({ sql: `INSERT OR IGNORE INTO user_profiles (id, user_id, designation) VALUES ('up_admin_default', ?, 'System Administrator')`, args: [adminId] });
-  await db.execute({ sql: `INSERT OR IGNORE INTO business_profiles (id, user_id, business_name) VALUES ('bp_admin_default', ?, 'LinkWell Platform')`, args: [adminId] });
-  await db.execute({ sql: `INSERT OR IGNORE INTO public_profiles (id, user_id, slug, display_name, is_public) VALUES ('pp_admin_default', ?, 'admin', 'Platform Admin', 0)`, args: [adminId] });
-}
-
 export async function initializeDatabase(): Promise<void> {
   const db = getDb();
 
@@ -736,7 +716,6 @@ export async function initializeDatabase(): Promise<void> {
       try { await db.execute(`ALTER TABLE networking_events ADD COLUMN event_time TEXT`); } catch {}
       try { await db.execute(`ALTER TABLE networking_events ADD COLUMN reminder_sent INTEGER NOT NULL DEFAULT 0`); } catch {}
     }
-    await ensureDefaultAdmin(db);
     return;
   } catch {
     // Tables not yet initialized; proceed with schema creation
@@ -822,6 +801,4 @@ export async function initializeDatabase(): Promise<void> {
       });
     }
   }
-
-  await ensureDefaultAdmin(db);
 }
