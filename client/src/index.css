@@ -39,6 +39,12 @@
     touch-action: manipulation;
   }
 
+  /* Hide browser-native password reveal/clear icons so custom eye buttons don't duplicate */
+  input::-ms-reveal,
+  input::-ms-clear {
+    display: none;
+  }
+
   /* Prevent iOS Safari auto-zoom and normalize native form controls on mobile/tablet */
   @media (max-width: 1023px) {
     input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
