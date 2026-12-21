@@ -26,8 +26,8 @@ messaging.onBackgroundMessage((payload) => {
 
   const baseOptions = {
     body,
-    icon: '/leadnote-logo.jpg',
-    badge: '/leadnote-logo.jpg',
+    icon: '/leadnote-logo.png',
+    badge: '/leadnote-logo.png',
     data: { url, callId: data.callId },
     tag: tag || `linkwell-notif-${Date.now()}`,
     silent: false,

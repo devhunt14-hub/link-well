@@ -8,9 +8,9 @@
   "theme_color": "#1d4ed8",
   "icons": [
     {
-      "src": "/leadnote-logo.jpg",
+      "src": "/leadnote-logo.png",
       "sizes": "512x512",
-      "type": "image/jpeg",
+      "type": "image/png",
       "purpose": "any maskable"
     },
     {

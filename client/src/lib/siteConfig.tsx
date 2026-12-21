@@ -42,7 +42,7 @@ export const DEFAULT_SITE_CONFIG: SiteConfig = {
   app_subtitle: 'CRM & NETWORK',
   tagline: 'Every Connection Counts. Every Opportunity Matters.',
   short_tagline: 'Every Connection Counts.',
-  app_logo_url: '/leadnote-logo.jpg',
+  app_logo_url: '/leadnote-logo.png',
   partner_name: '',
   partner_logo_url: '',
   hero_badge: 'Smart Networking, CRM, Meeting Alarms & Billing',
@@ -114,7 +114,7 @@ export function BrandLogo({
       <img
         src={config.app_logo_url}
         alt={config.app_name}
-        className={`${dim} object-cover shrink-0 border border-slate-200 bg-white ${className}`}
+        className={`${dim} object-contain shrink-0 bg-transparent ${className}`}
       />
     );
   }

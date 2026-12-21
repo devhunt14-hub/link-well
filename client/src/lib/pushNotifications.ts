@@ -291,8 +291,8 @@ export async function showOsNotification(
       if (reg && typeof reg.showNotification === 'function') {
         await reg.showNotification(title, {
           body,
-          icon: '/leadnote-logo.jpg',
-          badge: '/leadnote-logo.jpg',
+          icon: '/leadnote-logo.png',
+          badge: '/leadnote-logo.png',
           data: { url },
           requireInteraction: extra?.requireInteraction ?? true,
           renotify: extra?.renotify ?? true,
@@ -310,7 +310,7 @@ export async function showOsNotification(
   try {
     const n = new Notification(title, {
       body,
-      icon: '/leadnote-logo.jpg',
+      icon: '/leadnote-logo.png',
       tag: extra?.tag,
     });
     n.onclick = () => {

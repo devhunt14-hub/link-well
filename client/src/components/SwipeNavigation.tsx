@@ -35,6 +35,15 @@ const APP_ROUTES: SwipeRoute[] = [
   { path: '/settings', label: 'Settings' },
 ];
 
+const ADMIN_ROUTES: SwipeRoute[] = [
+  { path: '/admin', label: 'Dashboard' },
+  { path: '/admin/organizations', label: 'Orgs' },
+  { path: '/admin/users', label: 'Users' },
+  { path: '/admin/complaints', label: 'Reports' },
+  { path: '/admin/app-content', label: 'Content' },
+  { path: '/admin/settings', label: 'Settings' },
+];
+
 const NATIVE_EDGE_GUARD_PX = 20;
 const LOCK_DISTANCE_PX = 12;
 const DIRECTION_LOCK_RATIO = 1.45;
@@ -90,6 +99,14 @@ function getAdjacentRoutes(pathname: string, search: string): { prev: SwipeRoute
     return {
       prev: appIdx > 0 ? APP_ROUTES[appIdx - 1] : null,
       next: appIdx < APP_ROUTES.length - 1 ? APP_ROUTES[appIdx + 1] : null,
+    };
+  }
+
+  const adminIdx = ADMIN_ROUTES.findIndex((r) => r.path === normalizedKey);
+  if (adminIdx !== -1) {
+    return {
+      prev: adminIdx > 0 ? ADMIN_ROUTES[adminIdx - 1] : null,
+      next: adminIdx < ADMIN_ROUTES.length - 1 ? ADMIN_ROUTES[adminIdx + 1] : null,
     };
   }
 

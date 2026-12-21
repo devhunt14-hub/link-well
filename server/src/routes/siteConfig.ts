@@ -6,7 +6,7 @@ export const DEFAULT_SITE_CONFIG: Record<string, string> = {
   app_subtitle: 'CRM & NETWORK',
   tagline: 'Every Connection Counts. Every Opportunity Matters.',
   short_tagline: 'Every Connection Counts.',
-  app_logo_url: '/leadnote-logo.jpg',
+  app_logo_url: '/leadnote-logo.png',
   partner_name: '',
   partner_logo_url: '',
   hero_badge: 'Smart Networking, CRM, Meeting Alarms & Billing',

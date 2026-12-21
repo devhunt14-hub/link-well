@@ -4,6 +4,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import {
   AlertTriangle,
   Building2,
+  ChevronLeft,
+  ChevronRight,
   ExternalLink,
   Globe,
   LayoutDashboard,
@@ -126,6 +128,26 @@ export function AdminLayout({ children }: { children: ReactNode }) {
           <h1 className="hidden lg:block font-bold text-base text-slate-900 tracking-tight">{currentTitle}</h1>
 
           <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+            <div className="flex items-center gap-1 lg:hidden">
+              <button
+                type="button"
+                onClick={() => navigate(-1)}
+                className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-xl bg-slate-100 hover:bg-blue-50 text-slate-700 hover:text-blue-700 transition cursor-pointer"
+                title="Back"
+                aria-label="Back"
+              >
+                <ChevronLeft className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => navigate(1)}
+                className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-xl bg-slate-100 hover:bg-blue-50 text-slate-700 hover:text-blue-700 transition cursor-pointer"
+                title="Forward"
+                aria-label="Forward"
+              >
+                <ChevronRight className="h-4 w-4" />
+              </button>
+            </div>
             <Link
               to="/dashboard"
               className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50"
