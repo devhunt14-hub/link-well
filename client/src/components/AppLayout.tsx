@@ -687,7 +687,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
         </header>
 
         {/* Page Body */}
-        <main className="flex-1 p-3 sm:p-4 lg:p-8 max-w-7xl w-full min-w-0 mx-auto overflow-x-hidden">
+        <main className="flex-1 p-3 sm:p-4 lg:p-8 max-w-7xl w-full min-w-0 mx-auto overflow-x-clip">
           {notifPerm === 'default' && !notifBannerDismissed && (
             <div className="mb-4 p-3 rounded-xl bg-blue-50 border border-blue-200 flex items-center justify-between gap-3 animate-fade-up">
               <div className="flex items-center gap-2 text-xs text-blue-900 font-medium">
@@ -884,8 +884,8 @@ export function AppLayout({ children }: { children: ReactNode }) {
 
       {/* ON-PAGE QUICK ADD CONTACT MODAL */}
       {quickModal === 'contact' && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto">
-          <div className="card w-full max-w-md my-auto p-4 sm:p-5 max-h-[90dvh] overflow-y-auto space-y-3.5 animate-fade-up">
+        <div className="fixed inset-0 z-[90] bg-slate-900/50 flex items-start sm:items-center justify-center ios-modal-overlay">
+          <div className="card w-full max-w-md my-auto p-4 sm:p-5 ios-modal-card space-y-3.5 animate-fade-up">
             <div className="flex items-center justify-between pb-2 border-b border-slate-100">
               <h3 className="font-bold text-base text-slate-900">Add Contact</h3>
               <div className="flex items-center gap-2">
@@ -948,8 +948,8 @@ export function AppLayout({ children }: { children: ReactNode }) {
 
       {/* ON-PAGE QUICK QR SCANNER MODAL */}
       {quickModal === 'qr' && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto">
-          <div className="card w-full max-w-md my-auto p-4 sm:p-5 max-h-[90dvh] overflow-y-auto space-y-3.5 animate-fade-up">
+        <div className="fixed inset-0 z-[90] bg-slate-900/50 flex items-start sm:items-center justify-center ios-modal-overlay">
+          <div className="card w-full max-w-md my-auto p-4 sm:p-5 ios-modal-card space-y-3.5 animate-fade-up">
             <div className="flex items-center justify-between pb-2 border-b border-slate-100">
               <h3 className="font-bold text-base text-slate-900">Scan QR</h3>
               <button type="button" onClick={() => setQuickModal(null)} className="p-1.5 rounded-xl bg-slate-100 cursor-pointer">
@@ -1032,8 +1032,8 @@ export function AppLayout({ children }: { children: ReactNode }) {
 
       {/* ON-PAGE QUICK QUOTATION MODAL */}
       {quickModal === 'quotation' && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto">
-          <div className="card w-full max-w-md my-auto p-4 sm:p-5 max-h-[90dvh] overflow-y-auto space-y-3.5 animate-fade-up">
+        <div className="fixed inset-0 z-[90] bg-slate-900/50 flex items-start sm:items-center justify-center ios-modal-overlay">
+          <div className="card w-full max-w-md my-auto p-4 sm:p-5 ios-modal-card space-y-3.5 animate-fade-up">
             <div className="flex items-center justify-between pb-2 border-b border-slate-100">
               <h3 className="font-bold text-base text-slate-900">Quick Quotation</h3>
               <button type="button" onClick={() => setQuickModal(null)} className="p-1.5 rounded-xl bg-slate-100 cursor-pointer">

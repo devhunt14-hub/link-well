@@ -409,8 +409,8 @@ export function ContactsPage() {
 
       {/* Add Contact Modal */}
       {showModal && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto">
-          <div className="w-full max-w-2xl bg-white rounded-2xl my-auto p-4 sm:p-6 max-h-[90dvh] overflow-y-auto space-y-4">
+        <div className="fixed inset-0 z-[90] bg-slate-900/60 flex items-start sm:items-center justify-center ios-modal-overlay">
+          <div className="w-full max-w-2xl bg-white rounded-2xl my-auto p-4 sm:p-6 ios-modal-card space-y-4">
             <div className="flex items-center justify-between pb-2 border-b border-slate-100">
               <h2 className="font-bold text-lg">{editingId ? 'Edit Contact' : 'Add New Contact'}</h2>
               <button type="button" onClick={() => { setShowModal(false); setEditingId(null); }} className="p-1.5 rounded-lg bg-slate-100">
@@ -512,8 +512,8 @@ export function ContactsPage() {
 
       {/* Full Contact View Modal */}
       {viewContact && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto">
-          <div className="w-full max-w-lg bg-white rounded-2xl my-auto p-4 sm:p-6 max-h-[90dvh] overflow-y-auto space-y-4">
+        <div className="fixed inset-0 z-[90] bg-slate-900/60 flex items-start sm:items-center justify-center ios-modal-overlay">
+          <div className="w-full max-w-lg bg-white rounded-2xl my-auto p-4 sm:p-6 ios-modal-card space-y-4">
             <div className="flex items-start justify-between gap-3 pb-3 border-b border-slate-100">
               <div className="min-w-0">
                 <span className="inline-block px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700 text-[11px] font-bold mb-1">

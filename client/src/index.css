@@ -181,21 +181,57 @@
     max-width: 100%;
   }
 
-  /* Modal sheet safe area padding on iPhone SE through iPhone 16 Pro Max */
+  /* Modal sheet safe area padding & clean cross-platform scroll on Android, iOS & Windows */
   .ios-modal-overlay {
-    padding-top: max(0.75rem, env(safe-area-inset-top, 0px));
-    padding-bottom: max(0.75rem, env(safe-area-inset-bottom, 0px));
+    z-index: 90 !important;
+    padding-top: max(1rem, env(safe-area-inset-top, 0px));
+    padding-bottom: max(1.25rem, env(safe-area-inset-bottom, 0px));
     padding-left: max(0.75rem, env(safe-area-inset-left, 0px));
     padding-right: max(0.75rem, env(safe-area-inset-right, 0px));
-    overscroll-behavior: contain;
-    -webkit-overflow-scrolling: touch;
-  }
-
-  .ios-modal-card {
-    max-height: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 1.5rem);
     overflow-y: auto;
     overscroll-behavior: contain;
     -webkit-overflow-scrolling: touch;
+    touch-action: pan-y;
+  }
+
+  .ios-modal-card {
+    max-height: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 2rem);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-y;
+  }
+
+  /* Universal modal protection: ensure ANY fixed modal stays above header (z-20) and bottom nav (z-30) and scrolls smoothly */
+  .fixed.inset-0:not(.pointer-events-none):not([aria-hidden="true"]) {
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+    padding-top: max(1rem, env(safe-area-inset-top, 0px));
+    padding-bottom: max(1.25rem, env(safe-area-inset-bottom, 0px));
+    padding-left: max(0.75rem, env(safe-area-inset-left, 0px));
+    padding-right: max(0.75rem, env(safe-area-inset-right, 0px));
+  }
+
+  .fixed.inset-0.z-50:not(.pointer-events-none) {
+    z-index: 90 !important;
+  }
+
+  /* Prevent background page scrolling while a modal dialog is open on Android, iOS & Windows */
+  body:has(.fixed.inset-0.z-50:not(.pointer-events-none)),
+  body:has(.fixed.inset-0.z-\[60\]:not(.pointer-events-none)),
+  body:has(.fixed.inset-0.z-\[70\]:not(.pointer-events-none)),
+  body:has(.fixed.inset-0.z-\[80\]:not(.pointer-events-none)),
+  body:has(.fixed.inset-0.z-\[90\]:not(.pointer-events-none)) {
+    overflow: hidden !important;
+  }
+
+  /* Ensure form controls inside modals scroll cleanly into view above soft keyboard */
+  .fixed.inset-0 input,
+  .fixed.inset-0 select,
+  .fixed.inset-0 textarea {
+    scroll-margin-top: 4rem;
+    scroll-margin-bottom: 5rem;
   }
 
   /* Small iPhone SE (<=375px) & iPhone 12/13/14 (390px) tight spacing refinements */

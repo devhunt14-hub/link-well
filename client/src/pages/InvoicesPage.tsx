@@ -128,8 +128,8 @@ export function InvoicesPage() {
       </div>
 
       {payInvoice && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
-          <div className="w-full max-w-md bg-white rounded-2xl p-6 space-y-4">
+        <div className="fixed inset-0 z-[90] bg-slate-900/60 flex items-start sm:items-center justify-center ios-modal-overlay">
+          <div className="w-full max-w-md bg-white rounded-2xl my-auto p-4 sm:p-6 ios-modal-card space-y-4">
             <div className="flex items-center justify-between pb-2 border-b border-slate-100">
               <h2 className="font-bold text-lg">Record Payment ({payInvoice.invoice_number})</h2>
               <button type="button" onClick={() => setPayInvoice(null)} className="p-1.5 rounded-lg bg-slate-100"><X className="h-4 w-4" /></button>
