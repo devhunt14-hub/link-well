@@ -33,8 +33,8 @@ self.addEventListener('push', (event) => {
   const isCall = data.type === 'call';
   const baseOptions = {
     body: data.body || '',
-    icon: '/techkey-monk-logo.png',
-    badge: '/techkey-monk-logo.png',
+    icon: '/icon.svg',
+    badge: '/icon.svg',
     data: { url: data.url || '/dashboard', callId: data.callId },
     tag: data.tag || (isCall ? `linkwell-call-${data.callId || ''}` : isAlarm ? 'linkwell-alarm' : `linkwell-notif-${Date.now()}`),
     silent: false,

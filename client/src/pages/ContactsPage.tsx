@@ -54,6 +54,11 @@ export function ContactsPage() {
   const [ocrPreviewUrl, setOcrPreviewUrl] = useState<string | null>(null);
   const [actionMsg, setActionMsg] = useState('');
   const [error, setError] = useState('');
+  const [autoAlarmPrompt, setAutoAlarmPrompt] = useState<any | null>(null);
+  const [alarmDate, setAlarmDate] = useState(getTodayDateStr());
+  const [alarmTime, setAlarmTime] = useState('');
+  const [alarmErr, setAlarmErr] = useState('');
+  const [alarmSaving, setAlarmSaving] = useState(false);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
@@ -89,19 +94,25 @@ export function ContactsPage() {
   });
 
   const createMutation = useMutation({
-    mutationFn: (payload: any) => api('/contacts', { method: 'POST', body: JSON.stringify(payload) }),
-    onSuccess: () => {
+    mutationFn: (payload: any) => api<{ contact?: any }>('/contacts', { method: 'POST', body: JSON.stringify(payload) }),
+    onSuccess: (res: any, payload: any) => {
       queryClient.invalidateQueries({ queryKey: ['contacts'] });
       queryClient.invalidateQueries({ queryKey: ['leads'] });
       queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+      const created = res?.contact || { full_name: payload.full_name, phone: payload.phone, business_name: payload.business_name };
       setShowModal(false);
       setDuplicates([]);
       setForm({
         full_name: '', phone: '', email: '', designation: '', business_name: '', business_category: '',
         business_website: '', services_required: '', business_requirements: '', where_we_met: '',
         event_id: '', meeting_location: '', meeting_date: '', meeting_notes: '', followup_date: '',
-        followup_time: '10:00', category: 'General', source: 'manual',
+        followup_time: '', category: 'General', source: 'manual',
       });
+      // Prompt user to set an alarm automatically for the new contact
+      setAlarmDate(payload.followup_date || getTodayDateStr());
+      setAlarmTime(payload.followup_time || '');
+      setAlarmErr('');
+      setAutoAlarmPrompt(created);
     },
     onError: (err: any) => {
       if (err instanceof ApiError && err.code === 'DUPLICATE_CONTACT') {
@@ -593,7 +604,127 @@ export function ContactsPage() {
         open={ocrCameraOpen}
         onClose={() => setOcrCameraOpen(false)}
         onCaptureFile={(file) => void handleOcrUpload(file)}
+        onAutoExtract={(extracted, file) => {
+          setOcrPreviewUrl(URL.createObjectURL(file));
+          setForm((prev) => ({
+            ...prev,
+            full_name: prev.full_name || extracted.full_name || '',
+            designation: prev.designation || extracted.designation || '',
+            business_name: prev.business_name || extracted.business_name || '',
+            phone: prev.phone || extracted.phone || '',
+            email: prev.email || extracted.email || '',
+            business_website: prev.business_website || extracted.business_website || '',
+            source: 'ocr',
+          }));
+          setShowModal(true);
+        }}
       />
+      {autoAlarmPrompt && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center ios-modal-overlay">
+          <div className="card w-full max-w-sm p-5 space-y-4 ios-modal-card animate-fade-up">
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <h3 className="text-base font-bold text-slate-900">Set Follow-up Alarm</h3>
+                <p className="text-xs text-slate-600 mt-0.5">
+                  When should the alarm ring for <strong>{autoAlarmPrompt.full_name || 'this contact'}</strong>?
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setAutoAlarmPrompt(null)}
+                className="p-1.5 rounded-lg bg-slate-100 cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            {alarmErr && <p className="text-xs text-red-600 bg-red-50 p-2.5 rounded-xl font-semibold">{alarmErr}</p>}
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                setAlarmErr('');
+                const todayStr = getTodayDateStr();
+                const nowStr = getCurrentTimeStr();
+                if (!alarmDate || alarmDate < todayStr || (alarmDate === todayStr && (!alarmTime || alarmTime <= nowStr))) {
+                  setAlarmErr('Please choose a future date and time.');
+                  return;
+                }
+                setAlarmSaving(true);
+                try {
+                  const cleanTime = alarmTime.length === 5 ? `${alarmTime}:00` : alarmTime;
+                  const scheduled_at = new Date(`${alarmDate}T${cleanTime}`).toISOString();
+                  await api('/meetings', {
+                    method: 'POST',
+                    body: JSON.stringify({
+                      contact_id: autoAlarmPrompt.id || '',
+                      contact_name: autoAlarmPrompt.full_name || 'Contact',
+                      business_name: autoAlarmPrompt.business_name || '',
+                      contact_phone: autoAlarmPrompt.phone || '',
+                      purpose: `Follow up with ${autoAlarmPrompt.full_name || 'contact'}`,
+                      meeting_type: 'Follow-up Meeting',
+                      meeting_date: alarmDate,
+                      meeting_time: alarmTime,
+                      scheduled_at,
+                      duration_minutes: 30,
+                      reminder_minutes: [0],
+                    }),
+                  });
+                  queryClient.invalidateQueries({ queryKey: ['meetings'] });
+                  queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+                  setAutoAlarmPrompt(null);
+                  setActionMsg(`Alarm set for ${alarmDate} at ${alarmTime}!`);
+                  window.setTimeout(() => setActionMsg(''), 3500);
+                } catch (err: any) {
+                  setAlarmErr(err?.message || 'Could not set alarm');
+                } finally {
+                  setAlarmSaving(false);
+                }
+              }}
+              className="space-y-3"
+            >
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-600 mb-1">Alarm Date *</label>
+                  <input
+                    type="date"
+                    required
+                    min={getTodayDateStr()}
+                    value={alarmDate}
+                    onChange={(e) => setAlarmDate(e.target.value)}
+                    className="input-field"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-600 mb-1">Alarm Time *</label>
+                  <input
+                    type="time"
+                    required
+                    min={alarmDate === getTodayDateStr() ? getCurrentTimeStr() : undefined}
+                    value={alarmTime}
+                    onChange={(e) => setAlarmTime(e.target.value)}
+                    className="input-field"
+                  />
+                </div>
+              </div>
+              <div className="flex gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setAutoAlarmPrompt(null)}
+                  className="flex-1 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 cursor-pointer"
+                >
+                  Skip
+                </button>
+                <button
+                  type="submit"
+                  disabled={alarmSaving}
+                  className="btn-primary flex-1 py-2.5 text-xs cursor-pointer disabled:opacity-50"
+                >
+                  {alarmSaving ? 'Setting...' : 'Set Alarm'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
       <ConfirmDeleteModal
         open={Boolean(confirmDeleteContact)}
         title="Delete Contact"

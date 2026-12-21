@@ -155,14 +155,9 @@ function AppRoutes() {
           <div className="lw-boot-bar"><div /></div>
         </div>
         <div className="lw-from-brand">
-          <span style={{ fontSize: 11, fontWeight: 600, color: '#64748b', letterSpacing: '0.06em', textTransform: 'uppercase' }}>
-            from
+          <span style={{ fontSize: 11, fontWeight: 600, color: '#64748b', letterSpacing: '0.06em' }}>
+            Smart Networking &amp; CRM
           </span>
-          {siteConfig.partner_logo_url ? (
-            <img src={siteConfig.partner_logo_url} alt={siteConfig.partner_name} style={{ height: 42, width: 'auto', objectFit: 'contain' }} />
-          ) : (
-            <span style={{ fontSize: 13, fontWeight: 700, color: '#0f172a' }}>{siteConfig.partner_name}</span>
-          )}
         </div>
       </div>
     );

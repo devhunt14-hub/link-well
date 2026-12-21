@@ -5,10 +5,12 @@
     overscroll-behavior-x: none;
     overflow-x: clip;
     max-width: 100%;
+    width: 100%;
     scroll-behavior: smooth;
     -webkit-text-size-adjust: 100%;
     text-size-adjust: 100%;
     -webkit-tap-highlight-color: transparent;
+    background-color: #f8fafc;
   }
 
   body {
@@ -19,9 +21,12 @@
     color: #0f172a;
     overflow-x: clip;
     max-width: 100%;
+    width: 100%;
+    min-height: 100svh;
     min-height: 100dvh;
     overscroll-behavior-x: none;
     -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
     -webkit-overflow-scrolling: touch;
   }
 
@@ -34,12 +39,33 @@
     touch-action: manipulation;
   }
 
-  /* Prevent iOS Safari auto-zoom when focusing inputs on mobile/tablet */
+  /* Prevent iOS Safari auto-zoom and normalize native form controls on mobile/tablet */
   @media (max-width: 1023px) {
     input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
     select,
     textarea {
       font-size: 16px !important;
+      max-width: 100%;
+    }
+
+    input[type="date"],
+    input[type="time"],
+    input[type="datetime-local"] {
+      min-height: 44px;
+      min-width: 0;
+      width: 100%;
+      -webkit-appearance: none;
+      appearance: none;
+      display: block;
+    }
+
+    /* Consistent date/time field alignment on iOS Safari */
+    input[type="date"]::-webkit-date-and-time-value,
+    input[type="time"]::-webkit-date-and-time-value,
+    input[type="datetime-local"]::-webkit-date-and-time-value {
+      text-align: left;
+      min-height: 1.4em;
+      line-height: 1.4em;
     }
   }
 }
@@ -130,8 +156,73 @@
     padding-bottom: env(safe-area-inset-bottom, 0px);
   }
 
+  .safe-left {
+    padding-left: env(safe-area-inset-left, 0px);
+  }
+
+  .safe-right {
+    padding-right: env(safe-area-inset-right, 0px);
+  }
+
+  .safe-x {
+    padding-left: env(safe-area-inset-left, 0px);
+    padding-right: env(safe-area-inset-right, 0px);
+  }
+
   .safe-pb-nav {
     padding-bottom: calc(4.75rem + env(safe-area-inset-bottom, 0px));
+  }
+
+  /* Smooth scrollable tables & horizontal strips on iOS */
+  .ios-scroll-x {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-x: contain;
+    max-width: 100%;
+  }
+
+  /* Modal sheet safe area padding on iPhone SE through iPhone 16 Pro Max */
+  .ios-modal-overlay {
+    padding-top: max(0.75rem, env(safe-area-inset-top, 0px));
+    padding-bottom: max(0.75rem, env(safe-area-inset-bottom, 0px));
+    padding-left: max(0.75rem, env(safe-area-inset-left, 0px));
+    padding-right: max(0.75rem, env(safe-area-inset-right, 0px));
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .ios-modal-card {
+    max-height: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 1.5rem);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  /* Small iPhone SE (<=375px) & iPhone 12/13/14 (390px) tight spacing refinements */
+  @media (max-width: 390px) {
+    .card {
+      border-radius: 12px;
+    }
+
+    .input-field {
+      padding: 0.5rem 0.75rem;
+    }
+  }
+
+  /* Landscape notch/Dynamic Island safe-area protection on iPhones */
+  @media (orientation: landscape) and (max-height: 500px) {
+    .lw-safe-landscape-x {
+      padding-left: max(0.75rem, env(safe-area-inset-left, 0px));
+      padding-right: max(0.75rem, env(safe-area-inset-right, 0px));
+    }
+  }
+
+  /* iOS standalone PWA & Safari fixed bar stability */
+  @supports (-webkit-touch-callout: none) {
+    .min-h-dvh {
+      min-height: 100svh;
+      min-height: 100dvh;
+    }
   }
 }
 

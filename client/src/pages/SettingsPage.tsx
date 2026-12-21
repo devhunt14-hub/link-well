@@ -1,13 +1,14 @@
 import { FormEvent, useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Bell, BellRing, Briefcase, Camera, ChevronDown, ChevronRight, Copy, Download, Eye, EyeOff, Lock, Save, Trash2, User } from 'lucide-react';
+import { ArrowLeft, Bell, BellRing, Briefcase, Camera, ChevronDown, ChevronRight, Copy, Download, Eye, EyeOff, Lock, Save, Share2, Trash2, User } from 'lucide-react';
 import { api, downloadWithAuth } from '../lib/api';
 import { COUNTRY_CODES } from '../lib/countryCodes';
+import { shareApplication } from '../lib/share';
+import { ProfilePhotoCropModal } from '../components/ProfilePhotoCropModal';
 import { useAuthStore } from '../store/authStore';
 import { useNavigate } from 'react-router-dom';
 import {
   enableDevicePushNotifications,
-  fileToCompressedDataUrl,
   getDevicePushInfo,
   getNativeAndroidSettingsStatus,
   NativeAndroidSettingsStatus,
@@ -47,6 +48,7 @@ export function SettingsPage() {
 
   const [account, setAccount] = useState({ full_name: '', username: '', user_code: '', mobile: '', designation: '', bio: '', avatar_url: '', password: '' });
   const [countryCode, setCountryCode] = useState('+91');
+  const [cropFile, setCropFile] = useState<File | null>(null);
   const [showNewPass, setShowNewPass] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [notif, setNotif] = useState({ notification_email: true, notification_push: true, notification_browser: true, followup_reminders: true });
@@ -138,17 +140,10 @@ export function SettingsPage() {
     }
   };
 
-  const handleAvatarUpload = async (file: File) => {
+  const handleAvatarUpload = (file: File) => {
     setErrorMsg('');
     setMsg('');
-    try {
-      // Show instant local preview before saving
-      const previewUrl = await fileToCompressedDataUrl(file, 420);
-      setAccount((a) => ({ ...a, avatar_url: previewUrl }));
-      setMsg('Photo preview ready — click "Save Profile" to save your changes.');
-    } catch {
-      setErrorMsg('Could not preview selected image.');
-    }
+    setCropFile(file);
   };
 
   const handleEnablePush = async () => {
@@ -189,19 +184,31 @@ export function SettingsPage() {
 
   return (
     <div className="max-w-4xl mx-auto space-y-5">
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={() => navigate(-1)}
+            className="p-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 cursor-pointer"
+            aria-label="Go back"
+          >
+            <ArrowLeft className="h-4 w-4" />
+          </button>
+          <div>
+            <h1 className="text-2xl font-bold text-slate-900">Settings</h1>
+            <p className="text-sm text-slate-500">Manage account, notifications, smart alarms, business & privacy</p>
+          </div>
+        </div>
         <button
           type="button"
-          onClick={() => navigate(-1)}
-          className="p-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 cursor-pointer"
-          aria-label="Go back"
+          onClick={async () => {
+            const res = await shareApplication();
+            setMsg(res === 'copied' ? 'App invite link copied to clipboard!' : 'Thanks for sharing LinkWell!');
+          }}
+          className="px-4 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
         >
-          <ArrowLeft className="h-4 w-4" />
+          <Share2 className="h-4 w-4" /> Share App
         </button>
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900">Settings</h1>
-          <p className="text-sm text-slate-500">Manage account, notifications, smart alarms, business & privacy</p>
-        </div>
       </div>
 
       {msg && <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm font-semibold">{msg}</div>}
@@ -611,6 +618,16 @@ export function SettingsPage() {
           )}
         </div>
       </div>
+      <ProfilePhotoCropModal
+        open={Boolean(cropFile)}
+        file={cropFile}
+        onCancel={() => setCropFile(null)}
+        onApply={(dataUrl) => {
+          setAccount((a) => ({ ...a, avatar_url: dataUrl }));
+          setCropFile(null);
+          setMsg('Photo resized & ready — click "Save Account" to save your changes.');
+        }}
+      />
     </div>
   );
 }

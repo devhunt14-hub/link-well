@@ -14,13 +14,37 @@ const eventSchema = z.object({
   event_type: z.string().max(80).default('Conference'),
   event_date: z.string().min(1, 'Event date is required'),
   event_time: z.string().max(40).optional().nullable(),
+  end_date: z.string().max(40).optional().nullable(),
+  end_time: z.string().max(40).optional().nullable(),
   location: z.string().max(200).optional().nullable(),
   organizer: z.string().max(150).optional().nullable(),
   description: z.string().max(2000).optional().nullable(),
   notes: z.string().max(2000).optional().nullable(),
+  poster_url: z.string().max(1_500_000).optional().nullable(),
+  ticket_link: z.string().max(500).optional().nullable(),
 });
 
+let eventExtraColumnsEnsured = false;
+async function ensureEventExtraColumns() {
+  if (eventExtraColumnsEnsured) return;
+  const cols = [
+    `ALTER TABLE networking_events ADD COLUMN end_date TEXT`,
+    `ALTER TABLE networking_events ADD COLUMN end_time TEXT`,
+    `ALTER TABLE networking_events ADD COLUMN poster_url TEXT`,
+    `ALTER TABLE networking_events ADD COLUMN ticket_link TEXT`,
+  ];
+  for (const sql of cols) {
+    try {
+      await execute(sql);
+    } catch {
+      // Column already exists
+    }
+  }
+  eventExtraColumnsEnsured = true;
+}
+
 router.get('/', requireAuth, async (req: Request, res: Response) => {
+  await ensureEventExtraColumns();
   const userId = req.user!.id;
   const events = await queryAll(
     `SELECT e.*,
@@ -157,6 +181,7 @@ router.post('/invites/:inviteId/respond', requireAuth, async (req: Request, res:
 });
 
 router.post('/', requireAuth, async (req: Request, res: Response) => {
+  await ensureEventExtraColumns();
   const parsed = eventSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: parsed.error.errors[0]?.message || 'Invalid event data' });
@@ -166,9 +191,24 @@ router.post('/', requireAuth, async (req: Request, res: Response) => {
   const userId = req.user!.id;
   const id = uuidv4();
   await execute(
-    `INSERT INTO networking_events (id, user_id, name, event_type, event_date, event_time, location, organizer, description, notes)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    [id, userId, d.name, d.event_type, d.event_date, d.event_time || null, d.location || null, d.organizer || null, d.description || null, d.notes || null]
+    `INSERT INTO networking_events (id, user_id, name, event_type, event_date, event_time, end_date, end_time, location, organizer, description, notes, poster_url, ticket_link)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [
+      id,
+      userId,
+      d.name,
+      d.event_type,
+      d.event_date,
+      d.event_time || null,
+      d.end_date || null,
+      d.end_time || null,
+      d.location || null,
+      d.organizer || null,
+      d.description || null,
+      d.notes || null,
+      d.poster_url || null,
+      d.ticket_link || null,
+    ]
   );
   const created = await queryOne(`SELECT * FROM networking_events WHERE id = ?`, [id]);
   emitToUser(userId, 'events:changed', { action: 'created', event: created });
@@ -222,6 +262,7 @@ router.get('/:id', requireAuth, async (req: Request, res: Response) => {
 });
 
 router.put('/:id', requireAuth, async (req: Request, res: Response) => {
+  await ensureEventExtraColumns();
   const userId = req.user!.id;
   const parsed = eventSchema.partial().safeParse(req.body);
   if (!parsed.success) {
@@ -235,13 +276,32 @@ router.put('/:id', requireAuth, async (req: Request, res: Response) => {
       event_type = COALESCE(?, event_type),
       event_date = COALESCE(?, event_date),
       event_time = COALESCE(?, event_time),
+      end_date = COALESCE(?, end_date),
+      end_time = COALESCE(?, end_time),
       location = COALESCE(?, location),
       organizer = COALESCE(?, organizer),
       description = COALESCE(?, description),
       notes = COALESCE(?, notes),
+      poster_url = COALESCE(?, poster_url),
+      ticket_link = COALESCE(?, ticket_link),
       updated_at = datetime('now')
      WHERE id = ? AND user_id = ?`,
-    [d.name ?? null, d.event_type ?? null, d.event_date ?? null, d.event_time ?? null, d.location ?? null, d.organizer ?? null, d.description ?? null, d.notes ?? null, String(req.params.id), userId]
+    [
+      d.name ?? null,
+      d.event_type ?? null,
+      d.event_date ?? null,
+      d.event_time ?? null,
+      d.end_date ?? null,
+      d.end_time ?? null,
+      d.location ?? null,
+      d.organizer ?? null,
+      d.description ?? null,
+      d.notes ?? null,
+      d.poster_url ?? null,
+      d.ticket_link ?? null,
+      String(req.params.id),
+      userId,
+    ]
   );
   const updated = await queryOne(`SELECT * FROM networking_events WHERE id = ? AND user_id = ?`, [String(req.params.id), userId]);
   emitToUser(userId, 'events:changed', { action: 'updated', event: updated });

@@ -35,9 +35,11 @@ import {
   CheckCircle2,
   Search,
   CalendarDays,
+  Share2,
 } from 'lucide-react';
 import { useAuthStore } from '../store/authStore';
 import { api } from '../lib/api';
+import { shareApplication } from '../lib/share';
 import { BrandLogo, useSiteConfig } from '../lib/siteConfig';
 import { enableDevicePushNotifications, showOsNotification, unregisterDevicePushOnLogout } from '../lib/pushNotifications';
 import { runHighAccuracyOcr } from '../lib/ocrParser';
@@ -469,7 +471,19 @@ export function AppLayout({ children }: { children: ReactNode }) {
           )}
         </nav>
 
-        <div className="p-3 border-t border-slate-100">
+        <div className="p-3 border-t border-slate-100 space-y-1.5">
+          <button
+            type="button"
+            onClick={async () => {
+              const res = await shareApplication();
+              setQuickMsg(res === 'copied' ? 'App link copied to clipboard!' : 'App shared!');
+              window.setTimeout(() => setQuickMsg(''), 3000);
+            }}
+            className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm font-medium text-blue-700 bg-blue-50 hover:bg-blue-100 transition cursor-pointer"
+          >
+            <Share2 className="h-4 w-4" />
+            <span>Share App</span>
+          </button>
           <button
             onClick={handleLogout}
             className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-red-50 hover:text-red-700 transition cursor-pointer"
@@ -658,21 +672,23 @@ export function AppLayout({ children }: { children: ReactNode }) {
               )}
             </div>
 
-            <Link
-              to="/profile"
-              className="hidden sm:flex items-center gap-2 pl-1.5 pr-2.5 py-1 rounded-full bg-slate-100 hover:bg-slate-200 transition"
-            >
-              <div className="h-7 w-7 rounded-full bg-blue-700 text-white text-xs font-bold flex items-center justify-center overflow-hidden">
-                {user?.avatar_url ? (
-                  <img src={user.avatar_url} alt={user.full_name} className="h-full w-full object-cover" />
-                ) : (
-                  user?.full_name?.charAt(0)?.toUpperCase() || 'U'
-                )}
-              </div>
-              <span className="hidden md:inline text-xs font-semibold text-slate-800 max-w-[120px] truncate">
-                {user?.username ? `@${user.username}` : user?.full_name}
-              </span>
-            </Link>
+            {location.pathname !== '/dashboard' && (
+              <Link
+                to="/profile"
+                className="hidden sm:flex items-center gap-2 pl-1.5 pr-2.5 py-1 rounded-full bg-slate-100 hover:bg-slate-200 transition"
+              >
+                <div className="h-7 w-7 rounded-full bg-blue-700 text-white text-xs font-bold flex items-center justify-center overflow-hidden">
+                  {user?.avatar_url ? (
+                    <img src={user.avatar_url} alt={user.full_name} className="h-full w-full object-cover" />
+                  ) : (
+                    user?.full_name?.charAt(0)?.toUpperCase() || 'U'
+                  )}
+                </div>
+                <span className="hidden md:inline text-xs font-semibold text-slate-800 max-w-[120px] truncate">
+                  {user?.username ? `@${user.username}` : user?.full_name}
+                </span>
+              </Link>
+            )}
 
             {/* More Menu Swapped to Header */}
             <button
@@ -1105,13 +1121,27 @@ export function AppLayout({ children }: { children: ReactNode }) {
                 </Link>
               )}
             </div>
-            <button
-              type="button"
-              onClick={handleLogout}
-              className="w-full py-3 rounded-xl bg-red-50 text-red-700 font-semibold text-sm flex items-center justify-center gap-2"
-            >
-              <LogOut className="h-4 w-4" /> Sign Out
-            </button>
+            <div className="space-y-2">
+              <button
+                type="button"
+                onClick={async () => {
+                  setMoreOpen(false);
+                  const res = await shareApplication();
+                  setQuickMsg(res === 'copied' ? 'App link copied to clipboard!' : 'App shared!');
+                  window.setTimeout(() => setQuickMsg(''), 3000);
+                }}
+                className="w-full py-3 rounded-xl bg-blue-50 text-blue-700 font-semibold text-sm flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <Share2 className="h-4 w-4" /> Share LinkWell App
+              </button>
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="w-full py-3 rounded-xl bg-red-50 text-red-700 font-semibold text-sm flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <LogOut className="h-4 w-4" /> Sign Out
+              </button>
+            </div>
           </div>
         </div>
       )}
@@ -1119,6 +1149,15 @@ export function AppLayout({ children }: { children: ReactNode }) {
         open={qcOcrCamOpen}
         onClose={() => setQcOcrCamOpen(false)}
         onCaptureFile={(file) => void handleQuickContactOcr(file)}
+        onAutoExtract={(extracted, file) => {
+          setQcOcrPreview(URL.createObjectURL(file));
+          setQcForm((prev) => ({
+            ...prev,
+            full_name: prev.full_name || extracted.full_name || '',
+            business_name: prev.business_name || extracted.business_name || '',
+            phone: prev.phone || extracted.phone || '',
+          }));
+        }}
       />
       <PermissionsModal
         onNotificationGranted={(perm) => {

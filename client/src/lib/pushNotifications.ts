@@ -291,8 +291,8 @@ export async function showOsNotification(
       if (reg && typeof reg.showNotification === 'function') {
         await reg.showNotification(title, {
           body,
-          icon: '/techkey-monk-logo.png',
-          badge: '/techkey-monk-logo.png',
+          icon: '/icon.svg',
+          badge: '/icon.svg',
           data: { url },
           requireInteraction: extra?.requireInteraction ?? true,
           renotify: extra?.renotify ?? true,
@@ -310,7 +310,7 @@ export async function showOsNotification(
   try {
     const n = new Notification(title, {
       body,
-      icon: '/techkey-monk-logo.png',
+      icon: '/icon.svg',
       tag: extra?.tag,
     });
     n.onclick = () => {

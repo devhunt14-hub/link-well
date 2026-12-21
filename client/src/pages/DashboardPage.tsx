@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -16,12 +17,15 @@ import {
   Plus,
   BellRing,
   CalendarPlus,
+  Share2,
 } from 'lucide-react';
 import { api } from '../lib/api';
+import { shareApplication } from '../lib/share';
 import { useAuthStore } from '../store/authStore';
 
 export function DashboardPage() {
   const user = useAuthStore((s) => s.user);
+  const [shareMsg, setShareMsg] = useState('');
   const { data, isLoading } = useQuery({
     queryKey: ['dashboard'],
     queryFn: () => api<{ stats: any; sections: any }>('/dashboard'),
@@ -62,26 +66,43 @@ export function DashboardPage() {
           <p className="text-[11px] font-bold uppercase tracking-wider text-blue-100">
             {user?.username ? `@${user.username}` : 'LinkWell Member'} {user?.user_code ? `• ${user.user_code}` : ''}
           </p>
-          <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight mt-0.5">
-            Welcome back, {user?.full_name?.split(' ')[0] || 'Founder'}
+          <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight mt-0.5 break-words">
+            Welcome, {user?.full_name || 'Founder'}
           </h1>
           <p className="text-xs text-blue-100 mt-0.5">Every Connection Counts. Every Opportunity Matters.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2 shrink-0">
-          <Link to="/contacts?add=1" className="px-4 py-2 rounded-xl bg-white text-blue-800 hover:bg-blue-50 text-xs font-bold inline-flex items-center gap-1.5">
+          <Link to="/contacts?add=1" className="px-3.5 py-2 rounded-xl bg-white text-blue-800 hover:bg-blue-50 text-xs font-bold inline-flex items-center gap-1.5">
             <UserPlus className="h-3.5 w-3.5" /> Add Contact
           </Link>
-          <Link to="/events?create=1" className="px-4 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold inline-flex items-center gap-1.5">
+          <Link to="/events?create=1" className="px-3.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold inline-flex items-center gap-1.5">
             <CalendarPlus className="h-3.5 w-3.5" /> Create Event
           </Link>
-          <Link to="/my-qr" className="px-4 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold inline-flex items-center gap-1.5">
+          <Link to="/my-qr" className="px-3.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold inline-flex items-center gap-1.5">
             <QrCode className="h-3.5 w-3.5" /> My QR
           </Link>
+          <button
+            type="button"
+            onClick={async () => {
+              const res = await shareApplication();
+              setShareMsg(res === 'copied' ? 'App invite link copied!' : 'Thanks for sharing LinkWell!');
+              window.setTimeout(() => setShareMsg(''), 3000);
+            }}
+            className="px-3.5 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+          >
+            <Share2 className="h-3.5 w-3.5" /> Share App
+          </button>
         </div>
       </div>
 
+      {shareMsg && (
+        <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold animate-fade-up">
+          {shareMsg}
+        </div>
+      )}
+
       {/* Instagram-style Stories / Quick Actions + Recent Contacts Strip */}
-      <div className="card p-3.5 overflow-x-auto">
+      <div className="card p-3.5 ios-scroll-x">
         <div className="flex items-center gap-4 min-w-max">
           {storyActions.map((qa) => {
             const Icon = qa.icon;
@@ -112,7 +133,7 @@ export function DashboardPage() {
         </div>
       </div>
 
-      {/* Techkey Monk CRM Style Compact Metrics */}
+      {/* Compact Metrics Grid */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-3">
         {statCards.map((s) => {
           const Icon = s.icon;

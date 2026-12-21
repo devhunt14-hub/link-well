@@ -2,6 +2,7 @@ import { FormEvent, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Briefcase, CheckSquare, Plus, Trash2, X } from 'lucide-react';
 import { api } from '../lib/api';
+import { getTodayDateStr } from '../lib/countryCodes';
 import { ConfirmDeleteModal } from '../components/ConfirmDeleteModal';
 
 export function CrmPage() {
@@ -182,7 +183,7 @@ export function TasksPage() {
               <input required value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} className="input-field" placeholder="Task title *" />
               <textarea rows={2} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} className="input-field" placeholder="Description" />
               <div className="grid grid-cols-2 gap-3">
-                <input type="date" value={form.due_date} onChange={(e) => setForm({ ...form, due_date: e.target.value })} className="input-field" />
+                <input type="date" min={getTodayDateStr()} value={form.due_date} onChange={(e) => setForm({ ...form, due_date: e.target.value })} className="input-field" />
                 <select value={form.priority} onChange={(e) => setForm({ ...form, priority: e.target.value })} className="input-field">
                   <option value="low">Low</option>
                   <option value="medium">Medium</option>

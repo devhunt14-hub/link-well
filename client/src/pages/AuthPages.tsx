@@ -1,8 +1,9 @@
 import { FormEvent, ReactNode, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '../lib/api';
 import { useAuthStore } from '../store/authStore';
 import { COUNTRY_CODES } from '../lib/countryCodes';
+import { validateOriginalEmail } from '../lib/share';
 import { BrandLogo, useSiteConfig } from '../lib/siteConfig';
 import { ArrowRight, BellRing, Eye, EyeOff, Lock, Mail, Phone, QrCode, TrendingUp, User } from 'lucide-react';
 
@@ -137,7 +138,7 @@ function AuthSplitShell({ children }: { children: ReactNode }) {
       </div>
 
       {/* Right Auth Column */}
-      <div className="relative flex flex-col justify-center items-center px-5 py-7 sm:p-10 bg-white overflow-hidden">
+      <div className="relative flex flex-col justify-center items-center px-5 py-[max(1.75rem,env(safe-area-inset-top))] pb-[max(2rem,env(safe-area-inset-bottom))] sm:p-10 bg-white overflow-hidden">
         <div className="lg:hidden pointer-events-none absolute -top-20 -left-20 h-64 w-64 rounded-full bg-red-500/10 blur-3xl animate-float-slow" />
         <div className="lg:hidden pointer-events-none absolute -bottom-20 -right-20 h-64 w-64 rounded-full bg-blue-600/10 blur-3xl animate-float-slow" />
         <div className="relative z-10 w-full max-w-[380px] space-y-5 animate-fade-up">
@@ -158,6 +159,8 @@ export function LoginPage() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const nextUrl = searchParams.get('next');
   const setAuth = useAuthStore((s) => s.setAuth);
   const siteConfig = useSiteConfig();
 
@@ -171,7 +174,9 @@ export function LoginPage() {
         body: JSON.stringify({ email, password }),
       });
       setAuth(res.user, res.token);
-      if (res.user.role === 'admin') {
+      if (nextUrl && nextUrl.startsWith('/')) {
+        navigate(nextUrl);
+      } else if (res.user.role === 'admin') {
         navigate('/admin');
       } else {
         navigate(res.user.onboarding_completed ? '/dashboard' : '/onboarding');
@@ -272,7 +277,7 @@ export function LoginPage() {
       <div className="pt-1 space-y-3 animate-fade-up-d3">
         <div className="border-t border-slate-100" />
         <Link
-          to="/register"
+          to={nextUrl ? `/register?next=${encodeURIComponent(nextUrl)}` : '/register'}
           className="w-full py-3 rounded-full border border-blue-600 text-blue-700 hover:bg-blue-50 text-xs font-bold flex items-center justify-center transition"
         >
           Create new account
@@ -296,12 +301,19 @@ export function RegisterPage() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const nextUrl = searchParams.get('next');
   const setAuth = useAuthStore((s) => s.setAuth);
   const siteConfig = useSiteConfig();
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setError('');
+    const emailErr = validateOriginalEmail(form.email);
+    if (emailErr) {
+      setError(emailErr);
+      return;
+    }
     if (form.password !== form.confirmPassword) {
       setError('Passwords do not match');
       return;
@@ -313,10 +325,14 @@ export function RegisterPage() {
         : `${countryCode} ${form.mobile.trim()}`.trim();
       const res = await api<{ token: string; user: any }>('/auth/register', {
         method: 'POST',
-        body: JSON.stringify({ ...form, mobile: mobileVal }),
+        body: JSON.stringify({ ...form, email: form.email.trim().toLowerCase(), mobile: mobileVal }),
       });
       setAuth(res.user, res.token);
-      navigate('/onboarding');
+      if (nextUrl && nextUrl.startsWith('/')) {
+        navigate(nextUrl);
+      } else {
+        navigate('/onboarding');
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Registration failed');
     } finally {
@@ -430,7 +446,7 @@ export function RegisterPage() {
       <div className="pt-1 space-y-3 animate-fade-up-d3">
         <div className="border-t border-slate-100" />
         <Link
-          to="/login"
+          to={nextUrl ? `/login?next=${encodeURIComponent(nextUrl)}` : '/login'}
           className="w-full py-3 rounded-full border border-blue-600 text-blue-700 hover:bg-blue-50 text-xs font-bold flex items-center justify-center transition"
         >
           Already have an account? Log in

@@ -26,8 +26,8 @@ messaging.onBackgroundMessage((payload) => {
 
   const baseOptions = {
     body,
-    icon: '/techkey-monk-logo.png',
-    badge: '/techkey-monk-logo.png',
+    icon: '/icon.svg',
+    badge: '/icon.svg',
     data: { url, callId: data.callId },
     tag: tag || `linkwell-notif-${Date.now()}`,
     silent: false,

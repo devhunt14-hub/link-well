@@ -41,6 +41,7 @@ import { api } from '../lib/api';
 import { useAuthStore } from '../store/authStore';
 import { fileToCompressedDataUrl } from '../lib/pushNotifications';
 import { startInAppCall } from '../components/CallOverlay';
+import { ProfilePhotoCropModal } from '../components/ProfilePhotoCropModal';
 
 type NetworkTab = 'search' | 'messages' | 'profile' | 'invites';
 
@@ -158,6 +159,7 @@ export function NetworkPage({ forcedTab }: { forcedTab?: NetworkTab } = {}) {
   const [inlineToast, setInlineToast] = useState('');
   const [pendingRequestedIds, setPendingRequestedIds] = useState<Set<string>>(() => new Set());
   const [editProfileOpen, setEditProfileOpen] = useState(false);
+  const [avatarCropFile, setAvatarCropFile] = useState<File | null>(null);
   const [createEventOpen, setCreateEventOpen] = useState(false);
   const [newEventForm, setNewEventForm] = useState({
     name: '',
@@ -2193,11 +2195,11 @@ export function NetworkPage({ forcedTab }: { forcedTab?: NetworkTab } = {}) {
                     type="file"
                     accept="image/*"
                     className="hidden"
-                    onChange={async (e) => {
+                    onChange={(e) => {
                       const file = e.target.files?.[0];
                       if (!file) return;
-                      const previewUrl = await fileToCompressedDataUrl(file, 420);
-                      setEditForm((prev) => ({ ...prev, avatar_url: previewUrl }));
+                      setAvatarCropFile(file);
+                      e.target.value = '';
                     }}
                   />
                 </label>
@@ -2902,6 +2904,15 @@ export function NetworkPage({ forcedTab }: { forcedTab?: NetworkTab } = {}) {
           </div>
         </div>
       )}
+      <ProfilePhotoCropModal
+        open={Boolean(avatarCropFile)}
+        file={avatarCropFile}
+        onCancel={() => setAvatarCropFile(null)}
+        onApply={(dataUrl) => {
+          setEditForm((prev) => ({ ...prev, avatar_url: dataUrl }));
+          setAvatarCropFile(null);
+        }}
+      />
     </div>
   );
 }
