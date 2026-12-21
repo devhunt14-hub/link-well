@@ -1,4 +1,4 @@
-import { Resend } from 'resend';
+﻿import { Resend } from 'resend';
 import { env } from '../config/env.js';
 
 const resend = env.RESEND_API_KEY ? new Resend(env.RESEND_API_KEY) : null;
@@ -6,9 +6,9 @@ const resend = env.RESEND_API_KEY ? new Resend(env.RESEND_API_KEY) : null;
 export async function sendOtpEmail(to: string, fullName: string, otp: string): Promise<{ sent: boolean; devOtp?: string }> {
   const html = `
     <div style="font-family: Inter, Arial, sans-serif; max-width: 520px; margin: 0 auto; padding: 24px; background: #ffffff; border: 1px solid #e5e7eb; border-radius: 16px;">
-      <h2 style="color: #5b21b6; margin: 0 0 12px;">LinkWell Verification Code</h2>
+      <h2 style="color: #5b21b6; margin: 0 0 12px;">Lead Note Verification Code</h2>
       <p style="color: #374151; font-size: 15px; line-height: 1.5;">Hi ${fullName},</p>
-      <p style="color: #374151; font-size: 15px; line-height: 1.5;">Use the 6-digit verification code below to activate your LinkWell account. This code expires in <strong>5 minutes</strong>.</p>
+      <p style="color: #374151; font-size: 15px; line-height: 1.5;">Use the 6-digit verification code below to activate your Lead Note account. This code expires in <strong>5 minutes</strong>.</p>
       <div style="margin: 24px 0; padding: 16px; background: #f5f3ff; border-radius: 12px; text-align: center; font-size: 32px; font-weight: 700; letter-spacing: 8px; color: #5b21b6;">
         ${otp}
       </div>
@@ -23,7 +23,7 @@ export async function sendOtpEmail(to: string, fullName: string, otp: string): P
       await resend.emails.send({
         from: env.EMAIL_FROM,
         to,
-        subject: `${otp} is your LinkWell verification code`,
+        subject: `${otp} is your Lead Note verification code`,
         html,
       });
       return { sent: true };

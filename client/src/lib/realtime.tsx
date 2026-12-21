@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+﻿import { useEffect } from 'react';
 import { io, Socket } from 'socket.io-client';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuthStore, AlarmPayload } from '../store/authStore';
@@ -23,7 +23,7 @@ export function RealtimeBridge() {
     let unsubFcm: (() => void) | null = null;
     void subscribeForegroundMessages((payload) => {
       const data = payload.data || {};
-      const title = payload.notification?.title || data.title || 'LinkWell';
+      const title = payload.notification?.title || data.title || 'Lead Note';
       const body = payload.notification?.body || data.body || '';
       const url = data.url || '/dashboard';
       const tag = data.tag || data.notificationId;
@@ -142,7 +142,7 @@ export function RealtimeBridge() {
     socket.on('notification:new', (notif: any) => {
       invalidateAndBroadcast(['notifications', 'dashboard']);
       if (notif?.title || notif?.message) {
-        void showOsNotification(notif.title || 'LinkWell', notif.message || '', notif.link || '/dashboard', {
+        void showOsNotification(notif.title || 'Lead Note', notif.message || '', notif.link || '/dashboard', {
           tag: notif.id ? `notif-${notif.id}` : undefined,
           type: notif.type,
         });
@@ -168,7 +168,7 @@ export function RealtimeBridge() {
             : msg.message_type === 'photo'
               ? 'Sent a photo'
               : msg.text_content || 'Sent a message';
-        void showOsNotification('New Message on LinkWell', preview, '/network?tab=messages', {
+        void showOsNotification('New Message on Lead Note', preview, '/network?tab=messages', {
           tag: msg.id ? `chat-${msg.id}` : 'linkwell-new-message',
           type: 'chat',
         });
@@ -191,7 +191,7 @@ export function RealtimeBridge() {
       if ('Notification' in window && Notification.permission === 'granted') {
         try {
           new Notification(`UPCOMING MEETING: ${payload.contactName}`, {
-            body: `${payload.purpose} at ${payload.meetingTime} • ${payload.location}`,
+            body: `${payload.purpose} at ${payload.meetingTime} â€¢ ${payload.location}`,
             icon: '/icon.svg',
             requireInteraction: true,
           });

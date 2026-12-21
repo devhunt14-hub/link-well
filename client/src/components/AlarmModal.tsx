@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+﻿import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { BellRing, Clock, MapPin, MessageCircle, User, XCircle } from 'lucide-react';
 import { useAuthStore } from '../store/authStore';
@@ -29,8 +29,8 @@ export function AlarmModal() {
       setError('');
       startAlarmSound(current.alarmSound);
       void showOsNotification(
-        current.title || 'LinkWell Alarm',
-        `${current.contactName} — ${current.purpose} (${current.meetingDate} ${current.meetingTime})`,
+        current.title || 'Lead Note Alarm',
+        `${current.contactName} â€” ${current.purpose} (${current.meetingDate} ${current.meetingTime})`,
         '/meetings',
         {
           requireInteraction: true,
@@ -143,8 +143,8 @@ export function AlarmModal() {
             </div>
             <p className="text-base sm:text-lg font-bold text-slate-900 break-words">{current.contactName}</p>
             {current.businessName && <p className="text-xs sm:text-sm font-medium text-blue-800 break-words">{current.businessName}</p>}
-            {current.contactPhone && <p className="text-xs text-slate-600">📞 {current.contactPhone}</p>}
-            {current.contactEmail && <p className="text-xs text-slate-600 break-all">✉️ {current.contactEmail}</p>}
+            {current.contactPhone && <p className="text-xs text-slate-600">ðŸ“ž {current.contactPhone}</p>}
+            {current.contactEmail && <p className="text-xs text-slate-600 break-all">âœ‰ï¸ {current.contactEmail}</p>}
             <p className="text-xs sm:text-sm text-slate-700 pt-1 break-words">
               <span className="font-semibold">Purpose:</span> {current.purpose}
             </p>
@@ -161,7 +161,7 @@ export function AlarmModal() {
               <div className="min-w-0">
                 <p className="text-xs text-slate-500">Date & Time</p>
                 <p className="font-semibold text-slate-900 text-xs sm:text-sm tabular-nums break-words">
-                  {current.meetingDate} • {current.meetingTime}
+                  {current.meetingDate} â€¢ {current.meetingTime}
                 </p>
               </div>
             </div>

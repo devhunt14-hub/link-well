@@ -16,7 +16,7 @@ self.addEventListener('fetch', (event) => {
 });
 
 self.addEventListener('push', (event) => {
-  let data = { title: 'LinkWell', body: 'You have a new notification.', url: '/dashboard' };
+  let data = { title: 'Lead Note', body: 'You have a new notification.', url: '/dashboard' };
   try {
     if (event.data) {
       const raw = event.data.json();
@@ -33,8 +33,8 @@ self.addEventListener('push', (event) => {
   const isCall = data.type === 'call';
   const baseOptions = {
     body: data.body || '',
-    icon: '/icon.svg',
-    badge: '/icon.svg',
+    icon: '/leadnote-logo.jpg',
+    badge: '/leadnote-logo.jpg',
     data: { url: data.url || '/dashboard', callId: data.callId },
     tag: data.tag || (isCall ? `linkwell-call-${data.callId || ''}` : isAlarm ? 'linkwell-alarm' : `linkwell-notif-${Date.now()}`),
     silent: false,
@@ -62,7 +62,7 @@ self.addEventListener('push', (event) => {
           client.postMessage({
             type: 'linkwell:push',
             payload: {
-              title: data.title || 'LinkWell',
+              title: data.title || 'Lead Note',
               body: data.body || '',
               url: data.url || '/dashboard',
               tag: baseOptions.tag,
@@ -73,8 +73,8 @@ self.addEventListener('push', (event) => {
         }
       }),
       self.registration
-        .showNotification(data.title || 'LinkWell', { ...baseOptions, actions })
-        .catch(() => self.registration.showNotification(data.title || 'LinkWell', baseOptions)),
+        .showNotification(data.title || 'Lead Note', { ...baseOptions, actions })
+        .catch(() => self.registration.showNotification(data.title || 'Lead Note', baseOptions)),
     ])
   );
 });

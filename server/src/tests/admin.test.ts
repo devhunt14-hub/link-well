@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from 'vitest';
+﻿import { beforeAll, describe, expect, it } from 'vitest';
 import request from 'supertest';
 import { createClient } from '@libsql/client';
 import { v4 as uuidv4 } from 'uuid';
@@ -31,7 +31,7 @@ describe('Admin Portal Security & Functional Tests', () => {
       [adminId, adminHash]
     );
     await execute(`INSERT INTO user_profiles (id, user_id) VALUES (?, ?)`, [uuidv4(), adminId]);
-    await execute(`INSERT INTO business_profiles (id, user_id, business_name) VALUES (?, ?, 'LinkWell HQ')`, [uuidv4(), adminId]);
+    await execute(`INSERT INTO business_profiles (id, user_id, business_name) VALUES (?, ?, 'Lead Note HQ')`, [uuidv4(), adminId]);
     await execute(`INSERT INTO subscriptions (id, user_id, plan_id, status) VALUES (?, ?, 'plan_free', 'active')`, [uuidv4(), adminId]);
 
     const adminLogin = await request(app).post('/api/auth/login').send({

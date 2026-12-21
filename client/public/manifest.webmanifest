@@ -1,6 +1,6 @@
 {
-  "name": "LinkWell — Smart Networking & CRM",
-  "short_name": "LinkWell",
+  "name": "Lead Note â€” Smart Networking & CRM",
+  "short_name": "Lead Note",
   "description": "Every Connection Counts. Every Opportunity Matters.",
   "start_url": "/login",
   "display": "standalone",
@@ -8,10 +8,16 @@
   "theme_color": "#1d4ed8",
   "icons": [
     {
+      "src": "/leadnote-logo.jpg",
+      "sizes": "512x512",
+      "type": "image/jpeg",
+      "purpose": "any maskable"
+    },
+    {
       "src": "/icon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
-      "purpose": "any maskable"
+      "purpose": "any"
     }
   ]
 }

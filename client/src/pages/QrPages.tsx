@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+﻿import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Html5Qrcode } from 'html5-qrcode';
 import { Copy, Download, Flashlight, RefreshCw, ScanLine, Upload, UserPlus, CheckCircle2, Camera } from 'lucide-react';
@@ -39,7 +39,7 @@ export function MyQrPage() {
         ) : (
           <>
             <div className="inline-block p-4 rounded-2xl bg-blue-50 border border-blue-200">
-              <img src={data.qrDataUrl} alt="My LinkWell QR Code" className="w-60 h-60 mx-auto rounded-xl" />
+              <img src={data.qrDataUrl} alt="My Lead Note QR Code" className="w-60 h-60 mx-auto rounded-xl" />
             </div>
 
             <div className="text-xs text-slate-500">
@@ -169,7 +169,7 @@ export function QrScannerPage() {
       });
       setResolved(res);
     } catch (err: any) {
-      setError(err.message || 'Invalid LinkWell QR code');
+      setError(err.message || 'Invalid Lead Note QR code');
     }
   };
 
@@ -246,7 +246,7 @@ export function QrScannerPage() {
     <div className="max-w-xl mx-auto space-y-5">
       <div>
         <h1 className="text-2xl font-bold text-slate-900">QR Code Scanner</h1>
-        <p className="text-sm text-slate-500">Scan a participant's LinkWell QR code or upload from gallery</p>
+        <p className="text-sm text-slate-500">Scan a participant's Lead Note QR code or upload from gallery</p>
       </div>
 
       <div className="card p-5 space-y-4">
@@ -306,7 +306,7 @@ export function QrScannerPage() {
                 </div>
                 <div>
                   <p className="text-[10px] font-bold uppercase tracking-wider text-blue-100">QR Verified</p>
-                  <p className="text-xs font-extrabold">LinkWell Member Profile</p>
+                  <p className="text-xs font-extrabold">Lead Note Member Profile</p>
                 </div>
               </div>
               <ScanLine className="h-5 w-5 text-blue-200" />
@@ -328,7 +328,7 @@ export function QrScannerPage() {
                   {(resolved.profile.username || resolved.profile.user_code) && (
                     <p className="text-xs font-bold text-blue-700 truncate">
                       {resolved.profile.username ? `@${resolved.profile.username}` : ''}
-                      {resolved.profile.username && resolved.profile.user_code ? ' • ' : ''}
+                      {resolved.profile.username && resolved.profile.user_code ? ' â€¢ ' : ''}
                       {resolved.profile.user_code || ''}
                     </p>
                   )}
@@ -347,14 +347,14 @@ export function QrScannerPage() {
 
               {connectedMsg ? (
                 <div className="p-3 rounded-xl bg-emerald-50 text-emerald-800 text-sm font-semibold flex items-center gap-2">
-                  <CheckCircle2 className="h-4 w-4" /> Requested — Connection request sent!
+                  <CheckCircle2 className="h-4 w-4" /> Requested â€” Connection request sent!
                 </div>
               ) : resolved.isSelf ? (
                 <p className="text-xs text-slate-500">This is your own QR code.</p>
               ) : resolved.isConnected ? (
                 <p className="text-xs font-semibold text-emerald-700">Already connected in My Network.</p>
               ) : resolved.hasPendingRequest ? (
-                <p className="text-xs font-semibold text-amber-700">Requested — Connection request pending.</p>
+                <p className="text-xs font-semibold text-amber-700">Requested â€” Connection request pending.</p>
               ) : (
                 <button type="button" onClick={sendConnectionRequest} className="btn-primary w-full py-3 text-sm flex items-center justify-center gap-2 cursor-pointer">
                   <UserPlus className="h-4 w-4" /> Connect & Save to Network

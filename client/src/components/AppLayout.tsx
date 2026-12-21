@@ -1,4 +1,4 @@
-import { FormEvent, ReactNode, useEffect, useRef, useState } from 'react';
+﻿import { FormEvent, ReactNode, useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Html5Qrcode } from 'html5-qrcode';
@@ -235,7 +235,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
     if (latest.id !== lastNotifIdRef.current) {
       lastNotifIdRef.current = latest.id;
       if (!latest.is_read) {
-        void showOsNotification(latest.title || 'LinkWell', latest.message || '', latest.link || '/dashboard', {
+        void showOsNotification(latest.title || 'Lead Note', latest.message || '', latest.link || '/dashboard', {
           requireInteraction: true,
           renotify: true,
           vibrate: [200, 100, 200],
@@ -253,7 +253,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
     }
     if (unreadMessagesCount > lastUnreadMsgCountRef.current) {
       void showOsNotification(
-        'New Message on LinkWell',
+        'New Message on Lead Note',
         `You have ${unreadMessagesCount} unread message${unreadMessagesCount > 1 ? 's' : ''}.`,
         '/network?tab=messages',
         {
@@ -314,7 +314,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
               });
               if (!cancelled) setQrResolved(res);
             } catch (err: any) {
-              if (!cancelled) setQuickErr(err.message || 'Invalid LinkWell QR code');
+              if (!cancelled) setQuickErr(err.message || 'Invalid Lead Note QR code');
             }
           },
           () => {}
@@ -400,7 +400,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
       });
       setQrResolved(res);
     } catch {
-      setQuickErr('No valid LinkWell QR code found in the selected image.');
+      setQuickErr('No valid Lead Note QR code found in the selected image.');
     }
   };
 
@@ -570,7 +570,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
                           <div className="min-w-0 flex-1">
                             <p className="text-xs font-bold text-slate-900 truncate">{r.sender_name}</p>
                             <p className="text-[11px] text-blue-700 font-semibold truncate">
-                              {r.sender_username ? `@${r.sender_username}` : ''} {r.sender_user_code ? `• ${r.sender_user_code}` : ''}
+                              {r.sender_username ? `@${r.sender_username}` : ''} {r.sender_user_code ? `â€¢ ${r.sender_user_code}` : ''}
                             </p>
                           </div>
                           <div className="flex items-center gap-1 shrink-0">
@@ -931,7 +931,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
               <div className="rounded-xl border border-slate-200 bg-slate-50 p-2 flex items-center gap-3">
                 <img src={qcOcrPreview} alt="Card preview" className="h-14 w-24 object-cover rounded-lg border border-slate-200 shrink-0" />
                 <p className="text-[11px] text-slate-600">
-                  {qcOcrLoading ? 'Extracting card details with OCR...' : 'Card preview ready — verify fields below before saving.'}
+                  {qcOcrLoading ? 'Extracting card details with OCR...' : 'Card preview ready â€” verify fields below before saving.'}
                 </p>
               </div>
             )}
@@ -1008,12 +1008,12 @@ export function AppLayout({ children }: { children: ReactNode }) {
                     {(qrResolved.profile.username || qrResolved.profile.user_code) && (
                       <p className="text-[11px] font-bold text-blue-700 truncate">
                         {qrResolved.profile.username ? `@${qrResolved.profile.username}` : ''}
-                        {qrResolved.profile.username && qrResolved.profile.user_code ? ' • ' : ''}
+                        {qrResolved.profile.username && qrResolved.profile.user_code ? ' â€¢ ' : ''}
                         {qrResolved.profile.user_code || ''}
                       </p>
                     )}
                     <p className="text-xs text-slate-600 truncate">
-                      {[qrResolved.profile.designation, qrResolved.profile.business_name].filter(Boolean).join(' • ')}
+                      {[qrResolved.profile.designation, qrResolved.profile.business_name].filter(Boolean).join(' â€¢ ')}
                     </p>
                   </div>
                 </div>
@@ -1042,7 +1042,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
                           eventName: quickQrWhereMet.trim() || undefined,
                         }),
                       });
-                      setQrConnectedMsg('Requested — Connection request sent!');
+                      setQrConnectedMsg('Requested â€” Connection request sent!');
                     }}
                     className="btn-primary w-full py-2 text-xs cursor-pointer"
                   >
@@ -1141,7 +1141,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
                 }}
                 className="w-full py-3 rounded-xl bg-blue-50 text-blue-700 font-semibold text-sm flex items-center justify-center gap-2 cursor-pointer"
               >
-                <Share2 className="h-4 w-4" /> Share LinkWell App
+                <Share2 className="h-4 w-4" /> Share Lead Note App
               </button>
               <button
                 type="button"

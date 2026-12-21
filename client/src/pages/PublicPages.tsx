@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+﻿import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api } from '../lib/api';
 import { useAuthStore } from '../store/authStore';
@@ -41,9 +41,9 @@ export function StaticInfoPage({ title, subtitle, body }: { title: string; subti
 export function PricingPage() {
   const siteConfig = useSiteConfig();
   const plans = [
-    { name: 'Starter', price: '₹0', period: '/month', features: ['100 Contacts', 'Personal QR Business Card', 'Meeting Alarms & Snooze', '15 Quotations / month'] },
-    { name: 'Growth Pro', price: '₹499', period: '/month', popular: true, features: ['5,000 Contacts', 'Unlimited Networking Events', 'GST Quotations & Revisions', 'Invoices & Payment Tracking', 'AI Assistant & Card OCR'] },
-    { name: 'Enterprise', price: '₹1,499', period: '/month', features: ['Unlimited Contacts & Leads', 'Custom Quotation Branding', 'Full Analytics & Excel Exports', 'Priority Support & Admin Controls'] },
+    { name: 'Starter', price: 'â‚¹0', period: '/month', features: ['100 Contacts', 'Personal QR Business Card', 'Meeting Alarms & Snooze', '15 Quotations / month'] },
+    { name: 'Growth Pro', price: 'â‚¹499', period: '/month', popular: true, features: ['5,000 Contacts', 'Unlimited Networking Events', 'GST Quotations & Revisions', 'Invoices & Payment Tracking', 'AI Assistant & Card OCR'] },
+    { name: 'Enterprise', price: 'â‚¹1,499', period: '/month', features: ['Unlimited Contacts & Leads', 'Custom Quotation Branding', 'Full Analytics & Excel Exports', 'Priority Support & Admin Controls'] },
   ];
   return (
     <div className="min-h-dvh bg-slate-50">
@@ -116,8 +116,8 @@ export function PublicQrProfilePage() {
     <div className="min-h-dvh bg-slate-50 flex items-center justify-center p-4">
       <div className="w-full max-w-md card p-7 space-y-5">
         <div className="flex items-center justify-between">
-          <span className="text-xs font-bold uppercase text-blue-700">LinkWell Digital Card</span>
-          <Link to="/" className="text-xs text-slate-500 hover:text-blue-700">LinkWell</Link>
+          <span className="text-xs font-bold uppercase text-blue-700">Lead Note Digital Card</span>
+          <Link to="/" className="text-xs text-slate-500 hover:text-blue-700">Lead Note</Link>
         </div>
         {error ? (
           <div className="p-4 rounded-xl bg-red-50 text-red-700 text-sm">{error}</div>
@@ -160,7 +160,7 @@ export function PublicQrProfilePage() {
                     </div>
                   ) : (
                     <button type="button" onClick={handleConnect} className="btn-primary w-full py-3 text-sm flex items-center justify-center gap-2 cursor-pointer">
-                      <UserPlus className="h-4 w-4" /> Connect on LinkWell
+                      <UserPlus className="h-4 w-4" /> Connect on Lead Note
                     </button>
                   )}
                   {reportMsg ? (
@@ -185,7 +185,7 @@ export function PublicQrProfilePage() {
               )
             ) : (
               <Link to="/register" className="btn-primary w-full py-3 text-sm flex items-center justify-center gap-2">
-                <UserPlus className="h-4 w-4" /> Join LinkWell to Connect
+                <UserPlus className="h-4 w-4" /> Join Lead Note to Connect
               </Link>
             )}
           </>
@@ -236,7 +236,7 @@ export function PublicQuotationPage() {
     [
       business?.business_name || q.prepared_by,
       business?.address,
-      [business?.business_phone, business?.business_email].filter(Boolean).join(' • '),
+      [business?.business_phone, business?.business_email].filter(Boolean).join(' â€¢ '),
       business?.gstin ? `GSTIN: ${business.gstin}` : '',
     ]
       .filter(Boolean)

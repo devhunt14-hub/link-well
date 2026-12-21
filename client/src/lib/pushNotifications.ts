@@ -21,7 +21,7 @@ export interface NativeAndroidSettingsStatus {
 }
 
 export async function getNativeAndroidSettingsStatus(): Promise<NativeAndroidSettingsStatus> {
-  const plugin = getCapacitorPlugin('LinkWellNative');
+  const plugin = getCapacitorPlugin('Lead NoteNative');
   if (!plugin || typeof plugin.getDeviceSettingsStatus !== 'function') {
     return {
       available: false,
@@ -49,14 +49,14 @@ export async function getNativeAndroidSettingsStatus(): Promise<NativeAndroidSet
 }
 
 export async function openNativeFullScreenIntentSettings(): Promise<void> {
-  const plugin = getCapacitorPlugin('LinkWellNative');
+  const plugin = getCapacitorPlugin('Lead NoteNative');
   if (plugin && typeof plugin.openFullScreenIntentSettings === 'function') {
     await plugin.openFullScreenIntentSettings().catch(() => {});
   }
 }
 
 export async function requestNativeBatteryOptimizationExemption(): Promise<void> {
-  const plugin = getCapacitorPlugin('LinkWellNative');
+  const plugin = getCapacitorPlugin('Lead NoteNative');
   if (plugin && typeof plugin.requestIgnoreBatteryOptimizations === 'function') {
     await plugin.requestIgnoreBatteryOptimizations().catch(() => {});
   }
@@ -140,7 +140,7 @@ async function registerCapacitorNativePush(requestIfPrompt: boolean): Promise<{ 
   if (permResult?.receive !== 'granted') {
     return {
       ok: false,
-      message: 'Notification permission was denied. Please enable Notifications for LinkWell in Android Settings.',
+      message: 'Notification permission was denied. Please enable Notifications for Lead Note in Android Settings.',
     };
   }
 
@@ -291,8 +291,8 @@ export async function showOsNotification(
       if (reg && typeof reg.showNotification === 'function') {
         await reg.showNotification(title, {
           body,
-          icon: '/icon.svg',
-          badge: '/icon.svg',
+          icon: '/leadnote-logo.jpg',
+          badge: '/leadnote-logo.jpg',
           data: { url },
           requireInteraction: extra?.requireInteraction ?? true,
           renotify: extra?.renotify ?? true,
@@ -310,7 +310,7 @@ export async function showOsNotification(
   try {
     const n = new Notification(title, {
       body,
-      icon: '/icon.svg',
+      icon: '/leadnote-logo.jpg',
       tag: extra?.tag,
     });
     n.onclick = () => {
@@ -333,7 +333,7 @@ export async function enableDevicePushNotifications(): Promise<{ ok: boolean; me
   if (info.isIOS && !info.isStandalone) {
     return {
       ok: false,
-      message: 'On iPhone/iPad: tap Share → "Add to Home Screen", then open LinkWell from your Home Screen to enable push notifications.',
+      message: 'On iPhone/iPad: tap Share â†’ "Add to Home Screen", then open Lead Note from your Home Screen to enable push notifications.',
     };
   }
 
@@ -407,7 +407,7 @@ export async function enableDevicePushNotifications(): Promise<{ ok: boolean; me
     }),
   });
 
-  await showOsNotification('LinkWell Push Enabled', `Notifications are now active on your ${info.platform} device.`, '/settings');
+  await showOsNotification('Lead Note Push Enabled', `Notifications are now active on your ${info.platform} device.`, '/settings');
 
   return {
     ok: true,

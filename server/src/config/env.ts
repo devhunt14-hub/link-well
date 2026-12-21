@@ -1,4 +1,4 @@
-import dotenv from 'dotenv';
+﻿import dotenv from 'dotenv';
 import path from 'path';
 import { fileURLToPath } from 'url';
 
@@ -20,7 +20,7 @@ export const env = {
   TURSO_AUTH_TOKEN: process.env.TURSO_AUTH_TOKEN || '',
   LOCAL_DB_URL: process.env.LOCAL_DB_URL || 'file:./data/linkwell.db',
   RESEND_API_KEY: process.env.RESEND_API_KEY || '',
-  EMAIL_FROM: process.env.EMAIL_FROM || 'LinkWell <noreply@linkwell.app>',
+  EMAIL_FROM: process.env.EMAIL_FROM || 'Lead Note <noreply@leadnote.app>',
   OPENAI_API_KEY: process.env.OPENAI_API_KEY || '',
   OPENAI_MODEL: process.env.OPENAI_MODEL || 'gpt-4o-mini',
 };

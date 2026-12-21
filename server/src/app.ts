@@ -1,4 +1,4 @@
-import express from 'express';
+﻿import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
@@ -50,7 +50,7 @@ export function createApp() {
   app.use(cookieParser());
 
   app.get('/api/health', (_req, res) => {
-    res.json({ status: 'ok', service: 'LinkWell API', timestamp: new Date().toISOString() });
+    res.json({ status: 'ok', service: 'Lead Note API', timestamp: new Date().toISOString() });
   });
 
   // Ensure database schema is initialized before any API route runs (crucial for serverless cold starts)

@@ -1,4 +1,4 @@
-import { FormEvent, useState } from 'react';
+﻿import { FormEvent, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../lib/api';
 import { useAuthStore } from '../store/authStore';
@@ -55,7 +55,7 @@ export function OnboardingPage() {
         <div className="flex items-center justify-between">
           <div>
             <p className="text-xs font-bold uppercase text-blue-700">Step {step} of 3</p>
-            <h1 className="text-2xl font-bold text-slate-900">Set up your LinkWell workspace</h1>
+            <h1 className="text-2xl font-bold text-slate-900">Set up your Lead Note workspace</h1>
           </div>
           <button
             type="button"

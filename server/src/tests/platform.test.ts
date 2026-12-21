@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from 'vitest';
+﻿import { beforeAll, describe, expect, it } from 'vitest';
 import request from 'supertest';
 import { createClient } from '@libsql/client';
 import { execute, resetDbClientForTests } from '../db/client.js';
@@ -11,7 +11,7 @@ import { buildFcmMulticastMessage } from '../services/fcm.js';
 
 const app = createApp();
 
-describe('LinkWell Platform End-to-End & Unit Tests', () => {
+describe('Lead Note Platform End-to-End & Unit Tests', () => {
   let tokenA = '';
   let tokenB = '';
   let contactIdA = '';

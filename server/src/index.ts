@@ -1,4 +1,4 @@
-import { createApp } from './app.js';
+﻿import { createApp } from './app.js';
 
 const app = createApp();
 
@@ -65,10 +65,10 @@ if (!process.env.VERCEL) {
       startAlarmScheduler();
 
       server.listen(env.PORT, () => {
-        console.log(`LinkWell server running on http://localhost:${env.PORT}`);
+        console.log(`Lead Note server running on http://localhost:${env.PORT}`);
       });
     } catch (err) {
-      console.error('Failed to start LinkWell server:', err);
+      console.error('Failed to start Lead Note server:', err);
       process.exit(1);
     }
   })();

@@ -1,4 +1,4 @@
-import type webpushType from 'web-push';
+﻿import type webpushType from 'web-push';
 import { execute, queryAll, queryOne } from '../db/client.js';
 
 let cachedWebPush: typeof webpushType | null = null;
@@ -98,7 +98,7 @@ export async function sendWebPushToUser(
 
     const webpush = await getWebPush();
     const { publicKey, privateKey } = await getVapidKeys();
-    const contactEmail = process.env.VAPID_SUBJECT || 'mailto:support@linkwell.app';
+    const contactEmail = process.env.VAPID_SUBJECT || 'mailto:support@leadnote.app';
     webpush.setVapidDetails(contactEmail, publicKey, privateKey);
 
     const bodyJson = JSON.stringify({

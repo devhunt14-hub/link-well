@@ -1,4 +1,4 @@
-import { Router, Request, Response } from 'express';
+﻿import { Router, Request, Response } from 'express';
 import QRCode from 'qrcode';
 import { v4 as uuidv4 } from 'uuid';
 import { execute, queryOne } from '../db/client.js';
@@ -153,7 +153,7 @@ router.post('/scan-resolve', requireAuth, async (req: Request, res: Response) =>
 
   const profile = await buildPublicProfileByToken(token);
   if (!profile) {
-    res.status(404).json({ error: 'Invalid or revoked LinkWell QR code' });
+    res.status(404).json({ error: 'Invalid or revoked Lead Note QR code' });
     return;
   }
   if (profile.privateProfile) {

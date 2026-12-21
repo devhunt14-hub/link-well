@@ -1,4 +1,4 @@
-import { Router, Request, Response } from 'express';
+﻿import { Router, Request, Response } from 'express';
 import { v4 as uuidv4 } from 'uuid';
 import multer from 'multer';
 import fs from 'fs';
@@ -357,11 +357,11 @@ router.post('/push-test', requireAuth, async (req: Request, res: Response) => {
   const id = uuidv4();
   await execute(
     `INSERT INTO notifications (id, user_id, type, title, message, link) VALUES (?, ?, 'system', ?, ?, ?)`,
-    [id, userId, 'LinkWell Push Active', 'Push notifications are enabled on this device.', '/settings']
+    [id, userId, 'Lead Note Push Active', 'Push notifications are enabled on this device.', '/settings']
   );
-  emitToUser(userId, 'notifications:changed', { id, title: 'LinkWell Push Active' });
+  emitToUser(userId, 'notifications:changed', { id, title: 'Lead Note Push Active' });
   const fcmResult = await sendFcmToUser(userId, {
-    title: 'LinkWell Push Active',
+    title: 'Lead Note Push Active',
     body: 'Push notifications are enabled on this device.',
     url: '/settings',
     tag: `test-${id}`,

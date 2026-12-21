@@ -1,4 +1,4 @@
-import { Router, Request, Response } from 'express';
+﻿import { Router, Request, Response } from 'express';
 import rateLimit from 'express-rate-limit';
 import multer from 'multer';
 import { z } from 'zod';
@@ -751,11 +751,11 @@ router.post('/users/:id/reset-password', async (req: Request, res: Response) => 
 
   const sent = await sendGenericEmail(
     target.email,
-    'LinkWell Password Reset',
+    'Lead Note Password Reset',
     `<div style="font-family:Inter,Arial,sans-serif;max-width:520px;margin:0 auto;padding:24px;border:1px solid #e2e8f0;border-radius:16px;">
       <h2 style="margin:0 0 12px;color:#1d4ed8;">Password Reset</h2>
       <p>Hi ${sanitizeText(target.full_name)},</p>
-      <p>An administrator initiated a password reset for your LinkWell account. Use this temporary password to sign in, then change it in Settings:</p>
+      <p>An administrator initiated a password reset for your Lead Note account. Use this temporary password to sign in, then change it in Settings:</p>
       <div style="margin:18px 0;padding:14px;background:#f1f5f9;border-radius:12px;font-size:18px;font-weight:700;text-align:center;letter-spacing:1px;">${tempPassword}</div>
       <p style="font-size:12px;color:#64748b;">If you did not expect this email, contact support immediately.</p>
     </div>`
@@ -811,9 +811,9 @@ router.post('/users/:id/suspend', async (req: Request, res: Response) => {
 
     await sendGenericEmail(
       target.email,
-      'Your LinkWell Account Has Been Suspended',
+      'Your Lead Note Account Has Been Suspended',
       `<p>Hi ${sanitizeText(target.full_name)},</p>
-       <p>Your LinkWell account has been suspended.</p>
+       <p>Your Lead Note account has been suspended.</p>
        <p><strong>Reason:</strong> ${sanitizeText(reason)}</p>
        ${until ? `<p><strong>Suspended until:</strong> ${sanitizeText(until)}</p>` : '<p>Duration: Until further notice.</p>'}`
     );
@@ -852,8 +852,8 @@ router.post('/users/:id/activate', async (req: Request, res: Response) => {
 
   await sendGenericEmail(
     target.email,
-    'Your LinkWell Account Has Been Reactivated',
-    `<p>Hi ${sanitizeText(target.full_name)},</p><p>Your LinkWell account has been reactivated. You can sign in again now.</p>`
+    'Your Lead Note Account Has Been Reactivated',
+    `<p>Hi ${sanitizeText(target.full_name)},</p><p>Your Lead Note account has been reactivated. You can sign in again now.</p>`
   );
 
   await writeAuditLog(req, 'user.activate', { targetUserId: id });
@@ -1047,7 +1047,7 @@ router.patch('/complaints/:id', async (req: Request, res: Response) => {
       disconnectUserSockets(reported.id);
       await sendGenericEmail(
         reported.email,
-        'Your LinkWell Account Has Been Suspended',
+        'Your Lead Note Account Has Been Suspended',
         `<p>Hi ${sanitizeText(reported.full_name)},</p><p>Your account was suspended following a review.</p><p><strong>Reason:</strong> ${sanitizeText(reason)}</p>${until ? `<p><strong>Until:</strong> ${until}</p>` : '<p>Duration: Until further notice.</p>'}`
       );
     }
@@ -1056,7 +1056,7 @@ router.patch('/complaints/:id', async (req: Request, res: Response) => {
   if (action === 'warn' && reported) {
     await sendGenericEmail(
       reported.email,
-      'Warning Regarding Your LinkWell Account',
+      'Warning Regarding Your Lead Note Account',
       `<p>Hi ${sanitizeText(reported.full_name)},</p>
        <p>We received a report concerning your account (${sanitizeText(complaint.reason)}). Please ensure your activity follows our Terms of Service.</p>
        ${admin_note ? `<p><strong>Note:</strong> ${sanitizeText(admin_note)}</p>` : ''}`

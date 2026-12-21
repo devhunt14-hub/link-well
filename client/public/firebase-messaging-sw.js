@@ -17,7 +17,7 @@ const messaging = firebase.messaging();
 messaging.onBackgroundMessage((payload) => {
   const notification = payload.notification || {};
   const data = payload.data || {};
-  const title = notification.title || data.title || 'LinkWell';
+  const title = notification.title || data.title || 'Lead Note';
   const body = notification.body || data.body || 'You have a new notification.';
   const url = data.url || '/dashboard';
   const isAlarm = data.type === 'alarm';
@@ -26,8 +26,8 @@ messaging.onBackgroundMessage((payload) => {
 
   const baseOptions = {
     body,
-    icon: '/icon.svg',
-    badge: '/icon.svg',
+    icon: '/leadnote-logo.jpg',
+    badge: '/leadnote-logo.jpg',
     data: { url, callId: data.callId },
     tag: tag || `linkwell-notif-${Date.now()}`,
     silent: false,

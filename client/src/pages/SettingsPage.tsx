@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useState } from 'react';
+﻿import { FormEvent, useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Bell, BellRing, Briefcase, Camera, ChevronDown, ChevronRight, Copy, Download, Eye, EyeOff, Lock, Save, Share2, Trash2, User } from 'lucide-react';
 import { api, downloadWithAuth } from '../lib/api';
@@ -164,7 +164,7 @@ export function SettingsPage() {
     setErrorMsg('');
     try {
       await api('/settings/push-test', { method: 'POST' });
-      await showOsNotification('LinkWell Test Notification', 'Push notifications are working on your device!', '/settings');
+      await showOsNotification('Lead Note Test Notification', 'Push notifications are working on your device!', '/settings');
       setMsg('Test push notification sent!');
     } catch (err: any) {
       setErrorMsg(err.message || 'Could not send test notification');
@@ -203,7 +203,7 @@ export function SettingsPage() {
           type="button"
           onClick={async () => {
             const res = await shareApplication();
-            setMsg(res === 'copied' ? 'App invite link copied to clipboard!' : 'Thanks for sharing LinkWell!');
+            setMsg(res === 'copied' ? 'App invite link copied to clipboard!' : 'Thanks for sharing Lead Note!');
           }}
           className="px-4 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
         >
@@ -267,7 +267,7 @@ export function SettingsPage() {
                 </div>
                 {pushInfo.isIOS && !pushInfo.isStandalone && (
                   <p className="text-xs text-blue-800 bg-blue-50 border border-blue-200 rounded-xl p-3">
-                    iPhone/iPad tip: Tap the <strong>Share</strong> icon in Safari and select <strong>Add to Home Screen</strong>, then open LinkWell from your Home Screen to receive push notifications.
+                    iPhone/iPad tip: Tap the <strong>Share</strong> icon in Safari and select <strong>Add to Home Screen</strong>, then open Lead Note from your Home Screen to receive push notifications.
                   </p>
                 )}
                 {nativeStatus.available && (
@@ -625,7 +625,7 @@ export function SettingsPage() {
         onApply={(dataUrl) => {
           setAccount((a) => ({ ...a, avatar_url: dataUrl }));
           setCropFile(null);
-          setMsg('Photo resized & ready — click "Save Account" to save your changes.');
+          setMsg('Photo resized & ready â€” click "Save Account" to save your changes.');
         }}
       />
     </div>

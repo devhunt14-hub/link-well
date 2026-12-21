@@ -1,4 +1,4 @@
-import { Router, Request, Response } from 'express';
+﻿import { Router, Request, Response } from 'express';
 import { v4 as uuidv4 } from 'uuid';
 import multer from 'multer';
 import fs from 'fs';
@@ -365,7 +365,7 @@ router.post('/follow-back', requireAuth, async (req: Request, res: Response) => 
     userId: targetUserId,
     type: 'connection_accepted',
     title: 'Connected Back',
-    message: `${req.user!.full_name} connected back with you on LinkWell`,
+    message: `${req.user!.full_name} connected back with you on Lead Note`,
     link: '/network?tab=profile',
     metadata: { userId: viewerId },
   });
@@ -531,7 +531,7 @@ router.post('/requests', requireAuth, async (req: Request, res: Response) => {
     userId: recipientId,
     type: 'connection_request',
     title: 'New Connection Request',
-    message: `${req.user!.full_name} wants to connect with you on LinkWell`,
+    message: `${req.user!.full_name} wants to connect with you on Lead Note`,
     link: '/network',
     metadata: { requestId: id, senderId },
   });
@@ -593,7 +593,7 @@ router.post('/requests/:id/respond', requireAuth, async (req: Request, res: Resp
       entityType: 'connection',
       entityId: request.sender_id,
       action: 'accepted',
-      description: `Connected with user via LinkWell Network`,
+      description: `Connected with user via Lead Note Network`,
     });
   }
 
@@ -752,7 +752,7 @@ router.post('/messages/:otherUserId', requireAuth, chatUpload.single('media'), a
         ? 'Sent a photo'
         : textContent || 'Sent a message';
   await sendFcmToUser(otherId, {
-    title: req.user?.full_name ? `Message from ${req.user.full_name}` : 'New LinkWell Message',
+    title: req.user?.full_name ? `Message from ${req.user.full_name}` : 'New Lead Note Message',
     body: preview.slice(0, 140),
     url: '/network?tab=messages',
     tag: `chat-${userId}-${id}`,
@@ -900,7 +900,7 @@ router.post('/calls/start', requireAuth, async (req: Request, res: Response) => 
   emitToUser(calleeId, 'call:incoming', call);
   await sendFcmToUser(calleeId, {
     title: `Incoming Call from ${req.user!.full_name}`,
-    body: 'Tap to answer voice call on LinkWell',
+    body: 'Tap to answer voice call on Lead Note',
     url: `/network?tab=messages&incomingCall=${id}`,
     tag: `linkwell-call-${id}`,
     data: { type: 'call', callId: id, callerId },
@@ -1026,7 +1026,7 @@ router.post('/calls/:callId/end', requireAuth, async (req: Request, res: Respons
     const secs = (dur % 60).toString().padStart(2, '0');
     const callText =
       call.status === 'active'
-        ? `Voice Call • ${mins}:${secs}`
+        ? `Voice Call â€¢ ${mins}:${secs}`
         : nextStatus === 'rejected'
         ? 'Declined Voice Call'
         : 'Missed Voice Call';

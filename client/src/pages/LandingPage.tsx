@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom';
+﻿import { Link } from 'react-router-dom';
 import { BrandLogo, useSiteConfig } from '../lib/siteConfig';
 import {
   BellRing,
@@ -80,7 +80,7 @@ export function LandingPage() {
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
           {[
             { icon: QrCode, title: 'Smart QR Connect', desc: 'Share your privacy-controlled digital business card, scan participant QRs, and track event connections.' },
-            { icon: BellRing, title: 'Clock-Style Meeting Alarms', desc: 'Multi-interval reminders with ringing popup alerts, audio chime, and 5–30 min snooze synced across devices.' },
+            { icon: BellRing, title: 'Clock-Style Meeting Alarms', desc: 'Multi-interval reminders with ringing popup alerts, audio chime, and 5â€“30 min snooze synced across devices.' },
             { icon: Users, title: 'Smart Contacts & OCR', desc: 'Duplicate detection, CSV/Excel import-export, event tagging, and visiting card OCR scanning.' },
             { icon: TrendingUp, title: 'Lead Pipeline & CRM', desc: 'Kanban sales pipeline, automatic customer conversion on win, follow-ups, tasks, and full 360 history.' },
             { icon: FileText, title: 'GST Quotations & Revisions', desc: 'Itemized CGST/SGST or IGST quotes, version history (V1, V2), PDF export, and online customer acceptance.' },
@@ -109,7 +109,7 @@ export function LandingPage() {
             </div>
             <h2 className="text-2xl sm:text-3xl font-bold">Built for Conferences, Field Sales & Founders</h2>
             <p className="mt-2 text-blue-100 text-sm max-w-xl">
-              Install LinkWell on your phone, scan QR codes or visiting cards in seconds, and receive real-time updates without refreshing.
+              Install Lead Note on your phone, scan QR codes or visiting cards in seconds, and receive real-time updates without refreshing.
             </p>
           </div>
           <Link to="/register" className="px-6 py-3.5 rounded-xl bg-white text-blue-800 font-bold text-sm shrink-0 hover:bg-blue-50 w-full md:w-auto text-center">
