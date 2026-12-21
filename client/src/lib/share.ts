@@ -73,6 +73,13 @@ export function buildMeetingWhatsAppUrl(meeting: {
     : `https://wa.me/?text=${encoded}`;
 }
 
+export function normalizeExternalUrl(raw?: string | null): string {
+  const value = String(raw || '').trim();
+  if (!value) return '';
+  if (/^https?:\/\//i.test(value)) return value;
+  return `https://${value}`;
+}
+
 export function buildEventWhatsAppUrl(event: {
   id?: string;
   name?: string;
@@ -91,6 +98,7 @@ export function buildEventWhatsAppUrl(event: {
 
   const startLabel = [event.event_date, event.event_time].filter(Boolean).join(' at ');
   const endLabel = [event.end_date, event.end_time].filter(Boolean).join(' at ');
+  const normalizedTicket = normalizeExternalUrl(event.ticket_link);
 
   const lines = [
     `You're invited to *${event.name || 'an Event'}*!`,
@@ -100,7 +108,7 @@ export function buildEventWhatsAppUrl(event: {
     event.location ? `• Location: ${event.location}` : '',
     event.organizer ? `• Organizer: ${event.organizer}` : '',
     event.description ? `• Details: ${event.description}` : '',
-    event.ticket_link ? `• Tickets: ${event.ticket_link}` : '',
+    normalizedTicket ? `• Tickets: ${normalizedTicket}` : '',
     '',
     `View event & RSVP on LinkWell (create a free account if you're new):`,
     signupUrl,

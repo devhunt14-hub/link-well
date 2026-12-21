@@ -5,7 +5,7 @@ import { CalendarDays, Check, Clock, Download, ExternalLink, ImagePlus, MapPin, 
 import { api } from '../lib/api';
 import { getCurrentTimeStr, getTodayDateStr } from '../lib/countryCodes';
 import { fileToCompressedDataUrl } from '../lib/pushNotifications';
-import { buildEventWhatsAppUrl } from '../lib/share';
+import { buildEventWhatsAppUrl, normalizeExternalUrl } from '../lib/share';
 import { ConfirmDeleteModal } from '../components/ConfirmDeleteModal';
 
 export function EventsPage() {
@@ -363,7 +363,7 @@ export function EventsPage() {
                     <div className="flex items-center gap-2">
                       {ev.ticket_link && (
                         <a
-                          href={ev.ticket_link}
+                          href={normalizeExternalUrl(ev.ticket_link)}
                           target="_blank"
                           rel="noreferrer"
                           onClick={(e) => e.stopPropagation()}
@@ -434,7 +434,7 @@ export function EventsPage() {
               <div className="flex flex-wrap gap-2">
                 {detailData.event.ticket_link && (
                   <a
-                    href={detailData.event.ticket_link}
+                    href={normalizeExternalUrl(detailData.event.ticket_link)}
                     target="_blank"
                     rel="noreferrer"
                     className="btn-primary flex-1 py-2 px-3 text-xs gap-1.5"
@@ -595,8 +595,15 @@ export function EventsPage() {
                 </div>
               </div>
               <div>
-                <label className="block text-xs font-semibold mb-1">Event Ticket Link (Optional)</label>
-                <input type="url" value={form.ticket_link} onChange={(e) => setForm({ ...form, ticket_link: e.target.value })} className="input-field" placeholder="https://tickets.example.com/event" />
+                <label className="block text-xs font-semibold mb-1">Event Ticket Link / Website (Optional)</label>
+                <input
+                  type="text"
+                  inputMode="url"
+                  value={form.ticket_link}
+                  onChange={(e) => setForm({ ...form, ticket_link: e.target.value })}
+                  className="input-field"
+                  placeholder="www.instagram.com or ticket URL"
+                />
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>

@@ -49,7 +49,7 @@ export function ContactsPage() {
   const [confirmDeleteContact, setConfirmDeleteContact] = useState<{ id: string; name: string } | null>(null);
   const [duplicates, setDuplicates] = useState<any[]>([]);
   const [ocrLoading, setOcrLoading] = useState(false);
-  const [ocrCameraOpen, setOcrCameraOpen] = useState(false);
+  const [ocrCameraOpen, setOcrCameraOpen] = useState(searchParams.get('ocr') === '1');
   const [countryCode, setCountryCode] = useState('+91');
   const [ocrPreviewUrl, setOcrPreviewUrl] = useState<string | null>(null);
   const [actionMsg, setActionMsg] = useState('');

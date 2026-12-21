@@ -16,6 +16,7 @@ import {
   Plus,
   BellRing,
   CalendarPlus,
+  Camera,
 } from 'lucide-react';
 import { api } from '../lib/api';
 import { useAuthStore } from '../store/authStore';
@@ -46,6 +47,7 @@ export function DashboardPage() {
 
   const storyActions = [
     { label: 'Add Contact', to: '/contacts?add=1', icon: UserPlus, accent: true },
+    { label: 'OCR Card', to: '/contacts?ocr=1', icon: Camera, accent: true },
     { label: 'Create Event', to: '/events?create=1', icon: CalendarPlus },
     { label: 'Scan QR', to: '/qr-scanner', icon: ScanLine },
     { label: 'My QR', to: '/my-qr', icon: QrCode },
@@ -75,6 +77,14 @@ export function DashboardPage() {
             className="h-10 w-10 rounded-xl bg-white text-blue-800 hover:bg-blue-50 flex items-center justify-center transition"
           >
             <UserPlus className="h-4.5 w-4.5" />
+          </Link>
+          <Link
+            to="/contacts?ocr=1"
+            title="OCR Card Scanner"
+            aria-label="OCR Card Scanner"
+            className="h-10 w-10 rounded-xl bg-white/15 hover:bg-white/25 text-white flex items-center justify-center transition"
+          >
+            <Camera className="h-4.5 w-4.5" />
           </Link>
           <Link
             to="/events?create=1"

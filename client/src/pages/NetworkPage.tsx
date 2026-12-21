@@ -1927,24 +1927,35 @@ export function NetworkPage({ forcedTab }: { forcedTab?: NetworkTab } = {}) {
 
       {/* VIEW PROFILE MODAL (Instagram-style Profile) */}
       {viewingProfileId && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
-          <div className="card w-full max-w-md p-6 space-y-4 animate-fade-up relative">
-            <button
-              type="button"
-              onClick={() => setViewingProfileId(null)}
-              className="absolute right-4 top-4 p-1.5 rounded-xl hover:bg-slate-100 text-slate-500 cursor-pointer"
-              aria-label="Close profile"
-            >
-              <X className="h-5 w-5" />
-            </button>
+        <div className="fixed inset-0 z-[90] bg-slate-900/60 flex items-start sm:items-center justify-center ios-modal-overlay">
+          <div className="card w-full max-w-md my-auto p-0 overflow-hidden ios-modal-card animate-fade-up">
+            <div className="sticky top-0 z-10 px-4 py-3 bg-white border-b border-slate-100 flex items-center justify-between gap-2">
+              <span className="font-bold text-sm text-slate-900 truncate">
+                {viewedProfileData?.profile?.username ? `@${viewedProfileData.profile.username}` : 'Profile'}
+              </span>
+              <button
+                type="button"
+                onClick={() => setViewingProfileId(null)}
+                className="p-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 cursor-pointer shrink-0"
+                aria-label="Close profile"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
 
             {loadingViewedProfile || !viewedProfileData?.profile ? (
-              <div className="py-10 text-center text-sm text-slate-500">Loading profile...</div>
+              <div className="py-12 text-center text-sm text-slate-500">Loading profile...</div>
             ) : (
               (() => {
                 const p = viewedProfileData.profile;
+                const webUrl = p.website
+                  ? /^https?:\/\//i.test(p.website)
+                    ? p.website
+                    : `https://${p.website}`
+                  : '';
                 return (
-                  <div className="space-y-4">
+                  <div className="p-5 space-y-4">
+                    {/* Instagram-style Header Row */}
                     <div className="flex items-center gap-4">
                       <div
                         className="shrink-0 select-none"
@@ -1954,41 +1965,96 @@ export function NetworkPage({ forcedTab }: { forcedTab?: NetworkTab } = {}) {
                       >
                         <Avatar name={p.full_name} url={p.avatar_url} ring size="lg" />
                       </div>
-                      <div className="min-w-0">
-                        <h3 className="text-lg font-bold text-slate-900 truncate">{p.full_name}</h3>
-                        <p className="text-xs font-semibold text-blue-700">
-                          @{p.username || 'member'} • ID: <span className="text-slate-700">{p.user_code}</span>
-                        </p>
+                      <div className="flex-1 grid grid-cols-2 gap-2 text-center">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setFollowsSearch('');
+                            setFollowsModal({
+                              targetId: p.id,
+                              title: p.username || p.full_name,
+                            });
+                          }}
+                          className="p-2 rounded-xl bg-slate-50 hover:bg-slate-100 cursor-pointer transition"
+                        >
+                          <p className="text-base font-extrabold text-slate-900">{p.followersCount ?? 0}</p>
+                          <p className="text-[11px] text-slate-500">connections</p>
+                        </button>
+                        <div className="p-2 rounded-xl bg-slate-50">
+                          <p className="text-xs font-extrabold text-blue-700 truncate">
+                            {p.user_code || 'MEMBER'}
+                          </p>
+                          <p className="text-[11px] text-slate-500">member id</p>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Name, Role, Bio & Pills */}
+                    <div className="space-y-2">
+                      <div>
+                        <h3 className="text-lg font-extrabold text-slate-900 leading-tight">{p.full_name}</h3>
                         {(p.designation || p.business_name) && (
-                          <p className="text-xs text-slate-600 mt-0.5">
+                          <p className="text-xs font-semibold text-blue-700 mt-0.5">
                             {p.designation}
                             {p.business_name ? ` • ${p.business_name}` : ''}
                           </p>
                         )}
                       </div>
+                      {p.bio && <p className="text-xs sm:text-sm text-slate-700 leading-relaxed whitespace-pre-wrap">{p.bio}</p>}
+                      <div className="flex flex-wrap gap-1.5">
+                        {p.username && (
+                          <span className="px-2.5 py-1 rounded-full bg-slate-100 text-slate-800 text-[11px] font-semibold">
+                            @{p.username}
+                          </span>
+                        )}
+                        {p.business_category && (
+                          <span className="px-2.5 py-1 rounded-full bg-blue-50 text-blue-800 text-[11px] font-semibold">
+                            {p.business_category}
+                          </span>
+                        )}
+                        {p.city && (
+                          <span className="px-2.5 py-1 rounded-full bg-red-50 text-red-700 text-[11px] font-semibold">
+                            {p.city}
+                          </span>
+                        )}
+                      </div>
                     </div>
 
-                    <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200 text-center">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setFollowsSearch('');
-                          setFollowsModal({
-                            targetId: p.id,
-                            title: p.username || p.full_name,
-                          });
-                        }}
-                        className="w-full cursor-pointer hover:bg-white rounded-xl py-1 transition"
-                      >
-                        <p className="text-base font-extrabold text-slate-900">{p.followersCount ?? 0}</p>
-                        <p className="text-[11px] text-slate-500">connections</p>
-                      </button>
-                    </div>
+                    {/* Business & Contact Details Card */}
+                    {(p.services_offered || webUrl || p.email || p.phone || p.mobile) && (
+                      <div className="rounded-2xl bg-slate-50 border border-slate-200 p-3.5 space-y-2 text-xs">
+                        {p.services_offered && (
+                          <div>
+                            <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Services Offered</p>
+                            <p className="text-slate-800 font-medium mt-0.5">{p.services_offered}</p>
+                          </div>
+                        )}
+                        {webUrl && (
+                          <div>
+                            <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Website</p>
+                            <a href={webUrl} target="_blank" rel="noreferrer" className="text-blue-700 font-semibold hover:underline break-all">
+                              {p.website}
+                            </a>
+                          </div>
+                        )}
+                        {p.email && (
+                          <div>
+                            <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Email</p>
+                            <a href={`mailto:${p.email}`} className="text-slate-800 font-medium break-all">{p.email}</a>
+                          </div>
+                        )}
+                        {(p.phone || p.mobile) && (
+                          <div>
+                            <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Phone</p>
+                            <a href={`tel:${p.phone || p.mobile}`} className="text-slate-800 font-medium">{p.phone || p.mobile}</a>
+                          </div>
+                        )}
+                      </div>
+                    )}
 
-                    {p.bio && <p className="text-xs text-slate-600 leading-relaxed">{p.bio}</p>}
-
+                    {/* Action Row */}
                     {p.id !== user?.id && (
-                      <div className="flex gap-2.5 pt-1">
+                      <div className="flex gap-2 pt-1">
                         {p.isConnected ? (
                           <>
                             <button
@@ -2007,6 +2073,21 @@ export function NetworkPage({ forcedTab }: { forcedTab?: NetworkTab } = {}) {
                             >
                               <MessageSquare className="h-4 w-4" /> Message
                             </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setViewingProfileId(null);
+                                startInAppCall({
+                                  calleeId: p.id,
+                                  fullName: p.full_name,
+                                  avatarUrl: p.avatar_url,
+                                });
+                              }}
+                              className="px-3.5 py-2.5 rounded-xl bg-emerald-50 text-emerald-700 hover:bg-emerald-100 text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
+                              title="Call"
+                            >
+                              <Phone className="h-4 w-4" /> Call
+                            </button>
                             {p.connectionId && (
                               <button
                                 type="button"
@@ -2017,7 +2098,7 @@ export function NetworkPage({ forcedTab }: { forcedTab?: NetworkTab } = {}) {
                                     fullName: p.full_name,
                                   })
                                 }
-                                className="px-4 py-2.5 rounded-xl bg-red-50 text-red-600 hover:bg-red-100 text-xs font-semibold cursor-pointer"
+                                className="px-3.5 py-2.5 rounded-xl bg-red-50 text-red-600 hover:bg-red-100 text-xs font-semibold cursor-pointer"
                               >
                                 Remove
                               </button>
@@ -2468,13 +2549,15 @@ export function NetworkPage({ forcedTab }: { forcedTab?: NetworkTab } = {}) {
               <div className="flex items-center gap-1.5">
                 <button
                   type="button"
-                  onClick={() =>
+                  onClick={() => {
+                    const target = activeChat;
+                    setActiveChat(null);
                     startInAppCall({
-                      calleeId: activeChat.connected_user_id,
-                      fullName: activeChat.full_name,
-                      avatarUrl: activeChat.avatar_url,
-                    })
-                  }
+                      calleeId: target.connected_user_id,
+                      fullName: target.full_name,
+                      avatarUrl: target.avatar_url,
+                    });
+                  }}
                   className="p-2 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 cursor-pointer"
                   title="Voice Call"
                 >

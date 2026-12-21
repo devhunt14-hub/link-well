@@ -663,7 +663,7 @@ export function CallOverlay() {
       {callState !== 'idle' && earpieceHidden && (
         <div
           onClick={handleEarpieceScreenTap}
-          className="fixed inset-0 z-[120] bg-black flex flex-col items-center justify-end pb-12 select-none"
+          className="fixed inset-0 z-[150] bg-black flex flex-col items-center justify-end pb-12 select-none"
         >
           <p className="text-[11px] text-slate-700 font-medium">
             Earpiece active • Double-tap to show screen
@@ -673,7 +673,7 @@ export function CallOverlay() {
 
       {/* Minimized Floating Call Window */}
       {callState !== 'idle' && minimized && (callState === 'active' || callState === 'calling') && (
-        <div className="fixed bottom-20 right-3 lg:bottom-6 lg:right-6 z-[80] bg-slate-900 text-white rounded-2xl shadow-2xl border border-blue-500/50 px-3.5 py-2.5 flex items-center gap-3 animate-fade-up">
+        <div className="fixed bottom-20 right-3 lg:bottom-6 lg:right-6 z-[135] bg-slate-900 text-white rounded-2xl shadow-2xl border border-blue-500/50 px-3.5 py-2.5 flex items-center gap-3 animate-fade-up">
           <div className="h-10 w-10 rounded-full bg-blue-700 flex items-center justify-center overflow-hidden shrink-0 border-2 border-emerald-400">
             {peerInfo.avatar ? (
               <img src={peerInfo.avatar} alt={peerInfo.name} className="h-full w-full object-cover" />
@@ -720,7 +720,7 @@ export function CallOverlay() {
 
       {/* Full-Screen Native-Style Incoming / Active Call Screen */}
       {callState !== 'idle' && !minimized && (
-        <div className="fixed inset-0 z-[80] bg-gradient-to-b from-slate-950 via-blue-950 to-slate-950 text-white flex flex-col items-center justify-between py-12 px-6">
+        <div className="fixed inset-0 z-[140] bg-gradient-to-b from-slate-950 via-blue-950 to-slate-950 text-white flex flex-col items-center justify-between py-12 px-6">
           {/* Top Bar with Minimize Button (available once calling or connected) */}
           <div className="w-full max-w-md flex items-center justify-between">
             <span className="text-xs font-semibold uppercase tracking-widest text-blue-300">
