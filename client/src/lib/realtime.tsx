@@ -1,4 +1,4 @@
-﻿import { useEffect } from 'react';
+import { useEffect } from 'react';
 import { io, Socket } from 'socket.io-client';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuthStore, AlarmPayload } from '../store/authStore';
@@ -191,7 +191,7 @@ export function RealtimeBridge() {
       if ('Notification' in window && Notification.permission === 'granted') {
         try {
           new Notification(`UPCOMING MEETING: ${payload.contactName}`, {
-            body: `${payload.purpose} at ${payload.meetingTime} â€¢ ${payload.location}`,
+            body: `${payload.purpose} at ${payload.meetingTime} | ${payload.location}`,
             icon: '/icon.svg',
             requireInteraction: true,
           });

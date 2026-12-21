@@ -1,4 +1,4 @@
-﻿type StatusVariant = 'success' | 'danger' | 'warning' | 'info' | 'neutral';
+type StatusVariant = 'success' | 'danger' | 'warning' | 'info' | 'neutral';
 
 const VARIANT_CLASSES: Record<StatusVariant, string> = {
   success: 'bg-emerald-100 text-emerald-800',

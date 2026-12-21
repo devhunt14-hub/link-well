@@ -1,4 +1,4 @@
-﻿import { FormEvent, useEffect, useState } from 'react';
+import { FormEvent, useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Bell, BellRing, Briefcase, Camera, ChevronDown, ChevronRight, Copy, Download, Eye, EyeOff, Lock, Save, Share2, Trash2, User } from 'lucide-react';
 import { api, downloadWithAuth } from '../lib/api';
@@ -625,7 +625,7 @@ export function SettingsPage() {
         onApply={(dataUrl) => {
           setAccount((a) => ({ ...a, avatar_url: dataUrl }));
           setCropFile(null);
-          setMsg('Photo resized & ready â€” click "Save Account" to save your changes.');
+          setMsg('Photo resized & ready — click "Save Account" to save your changes.');
         }}
       />
     </div>

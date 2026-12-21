@@ -1,4 +1,4 @@
-﻿import { FormEvent, useEffect, useRef, useState } from 'react';
+import { FormEvent, useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -952,7 +952,7 @@ export function NetworkPage({ forcedTab }: { forcedTab?: NetworkTab } = {}) {
                           <div className="min-w-0">
                             <p className="text-sm font-bold text-slate-900 truncate">{u.full_name}</p>
                             <p className="text-xs text-blue-700 font-semibold truncate">
-                              @{u.username || 'member'} {u.user_code ? `â€¢ ${u.user_code}` : ''}
+                              @{u.username || 'member'} {u.user_code ? `- ${u.user_code}` : ''}
                             </p>
                           </div>
                         </button>
@@ -1023,7 +1023,7 @@ export function NetworkPage({ forcedTab }: { forcedTab?: NetworkTab } = {}) {
                             <p className="font-bold text-sm text-slate-900 truncate">{u.full_name}</p>
                             <p className="text-xs text-blue-700 font-semibold truncate">
                               @{u.username || 'member'}
-                              {u.business_name ? ` â€¢ ${u.business_name}` : ''}
+                              {u.business_name ? ` | ${u.business_name}` : ''}
                             </p>
                             <p className="text-[11px] text-slate-500 truncate">
                               {u.mutualNames?.length
@@ -1091,12 +1091,12 @@ export function NetworkPage({ forcedTab }: { forcedTab?: NetworkTab } = {}) {
                           <div className="min-w-0">
                             <p className="text-sm font-bold text-slate-900 truncate">{u.full_name}</p>
                             <p className="text-xs text-blue-700 font-semibold truncate">
-                              @{u.username || 'member'} {u.user_code ? `â€¢ ${u.user_code}` : ''}
+                              @{u.username || 'member'} {u.user_code ? `- ${u.user_code}` : ''}
                             </p>
                             {(u.designation || u.business_name) && (
                               <p className="text-xs text-slate-500 truncate">
                                 {u.designation}
-                                {u.business_name ? ` â€¢ ${u.business_name}` : ''}
+                                {u.business_name ? ` | ${u.business_name}` : ''}
                               </p>
                             )}
                           </div>
@@ -1240,7 +1240,7 @@ export function NetworkPage({ forcedTab }: { forcedTab?: NetworkTab } = {}) {
                       <div className="min-w-0">
                         <p className="text-sm font-bold text-slate-900 truncate">{c.full_name}</p>
                         <p className="text-xs text-blue-700 font-semibold truncate">
-                          @{c.username || 'member'} {c.business_name ? `â€¢ ${c.business_name}` : ''}
+                          @{c.username || 'member'} {c.business_name ? `- ${c.business_name}` : ''}
                         </p>
                       </div>
                     </button>
@@ -1368,7 +1368,7 @@ export function NetworkPage({ forcedTab }: { forcedTab?: NetworkTab } = {}) {
                         {(p.designation || p.business_name) && (
                           <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-blue-50 text-blue-800 text-[11px] font-semibold">
                             {p.designation}
-                            {p.business_name ? ` â€¢ ${p.business_name}` : ''}
+                            {p.business_name ? ` | ${p.business_name}` : ''}
                           </span>
                         )}
                         {p.city && (
@@ -1656,7 +1656,7 @@ export function NetworkPage({ forcedTab }: { forcedTab?: NetworkTab } = {}) {
                             <Clock className="h-3.5 w-3.5 text-blue-700 shrink-0" />
                             <span>
                               {inv.event_date}
-                              {inv.event_time ? ` â€¢ ${inv.event_time}` : ''}
+                              {inv.event_time ? ` | ${inv.event_time}` : ''}
                             </span>
                           </p>
                           {(inv.event_location || inv.location) && (
@@ -1718,8 +1718,8 @@ export function NetworkPage({ forcedTab }: { forcedTab?: NetworkTab } = {}) {
                       </p>
                       <p className="text-[11px] text-slate-500 mt-0.5">
                         {inv.event_date}
-                        {inv.event_time ? ` â€¢ ${inv.event_time}` : ''}
-                        {inv.event_location ? ` â€¢ ${inv.event_location}` : ''}
+                        {inv.event_time ? ` | ${inv.event_time}` : ''}
+                        {inv.event_location ? ` | ${inv.event_location}` : ''}
                       </p>
                     </div>
                     <span
@@ -1749,7 +1749,7 @@ export function NetworkPage({ forcedTab }: { forcedTab?: NetworkTab } = {}) {
                       <p className="font-bold text-sm text-slate-900 break-words">{ev.name}</p>
                       <p className="text-xs text-slate-600 flex items-center gap-1">
                         <Clock className="h-3 w-3 text-blue-700 shrink-0" />
-                        {ev.event_date}{ev.event_time ? ` â€¢ ${ev.event_time}` : ''}
+                        {ev.event_date}{ev.event_time ? ` | ${ev.event_time}` : ''}
                       </p>
                       {ev.location && (
                         <p className="text-xs text-slate-500 flex items-center gap-1">
@@ -1998,7 +1998,7 @@ export function NetworkPage({ forcedTab }: { forcedTab?: NetworkTab } = {}) {
                         {(p.designation || p.business_name) && (
                           <p className="text-xs font-semibold text-blue-700 mt-0.5">
                             {p.designation}
-                            {p.business_name ? ` â€¢ ${p.business_name}` : ''}
+                            {p.business_name ? ` | ${p.business_name}` : ''}
                           </p>
                         )}
                       </div>
@@ -2219,7 +2219,7 @@ export function NetworkPage({ forcedTab }: { forcedTab?: NetworkTab } = {}) {
                         <div className="min-w-0">
                           <p className="text-xs font-bold text-slate-900 truncate">{u.full_name}</p>
                           <p className="text-[11px] text-blue-700 font-semibold truncate">
-                            @{u.username || 'member'} {u.user_code ? `â€¢ ${u.user_code}` : ''}
+                            @{u.username || 'member'} {u.user_code ? `- ${u.user_code}` : ''}
                           </p>
                         </div>
                       </button>
@@ -2394,7 +2394,7 @@ export function NetworkPage({ forcedTab }: { forcedTab?: NetworkTab } = {}) {
               <div>
                 <h3 className="font-bold text-base text-slate-900">{myProfileData.profile.full_name}</h3>
                 <p className="text-xs font-semibold text-blue-700">
-                  @{myProfileData.profile.username} â€¢ {myProfileData.profile.user_code}
+                  @{myProfileData.profile.username} | {myProfileData.profile.user_code}
                 </p>
               </div>
             </div>
@@ -2409,7 +2409,7 @@ export function NetworkPage({ forcedTab }: { forcedTab?: NetworkTab } = {}) {
               <p><span className="font-semibold text-slate-500">Website:</span> {myProfileData.profile.website || 'Not set'}</p>
               <p><span className="font-semibold text-slate-500">Address:</span> {myProfileData.profile.address || 'Not set'}</p>
               <p><span className="font-semibold text-slate-500">GSTIN:</span> {myProfileData.profile.gstin || 'Not set'}</p>
-              <p><span className="font-semibold text-slate-500">Connections:</span> {myProfileData.profile.followersCount ?? 0} â€¢ <span className="font-semibold text-slate-500">Following:</span> {myProfileData.profile.followingCount ?? 0}</p>
+              <p><span className="font-semibold text-slate-500">Connections:</span> {myProfileData.profile.followersCount ?? 0} | <span className="font-semibold text-slate-500">Following:</span> {myProfileData.profile.followingCount ?? 0}</p>
             </div>
           </div>
         </div>
@@ -2724,7 +2724,7 @@ export function NetworkPage({ forcedTab }: { forcedTab?: NetworkTab } = {}) {
                         <div className={`flex items-center gap-2 mt-1 ${isMine ? 'justify-end' : 'justify-start'}`}>
                           <p className={`text-[10px] ${isMine ? 'text-blue-200' : 'text-slate-400'}`}>
                             {formatMessageTime(m.created_at)}
-                            {isMine && Boolean(m.is_read) && ' â€¢ Seen'}
+                            {isMine && Boolean(m.is_read) && ' | Seen'}
                           </p>
                           {canReply && (
                             <button

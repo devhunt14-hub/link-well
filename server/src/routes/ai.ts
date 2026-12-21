@@ -1,4 +1,4 @@
-﻿import { Router, Request, Response } from 'express';
+import { Router, Request, Response } from 'express';
 import OpenAI from 'openai';
 import { z } from 'zod';
 import { env } from '../config/env.js';
@@ -28,7 +28,7 @@ function buildFallbackResponse(task: string, context: string, contactName?: stri
   const biz = businessName ? ` (${businessName})` : '';
   switch (task) {
     case 'summarize_notes':
-      return `Meeting Summary for ${name}${biz}:\nâ€¢ Key Context: ${context.slice(0, 220)}${context.length > 220 ? '...' : ''}\nâ€¢ Action Item: Confirm scope and send a tailored follow-up within 24 hours.\nâ€¢ Recommended Next Step: Schedule a discovery call or prepare a draft quotation.`;
+      return `Meeting Summary for ${name}${biz}:\n- Key Context: ${context.slice(0, 220)}${context.length > 220 ? '...' : ''}\n- Action Item: Confirm scope and send a tailored follow-up within 24 hours.\n- Recommended Next Step: Schedule a discovery call or prepare a draft quotation.`;
     case 'categorize_contact': {
       const lower = context.toLowerCase();
       const cat = lower.includes('ecommerce') || lower.includes('web') || lower.includes('software')
@@ -43,13 +43,13 @@ function buildFallbackResponse(task: string, context: string, contactName?: stri
     case 'suggest_followup':
       return `Hi ${name}, it was great connecting with you${businessName ? ` from ${businessName}` : ''}! Following up on our conversation regarding "${context.slice(0, 90)}", would you be available for a quick 15-minute call this week to review next steps?`;
     case 'generate_email':
-      return `Subject: Great connecting with you${businessName ? ` â€” ${businessName}` : ''} | Next Steps\n\nHi ${name},\n\nThank you for taking the time to speak with me. Based on our discussion (${context.slice(0, 140)}), I would love to share a tailored proposal outlining how we can help.\n\nPlease let me know a convenient time for a brief follow-up.\n\nBest regards,\nLead Note Network`;
+      return `Subject: Great connecting with you${businessName ? ` — ${businessName}` : ''} | Next Steps\n\nHi ${name},\n\nThank you for taking the time to speak with me. Based on our discussion (${context.slice(0, 140)}), I would love to share a tailored proposal outlining how we can help.\n\nPlease let me know a convenient time for a brief follow-up.\n\nBest regards,\nLead Note Network`;
     case 'recommend_next_actions':
       return `Recommended Next Actions:\n1. Log key requirements in the Lead Pipeline.\n2. Schedule a follow-up meeting with a 1-hour & 15-minute alarm reminder.\n3. Draft a formal Quotation with itemized pricing for ${name}.`;
     case 'lead_summary':
-      return `Lead Opportunity Brief (${name}${biz}):\nâ€¢ Requirement: ${context.slice(0, 180)}\nâ€¢ Stage Recommendation: Move to "Requirement Collected" and issue a Quotation.`;
+      return `Lead Opportunity Brief (${name}${biz}):\n- Requirement: ${context.slice(0, 180)}\n- Stage Recommendation: Move to "Requirement Collected" and issue a Quotation.`;
     case 'customer_summary':
-      return `Customer Relationship Brief (${name}${biz}):\nâ€¢ History: ${context.slice(0, 180)}\nâ€¢ Retention Tip: Schedule a quarterly check-in and share new service offerings.`;
+      return `Customer Relationship Brief (${name}${biz}):\n- History: ${context.slice(0, 180)}\n- Retention Tip: Schedule a quarterly check-in and share new service offerings.`;
     default:
       return context;
   }

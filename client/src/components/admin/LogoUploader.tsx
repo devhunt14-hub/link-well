@@ -1,4 +1,4 @@
-﻿import { useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { ImagePlus, Trash2, UploadCloud } from 'lucide-react';
 import { useAuthStore } from '../../store/authStore';
 

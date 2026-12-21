@@ -1,4 +1,4 @@
-﻿export function getAppBaseUrl(): string {
+export function getAppBaseUrl(): string {
   if (typeof window !== 'undefined' && window.location?.origin) {
     return window.location.origin;
   }
@@ -7,7 +7,7 @@
 
 export async function shareApplication(): Promise<'shared' | 'copied'> {
   const url = `${getAppBaseUrl()}/register`;
-  const title = 'Lead Note â€” Smart Networking & CRM';
+  const title = 'Lead Note — Smart Networking & CRM';
   const text =
     'Join me on Lead Note! Manage networking contacts, scan business cards, schedule meetings with smart alarms, and share events.';
 
@@ -55,13 +55,13 @@ export function buildMeetingWhatsAppUrl(meeting: {
     `Hello ${meeting.contact_name || 'there'},`,
     '',
     'Your meeting has been scheduled on Lead Note:',
-    meeting.purpose ? `â€¢ Topic: ${meeting.purpose}` : '',
-    meeting.meeting_type ? `â€¢ Type: ${meeting.meeting_type}` : '',
+    meeting.purpose ? `- Topic: ${meeting.purpose}` : '',
+    meeting.meeting_type ? `- Type: ${meeting.meeting_type}` : '',
     meeting.meeting_date
-      ? `â€¢ Date & Time: ${meeting.meeting_date}${meeting.meeting_time ? ` at ${meeting.meeting_time}` : ''}${meeting.duration_minutes ? ` (${meeting.duration_minutes} mins)` : ''}`
+      ? `- Date & Time: ${meeting.meeting_date}${meeting.meeting_time ? ` at ${meeting.meeting_time}` : ''}${meeting.duration_minutes ? ` (${meeting.duration_minutes} mins)` : ''}`
       : '',
-    meeting.location ? `â€¢ Location / Link: ${meeting.location}` : '',
-    meeting.notes ? `â€¢ Notes: ${meeting.notes}` : '',
+    meeting.location ? `- Location / Link: ${meeting.location}` : '',
+    meeting.notes ? `- Notes: ${meeting.notes}` : '',
     '',
     `Connect on Lead Note: ${getAppBaseUrl()}/register`,
   ].filter((line, idx, arr) => line !== '' || (idx > 0 && arr[idx - 1] !== ''));
@@ -102,13 +102,13 @@ export function buildEventWhatsAppUrl(event: {
 
   const lines = [
     `You're invited to *${event.name || 'an Event'}*!`,
-    event.event_type ? `â€¢ Category: ${event.event_type}` : '',
-    startLabel ? `â€¢ Starts: ${startLabel}` : '',
-    endLabel ? `â€¢ Ends: ${endLabel}` : '',
-    event.location ? `â€¢ Location: ${event.location}` : '',
-    event.organizer ? `â€¢ Organizer: ${event.organizer}` : '',
-    event.description ? `â€¢ Details: ${event.description}` : '',
-    normalizedTicket ? `â€¢ Tickets: ${normalizedTicket}` : '',
+    event.event_type ? `- Category: ${event.event_type}` : '',
+    startLabel ? `- Starts: ${startLabel}` : '',
+    endLabel ? `- Ends: ${endLabel}` : '',
+    event.location ? `- Location: ${event.location}` : '',
+    event.organizer ? `- Organizer: ${event.organizer}` : '',
+    event.description ? `- Details: ${event.description}` : '',
+    normalizedTicket ? `- Tickets: ${normalizedTicket}` : '',
     '',
     `View event & RSVP on Lead Note (create a free account if you're new):`,
     signupUrl,

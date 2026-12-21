@@ -1,4 +1,4 @@
-﻿import { Link } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
   Users,
@@ -62,7 +62,7 @@ export function DashboardPage() {
       <div className="rounded-2xl bg-blue-700 text-white p-5 flex items-center justify-between gap-4 shadow-sm">
         <div className="min-w-0">
           <p className="text-[11px] font-bold uppercase tracking-wider text-blue-100 truncate">
-            {user?.username ? `@${user.username}` : 'Lead Note Member'} {user?.user_code ? `â€¢ ${user.user_code}` : ''}
+            {user?.username ? `@${user.username}` : 'Lead Note Member'} {user?.user_code ? `- ${user.user_code}` : ''}
           </p>
           <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight mt-0.5 break-words">
             Welcome, {user?.full_name || 'Founder'}
@@ -140,7 +140,7 @@ export function DashboardPage() {
                 <Icon className={`h-3.5 w-3.5 shrink-0 ${s.warn ? 'text-red-600' : 'text-blue-700'}`} />
               </div>
               <p className={`text-xl font-bold tabular-nums ${s.warn ? 'text-red-600' : 'text-slate-900'}`}>
-                {isLoading ? 'â€”' : s.value}
+                {isLoading ? '—' : s.value}
               </p>
             </Link>
           );
@@ -170,7 +170,7 @@ export function DashboardPage() {
               <p className="font-semibold text-[13.5px] text-slate-900 truncate">{m.contact_name}</p>
               <p className="text-xs text-slate-500 truncate">{m.purpose}</p>
             </div>
-            <span className="text-xs font-semibold text-blue-700 tabular-nums shrink-0">{m.meeting_date} â€¢ {m.meeting_time}</span>
+            <span className="text-xs font-semibold text-blue-700 tabular-nums shrink-0">{m.meeting_date} | {m.meeting_time}</span>
           </div>
         )} />
 
@@ -180,7 +180,7 @@ export function DashboardPage() {
               <p className="font-semibold text-[13.5px] text-slate-900 truncate">{f.contact_name}</p>
               <p className="text-xs text-slate-500 truncate">{f.purpose}</p>
             </div>
-            <span className="text-xs font-medium text-amber-700 tabular-nums shrink-0">{f.followup_date} â€¢ {f.followup_time}</span>
+            <span className="text-xs font-medium text-amber-700 tabular-nums shrink-0">{f.followup_date} | {f.followup_time}</span>
           </div>
         )} />
 
@@ -199,7 +199,7 @@ export function DashboardPage() {
         <SectionCard title="Recent Quotations" to="/quotations" items={sections.recentQuotations} empty="No quotations yet" renderItem={(q: any) => (
           <div key={q.id} className="flex items-center justify-between py-2.5 gap-3">
             <div className="min-w-0">
-              <p className="font-semibold text-[13.5px] text-slate-900 truncate">{q.quotation_number} â€¢ {q.customer_name}</p>
+              <p className="font-semibold text-[13.5px] text-slate-900 truncate">{q.quotation_number} | {q.customer_name}</p>
               <p className="text-xs text-slate-500 tabular-nums">{q.currency} {q.grand_total}</p>
             </div>
             <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700 uppercase shrink-0">{q.status}</span>
@@ -210,7 +210,7 @@ export function DashboardPage() {
           <div key={r.id} className="flex items-center justify-between py-2.5 gap-3">
             <div className="min-w-0">
               <p className="font-semibold text-[13.5px] text-slate-900 truncate">{r.contact_name}</p>
-              <p className="text-xs text-slate-500 truncate">{r.label} â€” {r.purpose}</p>
+              <p className="text-xs text-slate-500 truncate">{r.label} — {r.purpose}</p>
             </div>
             <span className="text-xs font-medium text-blue-700 tabular-nums shrink-0">{new Date(r.trigger_at).toLocaleString()}</span>
           </div>

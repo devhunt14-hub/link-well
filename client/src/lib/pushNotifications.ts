@@ -333,7 +333,7 @@ export async function enableDevicePushNotifications(): Promise<{ ok: boolean; me
   if (info.isIOS && !info.isStandalone) {
     return {
       ok: false,
-      message: 'On iPhone/iPad: tap Share â†’ "Add to Home Screen", then open Lead Note from your Home Screen to enable push notifications.',
+      message: 'On iPhone/iPad: tap Share → "Add to Home Screen", then open Lead Note from your Home Screen to enable push notifications.',
     };
   }
 

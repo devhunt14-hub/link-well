@@ -1,4 +1,4 @@
-﻿import { ReactNode } from 'react';
+import { ReactNode } from 'react';
 
 export interface QuotationDocItem {
   item_name?: string;
@@ -88,7 +88,7 @@ export function QuotationDocumentView({
   termsAndConditions,
   footerAction,
 }: QuotationDocProps) {
-  const curSym = currency === 'INR' ? 'â‚¹' : `${currency} `;
+  const curSym = currency === 'INR' ? '₹' : `${currency} `;
   const fmt = (v: number) =>
     `${curSym}${Number(v || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
@@ -101,7 +101,7 @@ export function QuotationDocumentView({
     billToName,
     billToBusiness,
     billToAddress,
-    [billToPhone, billToEmail].filter(Boolean).join(' â€¢ '),
+    [billToPhone, billToEmail].filter(Boolean).join(' | '),
     billToGstin ? `GSTIN: ${billToGstin}` : '',
   ].filter((x) => Boolean(x && String(x).trim()));
 
@@ -127,15 +127,15 @@ export function QuotationDocumentView({
           <div className="grid grid-cols-3 border border-slate-200 rounded-xl divide-x divide-slate-200 bg-white/90 text-left w-full sm:w-auto sm:min-w-[300px]">
             <div className="px-3 py-2 min-w-0">
               <p className="text-[10px] font-medium text-slate-500 truncate">Quotation No.</p>
-              <p className="text-xs font-bold text-slate-900 truncate mt-0.5">{quotationNumber?.trim() || 'â€”'}</p>
+              <p className="text-xs font-bold text-slate-900 truncate mt-0.5">{quotationNumber?.trim() || '—'}</p>
             </div>
             <div className="px-3 py-2 min-w-0">
               <p className="text-[10px] font-medium text-slate-500 truncate">Issued Date</p>
-              <p className="text-xs font-bold text-slate-900 truncate mt-0.5">{issuedDate?.trim() || 'â€”'}</p>
+              <p className="text-xs font-bold text-slate-900 truncate mt-0.5">{issuedDate?.trim() || '—'}</p>
             </div>
             <div className="px-3 py-2 min-w-0">
               <p className="text-[10px] font-medium text-slate-500 truncate">Valid Date</p>
-              <p className="text-xs font-bold text-slate-900 truncate mt-0.5">{validDate?.trim() || 'â€”'}</p>
+              <p className="text-xs font-bold text-slate-900 truncate mt-0.5">{validDate?.trim() || '—'}</p>
             </div>
           </div>
         </div>
@@ -196,10 +196,10 @@ export function QuotationDocumentView({
                       <tr key={idx} className="align-top">
                         <td className="py-2.5 px-2 text-slate-500 whitespace-nowrap">{idx + 1}</td>
                         <td className="py-2.5 px-2 font-semibold text-slate-900 break-words">
-                          {it.item_name?.trim() || 'â€”'}
+                          {it.item_name?.trim() || '—'}
                         </td>
                         <td className="py-2.5 px-2 text-slate-600 break-words whitespace-pre-line">
-                          {it.description?.trim() || 'â€”'}
+                          {it.description?.trim() || '—'}
                         </td>
                         <td className="py-2.5 px-2 text-right text-slate-800 whitespace-nowrap tabular-nums">
                           {it.quantity ?? 0}

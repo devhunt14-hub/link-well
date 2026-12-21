@@ -1,4 +1,4 @@
-﻿import { FormEvent, useEffect, useState } from 'react';
+import { FormEvent, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CalendarDays, Check, Clock, Download, ExternalLink, ImagePlus, MapPin, MessageCircle, Plus, Send, Trash2, UserPlus, Users, X } from 'lucide-react';
@@ -249,7 +249,7 @@ export function EventsPage() {
                           Invited by <span className="font-semibold">{inv.sender_name || inv.sender_username}</span>
                         </p>
                         <p className="text-[11px] text-slate-500 mt-0.5">
-                          {inv.event_date} {inv.event_time ? `â€¢ ${inv.event_time}` : ''} {inv.location ? `â€¢ ${inv.location}` : ''}
+                          {inv.event_date} {inv.event_time ? `- ${inv.event_time}` : ''} {inv.location ? `- ${inv.location}` : ''}
                         </p>
                       </div>
                       <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase shrink-0 ${
@@ -346,14 +346,14 @@ export function EventsPage() {
                       <span>Start: {ev.event_date}</span>
                       {ev.event_time && (
                         <span className="inline-flex items-center gap-1 text-slate-600">
-                          â€¢ <Clock className="h-3 w-3 text-blue-700" /> {ev.event_time}
+                          | <Clock className="h-3 w-3 text-blue-700" /> {ev.event_time}
                         </span>
                       )}
                     </p>
                     {(ev.end_date || ev.end_time) && (
                       <p className="flex flex-wrap items-center gap-1.5 pl-5 text-slate-500">
                         <span>End: {ev.end_date || ev.event_date}</span>
-                        {ev.end_time && <span>â€¢ {ev.end_time}</span>}
+                        {ev.end_time && <span>- {ev.end_time}</span>}
                       </p>
                     )}
                     {ev.location && <p className="flex items-center gap-1.5"><MapPin className="h-3.5 w-3.5 text-blue-700 shrink-0" /> <span className="truncate">{ev.location}</span></p>}
@@ -406,12 +406,12 @@ export function EventsPage() {
                   <h2 className="font-bold text-lg text-slate-900 break-words">{detailData.event.name}</h2>
                   <p className="text-xs text-slate-500">
                     Start: {detailData.event.event_date}
-                    {detailData.event.event_time ? ` â€¢ ${detailData.event.event_time}` : ''}
+                    {detailData.event.event_time ? ` | ${detailData.event.event_time}` : ''}
                   </p>
                   {(detailData.event.end_date || detailData.event.end_time) && (
                     <p className="text-xs text-slate-500">
                       End: {detailData.event.end_date || detailData.event.event_date}
-                      {detailData.event.end_time ? ` â€¢ ${detailData.event.end_time}` : ''}
+                      {detailData.event.end_time ? ` | ${detailData.event.end_time}` : ''}
                     </p>
                   )}
                   {detailData.event.location && <p className="text-xs text-slate-500">{detailData.event.location}</p>}
@@ -680,7 +680,7 @@ export function EventsPage() {
                       <input type="checkbox" checked={checked} onChange={() => toggleConn(uid)} className="h-4 w-4 accent-blue-700" />
                       <div className="min-w-0 flex-1">
                         <p className="text-xs font-bold text-slate-900 truncate">{c.full_name}</p>
-                        <p className="text-[11px] text-slate-500 truncate">@{c.username} {c.business_name ? `â€¢ ${c.business_name}` : ''}</p>
+                        <p className="text-[11px] text-slate-500 truncate">@{c.username} {c.business_name ? `- ${c.business_name}` : ''}</p>
                       </div>
                     </label>
                   );

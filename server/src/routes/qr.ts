@@ -1,4 +1,4 @@
-﻿import { Router, Request, Response } from 'express';
+import { Router, Request, Response } from 'express';
 import QRCode from 'qrcode';
 import { v4 as uuidv4 } from 'uuid';
 import { execute, queryOne } from '../db/client.js';

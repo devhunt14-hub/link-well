@@ -20,7 +20,7 @@ export const DEFAULT_SITE_CONFIG: Record<string, string> = {
   login_headline: 'Welcome',
   register_headline: 'Create your account',
   support_email: 'support@leadnote.app',
-  support_hours: 'Monday â€“ Saturday, 9:00 AM â€“ 7:00 PM IST',
+  support_hours: 'Monday – Saturday, 9:00 AM – 7:00 PM IST',
   about_title: 'About Lead Note',
   about_subtitle: 'Every Connection Counts. Every Opportunity Matters.',
   about_body:
@@ -28,7 +28,7 @@ export const DEFAULT_SITE_CONFIG: Record<string, string> = {
   features_title: 'Platform Features',
   features_subtitle: 'Built for Founders, Sales Teams & Networkers',
   features_body:
-    'â€¢ Smart Contact Management with Duplicate Detection & OCR Card Scanner\nâ€¢ QR Connect & Event Networking Analytics\nâ€¢ Clock-Style Meeting Alarms with Snooze & Multi-Device Sync\nâ€¢ Kanban Lead Pipeline, Quotations with Revisions, & Invoice Payment Tracking',
+    '- Smart Contact Management with Duplicate Detection & OCR Card Scanner\n- QR Connect & Event Networking Analytics\n- Clock-Style Meeting Alarms with Snooze & Multi-Device Sync\n- Kanban Lead Pipeline, Quotations with Revisions, & Invoice Payment Tracking',
   privacy_title: 'Privacy Policy',
   privacy_subtitle: 'Your networking records belong strictly to you',
   privacy_body:
@@ -37,7 +37,7 @@ export const DEFAULT_SITE_CONFIG: Record<string, string> = {
   terms_subtitle: 'Lead Note SaaS Terms of Service',
   terms_body:
     'By using Lead Note, you agree to use the platform for legitimate business networking, CRM, and invoicing purposes.',
-  footer_text: 'Â© 2026 Lead Note. All rights reserved.',
+  footer_text: '© 2026 Lead Note. All rights reserved.',
   primary_color: '#1d4ed8',
 };
 

@@ -1,4 +1,4 @@
-﻿import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import request from 'supertest';
 import { createClient } from '@libsql/client';
 import { execute, resetDbClientForTests } from '../db/client.js';

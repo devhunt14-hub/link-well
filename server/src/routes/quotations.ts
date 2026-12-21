@@ -1,4 +1,4 @@
-﻿import { Router, Request, Response } from 'express';
+import { Router, Request, Response } from 'express';
 import { z } from 'zod';
 import { v4 as uuidv4 } from 'uuid';
 import PDFDocument from 'pdfkit';
@@ -576,7 +576,7 @@ router.get('/:id/pdf', requireAuth, async (req: Request, res: Response) => {
   const contentWidth = pageWidth - 72;
   const bottomLimit = pageHeight - 72;
   const cur = q.currency || 'INR';
-  const curSym = cur === 'INR' ? 'â‚¹' : `${cur} `;
+  const curSym = cur === 'INR' ? '₹' : `${cur} `;
 
   const fmtMoney = (val: unknown) =>
     `${curSym}${Number(val || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -623,9 +623,9 @@ router.get('/:id/pdf', requireAuth, async (req: Request, res: Response) => {
   doc.moveTo(metaBoxX + cellW * 2, headerY + 6).lineTo(metaBoxX + cellW * 2, headerY + metaBoxH - 6).strokeColor('#e2e8f0').lineWidth(0.75).stroke();
 
   const metaCols = [
-    { label: 'Quotation No.', value: q.quotation_number ? String(q.quotation_number) : 'â€”' },
-    { label: 'Issued Date', value: q.quotation_date ? String(q.quotation_date) : 'â€”' },
-    { label: 'Valid Date', value: q.valid_until ? String(q.valid_until) : 'â€”' },
+    { label: 'Quotation No.', value: q.quotation_number ? String(q.quotation_number) : '—' },
+    { label: 'Issued Date', value: q.quotation_date ? String(q.quotation_date) : '—' },
+    { label: 'Valid Date', value: q.valid_until ? String(q.valid_until) : '—' },
   ];
   metaCols.forEach((mc, i) => {
     const cx = metaBoxX + i * cellW + 10;
@@ -652,7 +652,7 @@ router.get('/:id/pdf', requireAuth, async (req: Request, res: Response) => {
   } else {
     if (biz?.business_name || q.prepared_by) fromLines.push(String(biz?.business_name || q.prepared_by));
     if (biz?.address) fromLines.push(String(biz.address));
-    const bizContact = [biz?.business_phone, biz?.business_email].filter(Boolean).join(' â€¢ ');
+    const bizContact = [biz?.business_phone, biz?.business_email].filter(Boolean).join(' | ');
     if (bizContact) fromLines.push(bizContact);
     if (biz?.gstin) fromLines.push(`GSTIN: ${biz.gstin}`);
   }
@@ -660,7 +660,7 @@ router.get('/:id/pdf', requireAuth, async (req: Request, res: Response) => {
   if (q.customer_name) billToLines.push(String(q.customer_name));
   if (q.business_name) billToLines.push(String(q.business_name));
   if (q.billing_address) billToLines.push(String(q.billing_address));
-  const custContact = [q.phone, q.email].filter(Boolean).join(' â€¢ ');
+  const custContact = [q.phone, q.email].filter(Boolean).join(' | ');
   if (custContact) billToLines.push(custContact);
   if (q.customer_gstin) billToLines.push(`GSTIN: ${q.customer_gstin}`);
 
@@ -712,8 +712,8 @@ router.get('/:id/pdf', requireAuth, async (req: Request, res: Response) => {
   curY += 26;
 
   items.forEach((it, idx) => {
-    const svcText = String(it.item_name || 'â€”');
-    const delivText = String(it.description || 'â€”');
+    const svcText = String(it.item_name || '—');
+    const delivText = String(it.description || '—');
     doc.font('Helvetica-Bold').fontSize(8.5);
     const svcH = doc.heightOfString(svcText, { width: cols.svc.w - 4 });
     doc.font('Helvetica').fontSize(8.5);

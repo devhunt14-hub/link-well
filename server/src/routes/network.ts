@@ -1,4 +1,4 @@
-﻿import { Router, Request, Response } from 'express';
+import { Router, Request, Response } from 'express';
 import { v4 as uuidv4 } from 'uuid';
 import multer from 'multer';
 import fs from 'fs';
@@ -1026,7 +1026,7 @@ router.post('/calls/:callId/end', requireAuth, async (req: Request, res: Respons
     const secs = (dur % 60).toString().padStart(2, '0');
     const callText =
       call.status === 'active'
-        ? `Voice Call â€¢ ${mins}:${secs}`
+        ? `Voice Call | ${mins}:${secs}`
         : nextStatus === 'rejected'
         ? 'Declined Voice Call'
         : 'Missed Voice Call';

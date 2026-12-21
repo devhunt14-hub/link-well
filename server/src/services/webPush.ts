@@ -1,4 +1,4 @@
-﻿import type webpushType from 'web-push';
+import type webpushType from 'web-push';
 import { execute, queryAll, queryOne } from '../db/client.js';
 
 let cachedWebPush: typeof webpushType | null = null;

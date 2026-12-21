@@ -1,4 +1,4 @@
-﻿import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import request from 'supertest';
 import { createClient } from '@libsql/client';
 import { v4 as uuidv4 } from 'uuid';

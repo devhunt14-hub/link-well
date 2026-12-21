@@ -1,4 +1,4 @@
-﻿import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Html5Qrcode } from 'html5-qrcode';
 import { Copy, Download, Flashlight, RefreshCw, ScanLine, Upload, UserPlus, CheckCircle2, Camera } from 'lucide-react';
@@ -328,7 +328,7 @@ export function QrScannerPage() {
                   {(resolved.profile.username || resolved.profile.user_code) && (
                     <p className="text-xs font-bold text-blue-700 truncate">
                       {resolved.profile.username ? `@${resolved.profile.username}` : ''}
-                      {resolved.profile.username && resolved.profile.user_code ? ' â€¢ ' : ''}
+                      {resolved.profile.username && resolved.profile.user_code ? ' | ' : ''}
                       {resolved.profile.user_code || ''}
                     </p>
                   )}
@@ -347,14 +347,14 @@ export function QrScannerPage() {
 
               {connectedMsg ? (
                 <div className="p-3 rounded-xl bg-emerald-50 text-emerald-800 text-sm font-semibold flex items-center gap-2">
-                  <CheckCircle2 className="h-4 w-4" /> Requested â€” Connection request sent!
+                  <CheckCircle2 className="h-4 w-4" /> Requested — Connection request sent!
                 </div>
               ) : resolved.isSelf ? (
                 <p className="text-xs text-slate-500">This is your own QR code.</p>
               ) : resolved.isConnected ? (
                 <p className="text-xs font-semibold text-emerald-700">Already connected in My Network.</p>
               ) : resolved.hasPendingRequest ? (
-                <p className="text-xs font-semibold text-amber-700">Requested â€” Connection request pending.</p>
+                <p className="text-xs font-semibold text-amber-700">Requested — Connection request pending.</p>
               ) : (
                 <button type="button" onClick={sendConnectionRequest} className="btn-primary w-full py-3 text-sm flex items-center justify-center gap-2 cursor-pointer">
                   <UserPlus className="h-4 w-4" /> Connect & Save to Network

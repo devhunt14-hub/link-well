@@ -1,4 +1,4 @@
-﻿import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { EyeOff, Maximize2, Mic, MicOff, Minimize2, Phone, PhoneOff, Volume1, Volume2 } from 'lucide-react';
 import { api } from '../lib/api';
 import { useAuthStore } from '../store/authStore';
@@ -666,7 +666,7 @@ export function CallOverlay() {
           className="fixed inset-0 z-[150] bg-black flex flex-col items-center justify-end pb-12 select-none"
         >
           <p className="text-[11px] text-slate-700 font-medium">
-            Earpiece active â€¢ Double-tap to show screen
+            Earpiece active | Double-tap to show screen
           </p>
         </div>
       )}
@@ -758,8 +758,8 @@ export function CallOverlay() {
                   : callState === 'declined'
                   ? 'Call Declined'
                   : audioConnected
-                  ? `Connected â€¢ ${formatDuration(seconds)}`
-                  : `Connecting audio... â€¢ ${formatDuration(seconds)}`}
+                  ? `Connected | ${formatDuration(seconds)}`
+                  : `Connecting audio... | ${formatDuration(seconds)}`}
               </p>
             </div>
 
