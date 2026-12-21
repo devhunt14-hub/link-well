@@ -29,8 +29,12 @@ export async function shareApplication(): Promise<'shared' | 'copied'> {
 }
 
 export function normalizeWhatsAppDigits(phone?: string | null): string {
-  const raw = String(phone || '').replace(/\D/g, '');
+  let raw = String(phone || '').replace(/\D/g, '');
   if (!raw) return '';
+  // Strip leading international 00 prefix (e.g. 00919876543210 -> 919876543210)
+  if (raw.startsWith('00')) raw = raw.slice(2);
+  // Strip single leading trunk 0 on local 11-digit numbers (e.g. 09876543210 -> 9876543210)
+  if (raw.length === 11 && raw.startsWith('0')) raw = raw.slice(1);
   if (raw.length === 10) return `91${raw}`;
   return raw;
 }
@@ -64,7 +68,9 @@ export function buildMeetingWhatsAppUrl(meeting: {
 
   const encoded = encodeURIComponent(lines.join('\n'));
   const digits = normalizeWhatsAppDigits(meeting.contact_phone);
-  return digits ? `https://wa.me/${digits}?text=${encoded}` : `https://wa.me/?text=${encoded}`;
+  return digits
+    ? `https://wa.me/${digits}?text=${encoded}`
+    : `https://wa.me/?text=${encoded}`;
 }
 
 export function buildEventWhatsAppUrl(event: {

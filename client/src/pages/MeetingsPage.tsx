@@ -77,6 +77,15 @@ export function MeetingsPage() {
       setShowModal(false);
       setEditingId(null);
       setFormError('');
+      const hasPhone = Boolean(String(payload?.contact_phone || '').replace(/\D/g, '').length >= 8);
+      if (hasPhone) {
+        const waUrl = buildMeetingWhatsAppUrl(payload);
+        // Attempt direct redirect to the entered contact's WhatsApp chat; keep modal open as iOS Safari fallback
+        const opened = window.open(waUrl, '_blank', 'noopener,noreferrer');
+        if (!opened) {
+          window.location.href = waUrl;
+        }
+      }
       setSharePrompt(payload);
     },
   });
