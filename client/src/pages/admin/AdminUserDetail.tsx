@@ -133,7 +133,6 @@ export function AdminUserDetail() {
             <div className="flex flex-wrap gap-1.5 mt-2">
               <StatusTag label={u.role} variant={u.role === 'admin' ? 'info' : 'neutral'} />
               {u.is_suspended ? <StatusTag label="Suspended" variant="danger" /> : <StatusTag label="Active" variant="success" />}
-              {u.is_verified ? <StatusTag label="Verified" variant="success" /> : <StatusTag label="Unverified" variant="warning" />}
               {u.deleted_at && <StatusTag label="Deleted" variant="danger" />}
             </div>
           </div>
@@ -182,7 +181,6 @@ export function AdminUserDetail() {
           <p><span className="text-slate-500">Mobile:</span> {u.mobile || '—'}</p>
           <p><span className="text-slate-500">Username:</span> @{u.username || '—'}</p>
           <p><span className="text-slate-500">User Code:</span> {u.user_code || '—'}</p>
-          <p><span className="text-slate-500">Verified:</span> {u.is_verified ? 'Yes' : 'No'}</p>
           <p><span className="text-slate-500">Last Login:</span> {u.last_login_at ? new Date(u.last_login_at).toLocaleString() : '—'}</p>
           <p><span className="text-slate-500">Last Seen:</span> {u.last_seen_at ? new Date(u.last_seen_at).toLocaleString() : '—'}</p>
           <p><span className="text-slate-500">Joined:</span> {new Date(u.created_at).toLocaleDateString()}</p>

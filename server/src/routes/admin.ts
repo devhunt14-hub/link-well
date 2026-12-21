@@ -185,11 +185,11 @@ router.get('/overview', async (_req: Request, res: Response) => {
     recentSignups,
     recentAuditLogs,
   ] = await Promise.all([
-    queryOne<{ cnt: number }>(`SELECT COUNT(*) as cnt FROM users WHERE deleted_at IS NULL`),
-    queryOne<{ cnt: number }>(`SELECT COUNT(*) as cnt FROM users WHERE is_verified = 1 AND deleted_at IS NULL`),
-    queryOne<{ cnt: number }>(`SELECT COUNT(*) as cnt FROM users WHERE is_active = 1 AND is_suspended = 0 AND deleted_at IS NULL`),
-    queryOne<{ cnt: number }>(`SELECT COUNT(*) as cnt FROM users WHERE is_suspended = 1 AND deleted_at IS NULL`),
-    queryOne<{ cnt: number }>(`SELECT COUNT(*) as cnt FROM users WHERE is_verified = 0 AND deleted_at IS NULL AND created_at <= datetime('now', '-7 days')`),
+    queryOne<{ cnt: number }>(`SELECT COUNT(*) as cnt FROM users WHERE deleted_at IS NULL AND role != 'admin'`),
+    queryOne<{ cnt: number }>(`SELECT COUNT(*) as cnt FROM users WHERE is_verified = 1 AND deleted_at IS NULL AND role != 'admin'`),
+    queryOne<{ cnt: number }>(`SELECT COUNT(*) as cnt FROM users WHERE is_active = 1 AND is_suspended = 0 AND deleted_at IS NULL AND role != 'admin'`),
+    queryOne<{ cnt: number }>(`SELECT COUNT(*) as cnt FROM users WHERE is_suspended = 1 AND deleted_at IS NULL AND role != 'admin'`),
+    queryOne<{ cnt: number }>(`SELECT COUNT(*) as cnt FROM users WHERE is_verified = 0 AND deleted_at IS NULL AND role != 'admin' AND created_at <= datetime('now', '-7 days')`),
     queryOne<{ cnt: number }>(`SELECT COUNT(*) as cnt FROM complaints WHERE status IN ('open', 'under_review')`),
     queryOne<{ cnt: number }>(`SELECT COUNT(*) as cnt FROM contacts`),
     queryOne<{ cnt: number }>(`SELECT COUNT(*) as cnt FROM leads`),
@@ -218,7 +218,7 @@ router.get('/overview', async (_req: Request, res: Response) => {
        FROM users u
        LEFT JOIN subscriptions s ON s.user_id = u.id
        LEFT JOIN subscription_plans sp ON sp.id = s.plan_id
-       WHERE u.deleted_at IS NULL
+       WHERE u.deleted_at IS NULL AND u.role != 'admin'
        ORDER BY u.created_at DESC
        LIMIT 8`
     ),
@@ -406,9 +406,10 @@ router.get('/users', async (req: Request, res: Response) => {
     );
     params.push(like, like, like, like, like);
   }
-  if (role === 'user' || role === 'admin') {
-    where.push(`u.role = ?`);
-    params.push(role);
+  if (role === 'admin') {
+    where.push(`u.role = 'admin'`);
+  } else {
+    where.push(`u.role != 'admin'`);
   }
   if (plan && plan !== 'all') {
     where.push(`COALESCE(s.plan_id, 'plan_free') = ?`);

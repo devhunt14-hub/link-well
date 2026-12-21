@@ -25,7 +25,6 @@ export function AdminUsers() {
 
   const [search, setSearch] = useState('');
   const [role, setRole] = useState('all');
-  const [verified, setVerified] = useState(searchParams.get('verified') ?? 'all');
   const [suspended, setSuspended] = useState(searchParams.get('suspended') ?? 'all');
   const [sort, setSort] = useState('created_at');
   const [order, setOrder] = useState<'asc' | 'desc'>('desc');
@@ -63,7 +62,6 @@ export function AdminUsers() {
     order,
     ...(search ? { search } : {}),
     ...(role !== 'all' ? { role } : {}),
-    ...(verified !== 'all' ? { verified } : {}),
     ...(suspended !== 'all' ? { suspended } : {}),
   }).toString();
 
@@ -126,7 +124,7 @@ export function AdminUsers() {
   });
 
   const exportCsv = () => {
-    const header = ['Name', 'Email', 'Username', 'Code', 'Mobile', 'Role', 'Verified', 'Suspended', 'Created'];
+    const header = ['Name', 'Email', 'Username', 'Code', 'Mobile', 'Role', 'Suspended', 'Created'];
     const lines = [
       header.join(','),
       ...users.map((u) =>
@@ -137,7 +135,6 @@ export function AdminUsers() {
           u.user_code || '',
           u.mobile || '',
           u.role,
-          u.is_verified ? 'Yes' : 'No',
           u.is_suspended ? 'Yes' : 'No',
           u.created_at,
         ]
@@ -187,27 +184,21 @@ export function AdminUsers() {
       )}
 
       {/* Search & Filters */}
-      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 grid sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
+      <div className="rounded-2xl border border-slate-200 bg-white p-4 grid sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
         <div className="relative sm:col-span-2">
           <Search className="h-4 w-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             value={search}
             onChange={(e) => { setSearch(e.target.value); setPage(1); }}
             placeholder="Name, email, username, code, mobile..."
-            className="input-field pl-10 dark:bg-slate-950 dark:border-slate-700 dark:text-white"
+            className="input-field pl-10"
           />
         </div>
-        <select value={role} onChange={(e) => { setRole(e.target.value); setPage(1); }} className="input-field dark:bg-slate-950 dark:border-slate-700 dark:text-white">
-          <option value="all">All Roles</option>
-          <option value="user">User</option>
-          <option value="admin">Admin</option>
+        <select value={role} onChange={(e) => { setRole(e.target.value); setPage(1); }} className="input-field">
+          <option value="all">Users Only</option>
+          <option value="admin">Admins</option>
         </select>
-        <select value={verified} onChange={(e) => { setVerified(e.target.value); setPage(1); }} className="input-field dark:bg-slate-950 dark:border-slate-700 dark:text-white">
-          <option value="all">Verified: Any</option>
-          <option value="1">Verified</option>
-          <option value="0">Unverified</option>
-        </select>
-        <select value={suspended} onChange={(e) => { setSuspended(e.target.value); setPage(1); }} className="input-field dark:bg-slate-950 dark:border-slate-700 dark:text-white">
+        <select value={suspended} onChange={(e) => { setSuspended(e.target.value); setPage(1); }} className="input-field">
           <option value="all">Status: Any</option>
           <option value="0">Active</option>
           <option value="1">Suspended</option>
@@ -274,7 +265,6 @@ export function AdminUsers() {
                 ) : (
                   <StatusTag label="Active" variant="success" />
                 )}
-                {!u.is_verified && <StatusTag label="Unverified" variant="warning" />}
                 {Number(u.open_complaints_count || 0) > 0 && (
                   <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold">
                     <AlertTriangle className="h-3 w-3" /> {u.open_complaints_count}

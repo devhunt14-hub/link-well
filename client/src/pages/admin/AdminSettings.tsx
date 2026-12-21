@@ -1,6 +1,6 @@
 import { FormEvent, useEffect, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { Activity, KeyRound, Save } from 'lucide-react';
+import { KeyRound, Save } from 'lucide-react';
 import { api } from '../../lib/api';
 import { useAuthStore } from '../../store/authStore';
 
@@ -26,11 +26,6 @@ export function AdminSettings() {
     setToast(m);
     window.setTimeout(() => setToast(''), 3500);
   };
-
-  const { data: overview } = useQuery({
-    queryKey: ['admin-overview'],
-    queryFn: () => api<any>('/admin/overview'),
-  });
 
   const { data: settingsData } = useQuery({
     queryKey: ['admin-settings'],
@@ -80,8 +75,6 @@ export function AdminSettings() {
     },
     onError: (err: any) => setErrorMsg(err?.message || 'Could not update admin credentials'),
   });
-
-  const system = overview?.system || {};
 
   return (
     <div className="space-y-6">
@@ -143,27 +136,6 @@ export function AdminSettings() {
           <Save className="h-3.5 w-3.5" /> {saveCredsMut.isPending ? 'Updating...' : 'Update Credentials'}
         </button>
       </form>
-
-      {/* Read-only System Status */}
-      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-3">
-        <h2 className="font-bold text-sm flex items-center gap-2">
-          <Activity className="h-4 w-4 text-emerald-600" /> System Status
-        </h2>
-        <div className="grid grid-cols-3 gap-3 text-xs">
-          <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950">
-            <p className="text-slate-500">Uptime</p>
-            <p className="font-extrabold text-base mt-0.5">{Math.round((system.uptimeSeconds || 0) / 60)} min</p>
-          </div>
-          <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950">
-            <p className="text-slate-500">Node Version</p>
-            <p className="font-extrabold text-base mt-0.5">{system.nodeVersion || '—'}</p>
-          </div>
-          <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950">
-            <p className="text-slate-500">Memory (RSS)</p>
-            <p className="font-extrabold text-base mt-0.5">{system.memoryMb || 0} MB</p>
-          </div>
-        </div>
-      </div>
 
       {/* OTP Policy */}
       <form

@@ -12,6 +12,7 @@ import {
 } from '../utils/crypto.js';
 import { env } from '../config/env.js';
 import { requireAuth } from '../middleware/auth.js';
+import { sendOtpEmail } from '../services/email.js';
 
 const PERSISTENT_COOKIE_MAX_AGE_MS = 3650 * 24 * 60 * 60 * 1000;
 
@@ -315,6 +316,122 @@ router.post('/logout', async (req: Request, res: Response) => {
     path: '/',
   });
   res.json({ message: 'Logged out successfully' });
+});
+
+// Forgot Password — send 6-digit OTP to registered email
+router.post('/forgot-password', authLimiter, async (req: Request, res: Response) => {
+  const schema = z.object({
+    email: z.string().email('Please enter a valid registered email address').toLowerCase().trim(),
+  });
+  const parsed = schema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.errors[0]?.message || 'Valid email is required' });
+    return;
+  }
+
+  const email = parsed.data.email;
+  const user = await queryOne<{ id: string; full_name: string; email: string }>(
+    `SELECT id, full_name, email FROM users WHERE lower(email) = ? AND deleted_at IS NULL`,
+    [email]
+  );
+
+  if (!user) {
+    res.status(404).json({ error: 'No account found with this registered email address.' });
+    return;
+  }
+
+  // Read OTP expiry from site_settings (default 5 min)
+  let expiryMinutes = 5;
+  try {
+    const setting = await queryOne<{ value: string }>(`SELECT value FROM site_settings WHERE key = 'otp_expiry_minutes'`);
+    if (setting?.value && Number(setting.value) >= 1) expiryMinutes = Number(setting.value);
+  } catch {}
+
+  const otp = String(Math.floor(100000 + Math.random() * 900000));
+  const otpHash = await hashPassword(otp);
+  const expiresAt = new Date(Date.now() + expiryMinutes * 60 * 1000).toISOString();
+
+  await execute(
+    `UPDATE email_otps SET used = 1 WHERE lower(email) = ? AND purpose = 'reset_password' AND used = 0`,
+    [email]
+  );
+  await execute(
+    `INSERT INTO email_otps (id, user_id, email, otp_hash, purpose, expires_at, attempts, used)
+     VALUES (?, ?, ?, ?, 'reset_password', ?, 0, 0)`,
+    [uuidv4(), user.id, email, otpHash, expiresAt]
+  );
+
+  const emailResult = await sendOtpEmail(user.email, user.full_name, otp);
+  res.json({
+    message: emailResult.sent
+      ? `A 6-digit OTP has been sent to ${user.email}.`
+      : `OTP generated for ${user.email} (email delivery not configured in this environment).`,
+    expiresInMinutes: expiryMinutes,
+    ...(emailResult.devOtp ? { devOtp: emailResult.devOtp } : {}),
+  });
+});
+
+// Reset Password — verify 6-digit OTP & set new password
+router.post('/reset-password', authLimiter, async (req: Request, res: Response) => {
+  const schema = z.object({
+    email: z.string().email().toLowerCase().trim(),
+    otp: z.string().regex(/^\d{6}$/, 'Enter the 6-digit OTP'),
+    newPassword: z.string().min(8, 'New password must be at least 8 characters').max(100),
+  });
+  const parsed = schema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.errors[0]?.message || 'Invalid reset request' });
+    return;
+  }
+
+  const { email, otp, newPassword } = parsed.data;
+  let maxAttempts = 5;
+  try {
+    const setting = await queryOne<{ value: string }>(`SELECT value FROM site_settings WHERE key = 'otp_max_attempts'`);
+    if (setting?.value && Number(setting.value) >= 1) maxAttempts = Number(setting.value);
+  } catch {}
+
+  const record = await queryOne<{
+    id: string;
+    user_id: string;
+    otp_hash: string;
+    expires_at: string;
+    attempts: number;
+  }>(
+    `SELECT id, user_id, otp_hash, expires_at, attempts
+     FROM email_otps
+     WHERE lower(email) = ? AND purpose = 'reset_password' AND used = 0
+     ORDER BY created_at DESC LIMIT 1`,
+    [email]
+  );
+
+  if (!record) {
+    res.status(400).json({ error: 'No active OTP found. Please request a new OTP.' });
+    return;
+  }
+  if (new Date(record.expires_at).getTime() < Date.now()) {
+    await execute(`UPDATE email_otps SET used = 1 WHERE id = ?`, [record.id]);
+    res.status(400).json({ error: 'OTP has expired. Please request a new one.' });
+    return;
+  }
+  if (record.attempts >= maxAttempts) {
+    await execute(`UPDATE email_otps SET used = 1 WHERE id = ?`, [record.id]);
+    res.status(429).json({ error: 'Too many invalid attempts. Please request a new OTP.' });
+    return;
+  }
+
+  const valid = await verifyPassword(otp, record.otp_hash);
+  if (!valid) {
+    await execute(`UPDATE email_otps SET attempts = attempts + 1 WHERE id = ?`, [record.id]);
+    res.status(400).json({ error: 'Invalid OTP code. Please check your email and try again.' });
+    return;
+  }
+
+  const newHash = await hashPassword(newPassword);
+  await execute(`UPDATE users SET password_hash = ?, updated_at = datetime('now') WHERE id = ?`, [newHash, record.user_id]);
+  await execute(`UPDATE email_otps SET used = 1 WHERE id = ?`, [record.id]);
+
+  res.json({ message: 'Password reset successfully. You can now log in.' });
 });
 
 export default router;

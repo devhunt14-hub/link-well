@@ -18,7 +18,7 @@ const complaintRateLimit = rateLimit({
 
 const createComplaintSchema = z.object({
   reportedUserId: z.string().min(1, 'Reported user is required'),
-  reason: z.enum(['spam', 'fake_profile', 'harassment', 'fraud', 'other']),
+  reason: z.enum(['violence', 'spam', 'fake_profile', 'harassment', 'fraud', 'other']),
   description: z.string().min(5, 'Please provide a brief description (min 5 characters)').max(2000),
   evidenceUrl: z.string().max(500).optional().nullable(),
 });
@@ -71,11 +71,22 @@ router.post('/', requireAuth, complaintRateLimit, async (req: Request, res: Resp
     evidenceUrl && /^https?:\/\//i.test(evidenceUrl.trim()) ? evidenceUrl.trim() : null;
 
   const id = uuidv4();
-  await execute(
-    `INSERT INTO complaints (id, complainant_id, reported_user_id, reason, description, evidence_url, status)
-     VALUES (?, ?, ?, ?, ?, ?, 'open')`,
-    [id, complainantId, reportedUserId, reason, description.trim(), safeEvidence]
-  );
+  try {
+    await execute(
+      `INSERT INTO complaints (id, complainant_id, reported_user_id, reason, description, evidence_url, status)
+       VALUES (?, ?, ?, ?, ?, ?, 'open')`,
+      [id, complainantId, reportedUserId, reason, description.trim(), safeEvidence]
+    );
+  } catch {
+    // Fallback for existing SQLite tables whose CHECK constraint predates 'violence'
+    const fallbackReason = reason === 'violence' ? 'harassment' : reason;
+    const desc = reason === 'violence' ? `[Violence] ${description.trim()}` : description.trim();
+    await execute(
+      `INSERT INTO complaints (id, complainant_id, reported_user_id, reason, description, evidence_url, status)
+       VALUES (?, ?, ?, ?, ?, ?, 'open')`,
+      [id, complainantId, reportedUserId, fallbackReason, desc, safeEvidence]
+    );
+  }
 
   res.status(201).json({
     message: 'Report submitted. Our team will review it shortly.',

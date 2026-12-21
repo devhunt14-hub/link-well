@@ -9,10 +9,8 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
-  Moon,
   Settings,
   Shield,
-  Sun,
   Users,
   X,
 } from 'lucide-react';
@@ -38,23 +36,10 @@ export function AdminLayout({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
 
   const [menuOpen, setMenuOpen] = useState(false);
-  const [dark, setDark] = useState<boolean>(() => {
-    try {
-      return localStorage.getItem('lw_admin_theme') === 'dark';
-    } catch {
-      return false;
-    }
-  });
 
   useEffect(() => {
     setMenuOpen(false);
   }, [location.pathname]);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem('lw_admin_theme', dark ? 'dark' : 'light');
-    } catch {}
-  }, [dark]);
 
   const handleLogout = async () => {
     await unregisterDevicePushOnLogout().catch(() => {});
@@ -68,8 +53,8 @@ export function AdminLayout({ children }: { children: ReactNode }) {
     'Admin Portal';
 
   return (
-    <div className={dark ? 'dark' : ''}>
-      <div className="min-h-dvh flex bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 overflow-x-clip">
+    <div>
+      <div className="min-h-dvh flex bg-slate-50 text-slate-900 overflow-x-clip">
         {/* Desktop Sidebar */}
         <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:fixed lg:inset-y-0 bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 z-30">
           <div className="h-14 px-5 flex items-center gap-2.5 border-b border-slate-100 dark:border-slate-800">
@@ -204,18 +189,9 @@ export function AdminLayout({ children }: { children: ReactNode }) {
             </div>
 
             <div className="flex items-center gap-2 shrink-0">
-              <button
-                type="button"
-                onClick={() => setDark((d) => !d)}
-                className="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 cursor-pointer"
-                title={dark ? 'Switch to light mode' : 'Switch to dark mode'}
-                aria-label="Toggle theme"
-              >
-                {dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-              </button>
               <Link
                 to="/dashboard"
-                className="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-slate-700"
+                className="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold hover:bg-slate-50"
               >
                 <ExternalLink className="h-3.5 w-3.5" /> User App
               </Link>

@@ -92,6 +92,7 @@ export function AdminComplaints() {
         </select>
         <select value={reason} onChange={(e) => { setReason(e.target.value); setPage(1); }} className="input-field sm:w-44 dark:bg-slate-950 dark:border-slate-700 dark:text-white">
           <option value="all">All Reasons</option>
+          <option value="violence">Violence / Abuse</option>
           <option value="spam">Spam</option>
           <option value="fake_profile">Fake Profile</option>
           <option value="harassment">Harassment</option>

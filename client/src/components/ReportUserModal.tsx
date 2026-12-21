@@ -17,7 +17,7 @@ export function ReportUserModal({
   onClose,
   onSubmitted,
 }: ReportUserModalProps) {
-  const [reason, setReason] = useState<'spam' | 'fake_profile' | 'harassment' | 'fraud' | 'other'>('spam');
+  const [reason, setReason] = useState<'violence' | 'spam' | 'fake_profile' | 'harassment' | 'fraud' | 'other'>('violence');
   const [description, setDescription] = useState('');
   const [evidenceUrl, setEvidenceUrl] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -71,6 +71,7 @@ export function ReportUserModal({
           <div>
             <label className="block text-xs font-semibold mb-1">Reason *</label>
             <select value={reason} onChange={(e) => setReason(e.target.value as any)} className="input-field">
+              <option value="violence">Violence / Abuse</option>
               <option value="spam">Spam</option>
               <option value="fake_profile">Fake Profile</option>
               <option value="harassment">Harassment</option>

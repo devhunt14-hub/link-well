@@ -5,7 +5,7 @@ import { useAuthStore } from '../store/authStore';
 import { COUNTRY_CODES } from '../lib/countryCodes';
 import { validateOriginalEmail } from '../lib/share';
 import { BrandLogo, useSiteConfig } from '../lib/siteConfig';
-import { ArrowRight, BellRing, Eye, EyeOff, Lock, Mail, Phone, QrCode, TrendingUp, User } from 'lucide-react';
+import { ArrowRight, BellRing, Eye, EyeOff, Lock, Mail, Phone, QrCode, TrendingUp, User, X } from 'lucide-react';
 
 const SHOWCASE_CARDS = [
   {
@@ -158,6 +158,15 @@ export function LoginPage() {
   const [showConfirmPass, setShowConfirmPass] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [forgotOpen, setForgotOpen] = useState(false);
+  const [forgotStep, setForgotStep] = useState<'email' | 'verify'>('email');
+  const [forgotEmail, setForgotEmail] = useState('');
+  const [forgotOtp, setForgotOtp] = useState('');
+  const [forgotNewPass, setForgotNewPass] = useState('');
+  const [forgotConfirmPass, setForgotConfirmPass] = useState('');
+  const [forgotMsg, setForgotMsg] = useState('');
+  const [forgotErr, setForgotErr] = useState('');
+  const [forgotLoading, setForgotLoading] = useState(false);
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const nextUrl = searchParams.get('next');
@@ -241,9 +250,27 @@ export function LoginPage() {
         </div>
 
         <div>
-          <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">
-            Password
-          </label>
+          <div className="flex items-center justify-between mb-1.5">
+            <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500">
+              Password
+            </label>
+            <button
+              type="button"
+              onClick={() => {
+                setForgotEmail(email.includes('@') ? email : '');
+                setForgotStep('email');
+                setForgotOtp('');
+                setForgotNewPass('');
+                setForgotConfirmPass('');
+                setForgotMsg('');
+                setForgotErr('');
+                setForgotOpen(true);
+              }}
+              className="text-[11px] font-bold text-blue-700 hover:underline cursor-pointer"
+            >
+              Forgot Password?
+            </button>
+          </div>
           <div className="relative group">
             <Lock className="h-4 w-4 text-slate-400 group-focus-within:text-blue-600 transition-colors absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
@@ -283,6 +310,128 @@ export function LoginPage() {
           Create new account
         </Link>
       </div>
+
+      {forgotOpen && (
+        <div className="fixed inset-0 z-[100] bg-slate-950/60 flex items-center justify-center ios-modal-overlay" role="dialog" aria-modal="true">
+          <div className="w-full max-w-sm rounded-2xl bg-white p-5 space-y-4 shadow-2xl ios-modal-card animate-fade-up">
+            <div className="flex items-start justify-between gap-2 pb-2 border-b border-slate-100">
+              <div>
+                <h3 className="font-bold text-base text-slate-900">Reset Password</h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  {forgotStep === 'email'
+                    ? 'Enter your registered email to receive a 6-digit OTP.'
+                    : 'Enter the 6-digit OTP sent to your email and choose a new password.'}
+                </p>
+              </div>
+              <button type="button" onClick={() => setForgotOpen(false)} className="p-1.5 rounded-lg bg-slate-100 cursor-pointer" aria-label="Close">
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {forgotMsg && <p className="text-xs text-emerald-800 bg-emerald-50 border border-emerald-200 p-2.5 rounded-xl font-semibold">{forgotMsg}</p>}
+            {forgotErr && <p className="text-xs text-red-700 bg-red-50 border border-red-200 p-2.5 rounded-xl font-semibold">{forgotErr}</p>}
+
+            {forgotStep === 'email' ? (
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  setForgotErr('');
+                  setForgotMsg('');
+                  setForgotLoading(true);
+                  try {
+                    const res = await api<{ message: string; devOtp?: string }>('/auth/forgot-password', {
+                      method: 'POST',
+                      body: JSON.stringify({ email: forgotEmail.trim().toLowerCase() }),
+                    });
+                    setForgotMsg(res.devOtp ? `${res.message} (Dev OTP: ${res.devOtp})` : res.message);
+                    setForgotStep('verify');
+                  } catch (err: any) {
+                    setForgotErr(err?.message || 'Could not send OTP');
+                  } finally {
+                    setForgotLoading(false);
+                  }
+                }}
+                className="space-y-3"
+              >
+                <input
+                  type="email"
+                  required
+                  value={forgotEmail}
+                  onChange={(e) => setForgotEmail(e.target.value)}
+                  placeholder="Enter your registered email"
+                  className="input-field"
+                />
+                <button type="submit" disabled={forgotLoading} className="btn-primary w-full py-2.5 text-xs cursor-pointer">
+                  {forgotLoading ? 'Sending OTP...' : 'Send 6-Digit OTP'}
+                </button>
+              </form>
+            ) : (
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  setForgotErr('');
+                  if (forgotNewPass !== forgotConfirmPass) {
+                    setForgotErr('Passwords do not match.');
+                    return;
+                  }
+                  setForgotLoading(true);
+                  try {
+                    const res = await api<{ message: string }>('/auth/reset-password', {
+                      method: 'POST',
+                      body: JSON.stringify({
+                        email: forgotEmail.trim().toLowerCase(),
+                        otp: forgotOtp.trim(),
+                        newPassword: forgotNewPass,
+                      }),
+                    });
+                    setForgotMsg(res.message);
+                    window.setTimeout(() => {
+                      setForgotOpen(false);
+                      setEmail(forgotEmail.trim().toLowerCase());
+                    }, 1200);
+                  } catch (err: any) {
+                    setForgotErr(err?.message || 'Invalid or expired OTP');
+                  } finally {
+                    setForgotLoading(false);
+                  }
+                }}
+                className="space-y-3"
+              >
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={6}
+                  required
+                  value={forgotOtp}
+                  onChange={(e) => setForgotOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                  placeholder="Enter 6-digit OTP"
+                  className="input-field tracking-widest text-center font-bold"
+                />
+                <input
+                  type="password"
+                  minLength={8}
+                  required
+                  value={forgotNewPass}
+                  onChange={(e) => setForgotNewPass(e.target.value)}
+                  placeholder="New password (min 8 chars)"
+                  className="input-field"
+                />
+                <input
+                  type="password"
+                  required
+                  value={forgotConfirmPass}
+                  onChange={(e) => setForgotConfirmPass(e.target.value)}
+                  placeholder="Confirm new password"
+                  className="input-field"
+                />
+                <button type="submit" disabled={forgotLoading} className="btn-primary w-full py-2.5 text-xs cursor-pointer">
+                  {forgotLoading ? 'Resetting...' : 'Reset Password'}
+                </button>
+              </form>
+            )}
+          </div>
+        </div>
+      )}
     </AuthSplitShell>
   );
 }
@@ -300,6 +449,15 @@ export function RegisterPage() {
   const [showConfirmPass, setShowConfirmPass] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [forgotOpen, setForgotOpen] = useState(false);
+  const [forgotStep, setForgotStep] = useState<'email' | 'verify'>('email');
+  const [forgotEmail, setForgotEmail] = useState('');
+  const [forgotOtp, setForgotOtp] = useState('');
+  const [forgotNewPass, setForgotNewPass] = useState('');
+  const [forgotConfirmPass, setForgotConfirmPass] = useState('');
+  const [forgotMsg, setForgotMsg] = useState('');
+  const [forgotErr, setForgotErr] = useState('');
+  const [forgotLoading, setForgotLoading] = useState(false);
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const nextUrl = searchParams.get('next');
