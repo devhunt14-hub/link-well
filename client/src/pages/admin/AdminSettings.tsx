@@ -1,5 +1,5 @@
 import { FormEvent, useEffect, useState } from 'react';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation } from '@tanstack/react-query';
 import { KeyRound, Save } from 'lucide-react';
 import { api } from '../../lib/api';
 import { useAuthStore } from '../../store/authStore';
@@ -9,9 +9,6 @@ export function AdminSettings() {
   const setUser = useAuthStore((s) => s.setUser);
   const [toast, setToast] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
-
-  const [otpExpiry, setOtpExpiry] = useState(5);
-  const [otpMaxAttempts, setOtpMaxAttempts] = useState(5);
 
   const [creds, setCreds] = useState({
     full_name: user?.full_name || '',
@@ -27,18 +24,6 @@ export function AdminSettings() {
     window.setTimeout(() => setToast(''), 3500);
   };
 
-  const { data: settingsData } = useQuery({
-    queryKey: ['admin-settings'],
-    queryFn: () => api<{ otp_expiry_minutes: number; otp_max_attempts: number }>('/admin/settings'),
-  });
-
-  useEffect(() => {
-    if (settingsData) {
-      setOtpExpiry(settingsData.otp_expiry_minutes);
-      setOtpMaxAttempts(settingsData.otp_max_attempts);
-    }
-  }, [settingsData]);
-
   useEffect(() => {
     if (user) {
       setCreds((prev) => ({
@@ -49,16 +34,6 @@ export function AdminSettings() {
       }));
     }
   }, [user]);
-
-  const saveSettingsMut = useMutation({
-    mutationFn: () =>
-      api('/admin/settings', {
-        method: 'PUT',
-        body: JSON.stringify({ otp_expiry_minutes: otpExpiry, otp_max_attempts: otpMaxAttempts }),
-      }),
-    onSuccess: () => notify('OTP settings saved'),
-    onError: (err: any) => setErrorMsg(err?.message || 'Save failed'),
-  });
 
   const saveCredsMut = useMutation({
     mutationFn: (payload: any) =>
@@ -96,18 +71,18 @@ export function AdminSettings() {
             ...(creds.password ? { password: creds.password } : {}),
           });
         }}
-        className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4 max-w-xl"
+        className="rounded-2xl border border-slate-200 bg-white p-5 space-y-4 max-w-xl"
       >
         <div>
           <h2 className="font-bold text-sm flex items-center gap-2">
-            <KeyRound className="h-4 w-4 text-blue-700 dark:text-blue-400" /> Admin Username &amp; Password
+            <KeyRound className="h-4 w-4 text-blue-700" /> Admin Username &amp; Password
           </h2>
           <p className="text-xs text-slate-500 mt-0.5">Change your administrator login username, email, or password.</p>
         </div>
         <div className="grid sm:grid-cols-2 gap-3">
           <div>
             <label className="block text-xs font-semibold mb-1">Display Name</label>
-            <input value={creds.full_name} onChange={(e) => setCreds({ ...creds, full_name: e.target.value })} className="input-field dark:bg-slate-950 dark:border-slate-700 dark:text-white" />
+            <input value={creds.full_name} onChange={(e) => setCreds({ ...creds, full_name: e.target.value })} className="input-field" />
           </div>
           <div>
             <label className="block text-xs font-semibold mb-1">Username</label>
@@ -116,48 +91,24 @@ export function AdminSettings() {
               minLength={3}
               value={creds.username}
               onChange={(e) => setCreds({ ...creds, username: e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, '') })}
-              className="input-field dark:bg-slate-950 dark:border-slate-700 dark:text-white"
+              className="input-field"
             />
           </div>
           <div className="sm:col-span-2">
             <label className="block text-xs font-semibold mb-1">Email</label>
-            <input type="email" required value={creds.email} onChange={(e) => setCreds({ ...creds, email: e.target.value })} className="input-field dark:bg-slate-950 dark:border-slate-700 dark:text-white" />
+            <input type="email" required value={creds.email} onChange={(e) => setCreds({ ...creds, email: e.target.value })} className="input-field" />
           </div>
           <div>
             <label className="block text-xs font-semibold mb-1">New Password (optional)</label>
-            <input type="password" minLength={6} value={creds.password} onChange={(e) => setCreds({ ...creds, password: e.target.value })} placeholder="Leave blank to keep current" className="input-field dark:bg-slate-950 dark:border-slate-700 dark:text-white" />
+            <input type="password" minLength={6} value={creds.password} onChange={(e) => setCreds({ ...creds, password: e.target.value })} placeholder="Leave blank to keep current" className="input-field" />
           </div>
           <div>
             <label className="block text-xs font-semibold mb-1">Confirm New Password</label>
-            <input type="password" value={creds.confirmPassword} onChange={(e) => setCreds({ ...creds, confirmPassword: e.target.value })} placeholder="Re-enter new password" className="input-field dark:bg-slate-950 dark:border-slate-700 dark:text-white" />
+            <input type="password" value={creds.confirmPassword} onChange={(e) => setCreds({ ...creds, confirmPassword: e.target.value })} placeholder="Re-enter new password" className="input-field" />
           </div>
         </div>
         <button type="submit" disabled={saveCredsMut.isPending} className="btn-primary px-4 py-2 text-xs gap-1.5 cursor-pointer">
           <Save className="h-3.5 w-3.5" /> {saveCredsMut.isPending ? 'Updating...' : 'Update Credentials'}
-        </button>
-      </form>
-
-      {/* OTP Policy */}
-      <form
-        onSubmit={(e: FormEvent) => {
-          e.preventDefault();
-          saveSettingsMut.mutate();
-        }}
-        className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4 max-w-xl"
-      >
-        <h2 className="font-bold text-sm">OTP Security Settings</h2>
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <label className="block text-xs font-semibold mb-1">OTP Expiry (minutes)</label>
-            <input type="number" min={1} max={60} value={otpExpiry} onChange={(e) => setOtpExpiry(Number(e.target.value))} className="input-field dark:bg-slate-950 dark:border-slate-700 dark:text-white" />
-          </div>
-          <div>
-            <label className="block text-xs font-semibold mb-1">Max Verification Attempts</label>
-            <input type="number" min={1} max={20} value={otpMaxAttempts} onChange={(e) => setOtpMaxAttempts(Number(e.target.value))} className="input-field dark:bg-slate-950 dark:border-slate-700 dark:text-white" />
-          </div>
-        </div>
-        <button type="submit" disabled={saveSettingsMut.isPending} className="btn-primary px-4 py-2 text-xs gap-1.5 cursor-pointer">
-          <Save className="h-3.5 w-3.5" /> {saveSettingsMut.isPending ? 'Saving...' : 'Save OTP Settings'}
         </button>
       </form>
     </div>

@@ -1333,37 +1333,6 @@ router.post('/uploads/logo', logoUploadRateLimit, (req: Request, res: Response) 
   });
 });
 
-// 8. ADMIN SETTINGS (OTP expiry & max attempts)
-router.get('/settings', async (_req: Request, res: Response) => {
-  const config = await getSiteConfig();
-  res.json({
-    otp_expiry_minutes: Number(config.otp_expiry_minutes || 5),
-    otp_max_attempts: Number(config.otp_max_attempts || 5),
-  });
-});
-
-router.put('/settings', async (req: Request, res: Response) => {
-  const schema = z.object({
-    otp_expiry_minutes: z.coerce.number().int().min(1).max(60),
-    otp_max_attempts: z.coerce.number().int().min(1).max(20),
-  });
-  const parsed = schema.safeParse(req.body);
-  if (!parsed.success) {
-    res.status(400).json({ error: parsed.error.errors[0]?.message || 'Invalid settings' });
-    return;
-  }
-  await ensureSiteSettingsTable();
-  for (const [key, val] of Object.entries(parsed.data)) {
-    await execute(
-      `INSERT INTO site_settings (key, value, updated_at) VALUES (?, ?, datetime('now'))
-       ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = datetime('now')`,
-      [key, String(val)]
-    );
-  }
-  await writeAuditLog(req, 'settings.update', { details: parsed.data });
-  res.json({ message: 'Settings saved', ...parsed.data });
-});
-
 // Logged-in admin can change their own username, email, name & password
 router.put('/account', async (req: Request, res: Response) => {
   const adminId = req.user!.id;
