@@ -27,6 +27,7 @@ import aiRoutes from './routes/ai.js';
 import settingsRoutes from './routes/settings.js';
 import adminRoutes from './routes/admin.js';
 import siteConfigRoutes from './routes/siteConfig.js';
+import complaintsRoutes from './routes/complaints.js';
 
 export function createApp() {
   const app = express();
@@ -88,6 +89,7 @@ export function createApp() {
   app.use('/api/settings', settingsRoutes);
   app.use('/api/admin', adminRoutes);
   app.use('/api/site-config', siteConfigRoutes);
+  app.use('/api/complaints', complaintsRoutes);
 
   // Global JSON error handler so errors never fall back to HTML 500
   app.use((err: any, _req: express.Request, res: express.Response, _next: express.NextFunction) => {

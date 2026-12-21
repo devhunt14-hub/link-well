@@ -19,7 +19,11 @@ export interface AuthUser {
   avatar_url?: string | null;
   role: 'user' | 'admin';
   is_verified: number;
+  is_active: number;
   is_suspended: number;
+  suspended_reason?: string | null;
+  suspended_until?: string | null;
+  deleted_at?: string | null;
   onboarding_completed: number;
 }
 
@@ -49,7 +53,7 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
 
     if (!user) {
       user = (await queryOne<AuthUser>(
-        `SELECT u.id, u.email, u.full_name, u.username, u.user_code, up.avatar_url, u.role, u.is_verified, u.is_suspended, u.onboarding_completed
+        `SELECT u.id, u.email, u.full_name, u.username, u.user_code, up.avatar_url, u.role, u.is_verified, u.is_active, u.is_suspended, u.suspended_reason, u.suspended_until, u.deleted_at, u.onboarding_completed
          FROM users u
          LEFT JOIN user_profiles up ON up.user_id = u.id
          WHERE u.id = ?`,
@@ -60,14 +64,31 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
       }
     }
 
-    if (!user) {
-      res.status(401).json({ error: 'User not found' });
+    if (!user || user.deleted_at || user.is_active === 0) {
+      res.status(401).json({ error: 'User not found or account deleted' });
       return;
     }
 
     if (user.is_suspended) {
-      res.status(403).json({ error: 'Account is suspended. Please contact support.' });
-      return;
+      if (user.suspended_until && new Date(user.suspended_until).getTime() <= nowMs) {
+        await execute(
+          `UPDATE users SET is_suspended = 0, suspended_reason = NULL, suspended_at = NULL, suspended_until = NULL, updated_at = datetime('now') WHERE id = ?`,
+          [user.id]
+        );
+        user = { ...user, is_suspended: 0, suspended_reason: null, suspended_until: null };
+        authUserCache.set(user.id, { user, expiresAt: nowMs + AUTH_CACHE_TTL_MS });
+      } else {
+        const msg = user.suspended_reason
+          ? `Account is suspended: ${user.suspended_reason}`
+          : 'Account is suspended. Please contact support.';
+        res.status(403).json({
+          error: msg,
+          code: 'ACCOUNT_SUSPENDED',
+          suspended_reason: user.suspended_reason || null,
+          suspended_until: user.suspended_until || null,
+        });
+        return;
+      }
     }
 
     if (!user.is_verified) {

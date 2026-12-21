@@ -42,6 +42,7 @@ import { useAuthStore } from '../store/authStore';
 import { fileToCompressedDataUrl } from '../lib/pushNotifications';
 import { startInAppCall } from '../components/CallOverlay';
 import { ProfilePhotoCropModal } from '../components/ProfilePhotoCropModal';
+import { ReportUserModal } from '../components/ReportUserModal';
 import { shareApplication } from '../lib/share';
 
 type NetworkTab = 'search' | 'messages' | 'profile' | 'invites';
@@ -161,6 +162,7 @@ export function NetworkPage({ forcedTab }: { forcedTab?: NetworkTab } = {}) {
   const [pendingRequestedIds, setPendingRequestedIds] = useState<Set<string>>(() => new Set());
   const [editProfileOpen, setEditProfileOpen] = useState(false);
   const [avatarCropFile, setAvatarCropFile] = useState<File | null>(null);
+  const [reportTarget, setReportTarget] = useState<{ id: string; name: string } | null>(null);
   const [createEventOpen, setCreateEventOpen] = useState(false);
   const [newEventForm, setNewEventForm] = useState({
     name: '',
@@ -2054,7 +2056,8 @@ export function NetworkPage({ forcedTab }: { forcedTab?: NetworkTab } = {}) {
 
                     {/* Action Row */}
                     {p.id !== user?.id && (
-                      <div className="flex gap-2 pt-1">
+                      <div className="space-y-2 pt-1">
+                      <div className="flex gap-2">
                         {p.isConnected ? (
                           <>
                             <button
@@ -2127,6 +2130,14 @@ export function NetworkPage({ forcedTab }: { forcedTab?: NetworkTab } = {}) {
                             <UserPlus className="h-4 w-4" /> Connect
                           </button>
                         )}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setReportTarget({ id: p.id, name: p.full_name })}
+                        className="w-full py-2 rounded-xl text-xs font-semibold text-red-600 hover:bg-red-50 transition cursor-pointer"
+                      >
+                        Report User
+                      </button>
                       </div>
                     )}
                   </div>
@@ -3010,6 +3021,18 @@ export function NetworkPage({ forcedTab }: { forcedTab?: NetworkTab } = {}) {
           setAvatarCropFile(null);
         }}
       />
+      {reportTarget && (
+        <ReportUserModal
+          open={Boolean(reportTarget)}
+          reportedUserId={reportTarget.id}
+          reportedName={reportTarget.name}
+          onClose={() => setReportTarget(null)}
+          onSubmitted={(msg) => {
+            setInlineToast(msg);
+            window.setTimeout(() => setInlineToast(''), 3500);
+          }}
+        />
+      )}
     </div>
   );
 }

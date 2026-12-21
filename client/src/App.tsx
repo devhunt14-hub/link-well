@@ -32,6 +32,14 @@ import { ProductsPage } from './pages/ProductsPage';
 import { InvoicesPage } from './pages/InvoicesPage';
 import { AiAssistantPage } from './pages/AiAssistantPage';
 import { AnalyticsPage } from './pages/AnalyticsPage';
+import { AdminLayout } from './pages/admin/AdminLayout';
+import { AdminDashboard } from './pages/admin/AdminDashboard';
+import { AdminOrganizations } from './pages/admin/AdminOrganizations';
+import { AdminUsers } from './pages/admin/AdminUsers';
+import { AdminUserDetail } from './pages/admin/AdminUserDetail';
+import { AdminComplaints } from './pages/admin/AdminComplaints';
+import { AdminAppContent } from './pages/admin/AdminAppContent';
+import { AdminSettings } from './pages/admin/AdminSettings';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -93,6 +101,22 @@ function ProtectedRoute({ children }: { children: ReactNode }) {
     <AppLayout>
       <RouteErrorBoundary>{children}</RouteErrorBoundary>
     </AppLayout>
+  );
+}
+
+function AdminRoute({ children }: { children: ReactNode }) {
+  const user = useAuthStore((s) => s.user);
+  const token = useAuthStore((s) => s.token);
+  if (!token || !user) {
+    return <Navigate to="/login" replace />;
+  }
+  if (user.role !== 'admin') {
+    return <Navigate to="/dashboard" replace />;
+  }
+  return (
+    <AdminLayout>
+      <RouteErrorBoundary>{children}</RouteErrorBoundary>
+    </AdminLayout>
   );
 }
 
@@ -206,6 +230,15 @@ function AppRoutes() {
           <Route path="/ai-assistant" element={<ProtectedRoute><AiAssistantPage /></ProtectedRoute>} />
           <Route path="/analytics" element={<ProtectedRoute><AnalyticsPage /></ProtectedRoute>} />
           <Route path="/settings" element={<ProtectedRoute><SettingsPage /></ProtectedRoute>} />
+
+          {/* Admin Portal */}
+          <Route path="/admin" element={<AdminRoute><AdminDashboard /></AdminRoute>} />
+          <Route path="/admin/organizations" element={<AdminRoute><AdminOrganizations /></AdminRoute>} />
+          <Route path="/admin/users" element={<AdminRoute><AdminUsers /></AdminRoute>} />
+          <Route path="/admin/users/:id" element={<AdminRoute><AdminUserDetail /></AdminRoute>} />
+          <Route path="/admin/complaints" element={<AdminRoute><AdminComplaints /></AdminRoute>} />
+          <Route path="/admin/app-content" element={<AdminRoute><AdminAppContent /></AdminRoute>} />
+          <Route path="/admin/settings" element={<AdminRoute><AdminSettings /></AdminRoute>} />
 
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>

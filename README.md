@@ -45,3 +45,33 @@ npm run dev
 npm test
 npm run build
 ```
+
+## Admin Portal Setup
+
+### Creating the First Admin User
+No hardcoded admin password is shipped in the codebase. Create (or promote) an admin account with the CLI script:
+```bash
+cd server
+ADMIN_EMAIL=you@domain.com ADMIN_PASSWORD=StrongPassword123! ADMIN_USERNAME=admin ADMIN_NAME="Platform Admin" npx tsx src/scripts/createAdmin.ts
+```
+
+### Admin Portal Frontend Routes (requires `role = 'admin'`)
+- `/admin` — Dashboard (stats, monthly signups chart, users by plan pie chart, activity trend, needs attention panel, recent signups & admin actions)
+- `/admin/organizations` — Business profiles / organizations table with search, plan & status filters, pagination
+- `/admin/users` — Paginated users directory with search, filters, sorting, create user, suspend/activate, plan change, soft-delete, and CSV export
+- `/admin/users/:id` — Full user detail (profile, business, plan, usage stats, entity tabs, activity logs, admin audit logs, complaints, reset password, suspend, delete)
+- `/admin/complaints` — Complaint moderation queue (dismiss, warn via email, suspend with reason & duration, soft-delete user)
+- `/admin/app-content` — Branding, logo upload (PNG/JPG/SVG/WebP, max 1 MB, stored as data URL in `site_settings`), live landing & login previews, and CMS copy
+- `/admin/settings` — Subscription plan management, OTP expiry & max attempts, read-only system status
+
+### New Backend Routes
+- `POST /api/complaints` — Authenticated user complaint submission (5/day limit, prevents duplicate open reports)
+- `GET /api/admin/stats/signups?months=12` — Monthly signups time series
+- `GET /api/admin/organizations` — Paginated organizations list from `business_profiles`
+- `GET /api/admin/users/:id` — Full user detail with counts, activity logs, audit logs, and complaints
+- `POST /api/admin/users/:id/reset-password` — Sends temporary password reset email via Resend
+- `POST /api/admin/users/:id/suspend` & `POST /api/admin/users/:id/activate` — Suspension with reason/duration, cache invalidation, socket disconnect, and email notice
+- `DELETE /api/admin/users/:id` — Soft-delete requiring matching `{ confirmEmail }` and blocked while open complaints exist
+- `GET /api/admin/complaints`, `GET /api/admin/complaints/:id`, `PATCH /api/admin/complaints/:id`
+- `POST /api/admin/uploads/logo` — Multer-validated logo upload (rate-limited, max 1 MB)
+- `GET /api/admin/settings` & `PUT /api/admin/settings` — OTP configuration

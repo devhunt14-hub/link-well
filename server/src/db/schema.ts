@@ -17,6 +17,10 @@ const SCHEMA_STATEMENTS = [
     is_verified INTEGER NOT NULL DEFAULT 0,
     is_active INTEGER NOT NULL DEFAULT 1,
     is_suspended INTEGER NOT NULL DEFAULT 0,
+    suspended_reason TEXT,
+    suspended_at TEXT,
+    suspended_until TEXT,
+    deleted_at TEXT,
     onboarding_completed INTEGER NOT NULL DEFAULT 0,
     is_online INTEGER NOT NULL DEFAULT 0,
     last_seen_at TEXT,
@@ -701,7 +705,88 @@ const SCHEMA_STATEMENTS = [
   `CREATE INDEX IF NOT EXISTS idx_invoices_user ON invoices(user_id, status);`,
   `CREATE INDEX IF NOT EXISTS idx_notifications_user ON notifications(user_id, is_read);`,
   `CREATE INDEX IF NOT EXISTS idx_activity_user ON activity_logs(user_id, created_at);`,
+
+  // Admin Audit Logs
+  `CREATE TABLE IF NOT EXISTS admin_audit_logs (
+    id TEXT PRIMARY KEY,
+    admin_id TEXT NOT NULL,
+    action TEXT NOT NULL,
+    target_user_id TEXT,
+    complaint_id TEXT,
+    details TEXT,
+    ip TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    FOREIGN KEY (admin_id) REFERENCES users(id) ON DELETE CASCADE
+  );`,
+
+  // User Complaints & Reports
+  `CREATE TABLE IF NOT EXISTS complaints (
+    id TEXT PRIMARY KEY,
+    complainant_id TEXT NOT NULL,
+    reported_user_id TEXT NOT NULL,
+    reason TEXT NOT NULL CHECK (reason IN ('spam', 'fake_profile', 'harassment', 'fraud', 'other')),
+    description TEXT NOT NULL,
+    evidence_url TEXT,
+    status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'under_review', 'resolved', 'dismissed')),
+    admin_note TEXT,
+    resolved_by TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    resolved_at TEXT,
+    FOREIGN KEY (complainant_id) REFERENCES users(id) ON DELETE CASCADE,
+    FOREIGN KEY (reported_user_id) REFERENCES users(id) ON DELETE CASCADE
+  );`,
+
+  `CREATE INDEX IF NOT EXISTS idx_audit_admin ON admin_audit_logs(admin_id, created_at);`,
+  `CREATE INDEX IF NOT EXISTS idx_audit_target ON admin_audit_logs(target_user_id, created_at);`,
+  `CREATE INDEX IF NOT EXISTS idx_complaints_status ON complaints(status, created_at);`,
+  `CREATE INDEX IF NOT EXISTS idx_complaints_reported ON complaints(reported_user_id, status);`,
+  `CREATE INDEX IF NOT EXISTS idx_complaints_pair ON complaints(complainant_id, reported_user_id, status);`,
 ];
+
+async function ensureAdminPortalMigrations(db: ReturnType<typeof getDb>) {
+  const userCols = [
+    `ALTER TABLE users ADD COLUMN suspended_reason TEXT`,
+    `ALTER TABLE users ADD COLUMN suspended_at TEXT`,
+    `ALTER TABLE users ADD COLUMN suspended_until TEXT`,
+    `ALTER TABLE users ADD COLUMN deleted_at TEXT`,
+  ];
+  for (const sql of userCols) {
+    try { await db.execute(sql); } catch {}
+  }
+  try {
+    await db.execute(`CREATE TABLE IF NOT EXISTS admin_audit_logs (
+      id TEXT PRIMARY KEY,
+      admin_id TEXT NOT NULL,
+      action TEXT NOT NULL,
+      target_user_id TEXT,
+      complaint_id TEXT,
+      details TEXT,
+      ip TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      FOREIGN KEY (admin_id) REFERENCES users(id) ON DELETE CASCADE
+    )`);
+    await db.execute(`CREATE TABLE IF NOT EXISTS complaints (
+      id TEXT PRIMARY KEY,
+      complainant_id TEXT NOT NULL,
+      reported_user_id TEXT NOT NULL,
+      reason TEXT NOT NULL CHECK (reason IN ('spam', 'fake_profile', 'harassment', 'fraud', 'other')),
+      description TEXT NOT NULL,
+      evidence_url TEXT,
+      status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'under_review', 'resolved', 'dismissed')),
+      admin_note TEXT,
+      resolved_by TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      resolved_at TEXT,
+      FOREIGN KEY (complainant_id) REFERENCES users(id) ON DELETE CASCADE,
+      FOREIGN KEY (reported_user_id) REFERENCES users(id) ON DELETE CASCADE
+    )`);
+    await db.execute(`CREATE INDEX IF NOT EXISTS idx_audit_admin ON admin_audit_logs(admin_id, created_at)`);
+    await db.execute(`CREATE INDEX IF NOT EXISTS idx_audit_target ON admin_audit_logs(target_user_id, created_at)`);
+    await db.execute(`CREATE INDEX IF NOT EXISTS idx_complaints_status ON complaints(status, created_at)`);
+    await db.execute(`CREATE INDEX IF NOT EXISTS idx_complaints_reported ON complaints(reported_user_id, status)`);
+    await db.execute(`CREATE INDEX IF NOT EXISTS idx_complaints_pair ON complaints(complainant_id, reported_user_id, status)`);
+  } catch {}
+}
 
 export async function initializeDatabase(): Promise<void> {
   const db = getDb();
@@ -716,6 +801,7 @@ export async function initializeDatabase(): Promise<void> {
       try { await db.execute(`ALTER TABLE networking_events ADD COLUMN event_time TEXT`); } catch {}
       try { await db.execute(`ALTER TABLE networking_events ADD COLUMN reminder_sent INTEGER NOT NULL DEFAULT 0`); } catch {}
     }
+    await ensureAdminPortalMigrations(db);
     return;
   } catch {
     // Tables not yet initialized; proceed with schema creation
@@ -801,4 +887,6 @@ export async function initializeDatabase(): Promise<void> {
       });
     }
   }
+
+  await ensureAdminPortalMigrations(db);
 }

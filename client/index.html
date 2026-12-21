@@ -1,101 +1,129 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=5.0" />
-    <meta name="theme-color" content="#1d4ed8" />
-    <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-    <meta name="apple-mobile-web-app-title" content="LinkWell" />
-    <meta name="mobile-web-app-capable" content="yes" />
-    <link rel="apple-touch-icon" href="/icon.svg" />
-    <meta name="description" content="LinkWell - Every Connection Counts. Every Opportunity Matters. Smart Networking, CRM, QR Connect, Meeting Alarms, Quotations & Invoices." />
-    <link rel="manifest" href="/manifest.webmanifest" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
-    <title>LinkWell — Smart Networking & CRM</title>
-    <style>
-      .lw-boot-splash {
-        height: 100dvh;
-        min-height: 100svh;
-        width: 100%;
-        box-sizing: border-box;
-        overflow: hidden;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: space-between;
-        padding: max(24px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
-        background: #ffffff;
-        font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=5.0" />
+  <meta name="theme-color" content="#1d4ed8" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="LinkWell" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <link rel="apple-touch-icon" href="/icon.svg" />
+  <meta name="description"
+    content="LinkWell - Every Connection Counts. Every Opportunity Matters. Smart Networking, CRM, QR Connect, Meeting Alarms, Quotations & Invoices." />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"
+    rel="stylesheet" />
+  <title>LinkWell — Smart Networking & CRM</title>
+  <style>
+    .lw-boot-splash {
+      height: 100dvh;
+      min-height: 100svh;
+      width: 100%;
+      box-sizing: border-box;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: max(24px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
+      background: #ffffff;
+      font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+    }
+
+    .lw-boot-center {
+      margin: auto 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .lw-boot-logo {
+      width: 72px;
+      height: 72px;
+      border-radius: 22px;
+      background: #1d4ed8;
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 34px;
+      font-weight: 800;
+      border: 3px solid #dc2626;
+      box-shadow: 0 12px 28px rgba(29, 78, 216, 0.18);
+      animation: lwPulse 1.2s ease-in-out infinite;
+    }
+
+    .lw-boot-bar {
+      margin-top: 20px;
+      width: 140px;
+      height: 4px;
+      border-radius: 999px;
+      background: #e2e8f0;
+      overflow: hidden;
+    }
+
+    .lw-boot-bar>div {
+      width: 45%;
+      height: 100%;
+      background: #dc2626;
+      border-radius: 999px;
+      animation: lwSlide 1s ease-in-out infinite;
+    }
+
+    .lw-from-brand {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+
+    @keyframes lwPulse {
+
+      0%,
+      100% {
+        transform: scale(1);
       }
-      .lw-boot-center {
-        margin: auto 0;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
+
+      50% {
+        transform: scale(1.06);
       }
-      .lw-boot-logo {
-        width: 72px;
-        height: 72px;
-        border-radius: 22px;
-        background: #1d4ed8;
-        color: #ffffff;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 34px;
-        font-weight: 800;
-        border: 3px solid #dc2626;
-        box-shadow: 0 12px 28px rgba(29, 78, 216, 0.18);
-        animation: lwPulse 1.2s ease-in-out infinite;
+    }
+
+    @keyframes lwSlide {
+      0% {
+        transform: translateX(-100%);
       }
-      .lw-boot-bar {
-        margin-top: 20px;
-        width: 140px;
-        height: 4px;
-        border-radius: 999px;
-        background: #e2e8f0;
-        overflow: hidden;
+
+      100% {
+        transform: translateX(260%);
       }
-      .lw-boot-bar > div {
-        width: 45%;
-        height: 100%;
-        background: #dc2626;
-        border-radius: 999px;
-        animation: lwSlide 1s ease-in-out infinite;
-      }
-      .lw-from-brand {
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        gap: 6px;
-      }
-      @keyframes lwPulse {
-        0%, 100% { transform: scale(1); }
-        50% { transform: scale(1.06); }
-      }
-      @keyframes lwSlide {
-        0% { transform: translateX(-100%); }
-        100% { transform: translateX(260%); }
-      }
-    </style>
-  </head>
-  <body class="bg-slate-50 text-slate-900 antialiased">
-    <div id="root">
-      <div class="lw-boot-splash">
-        <div style="height:24px;"></div>
-        <div class="lw-boot-center">
-          <div class="lw-boot-logo">L</div>
-          <div style="margin-top:14px;font-weight:800;font-size:20px;color:#0f172a;letter-spacing:-0.02em;">LinkWell</div>
-          <div class="lw-boot-bar"><div></div></div>
-        </div>
-        <div class="lw-from-brand">
-          <span style="font-size:11px;font-weight:600;color:#64748b;letter-spacing:0.06em;">Smart Networking &amp; CRM</span>
+    }
+  </style>
+</head>
+
+<body class="bg-slate-50 text-slate-900 antialiased">
+  <div id="root">
+    <div class="lw-boot-splash">
+      <div style="height:24px;"></div>
+      <div class="lw-boot-center">
+        <div class="lw-boot-logo">L</div>
+        <div style="margin-top:14px;font-weight:800;font-size:20px;color:#0f172a;letter-spacing:-0.02em;">LinkWell</div>
+        <div class="lw-boot-bar">
+          <div></div>
         </div>
       </div>
+      <div class="lw-from-brand">
+        <span style="font-size:11px;font-weight:600;color:#64748b;letter-spacing:0.06em;">Smart Networking &amp;
+          CRM</span>
+      </div>
     </div>
-    <script type="module" src="/src/main.tsx"></script>
-  </body>
+  </div>
+  <script type="module" src="/src/main.tsx"></script>
+</body>
+
 </html>

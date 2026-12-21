@@ -3,8 +3,9 @@ import { Link, useParams } from 'react-router-dom';
 import { api } from '../lib/api';
 import { useAuthStore } from '../store/authStore';
 import { BrandLogo, useSiteConfig } from '../lib/siteConfig';
-import { Building2, CheckCircle2, Globe, Mail, Phone, UserPlus, XCircle } from 'lucide-react';
+import { Building2, CheckCircle2, Flag, Globe, Mail, Phone, UserPlus, XCircle } from 'lucide-react';
 import { QuotationDocumentView } from '../components/QuotationDocumentView';
+import { ReportUserModal } from '../components/ReportUserModal';
 
 export function StaticInfoPage({ title, subtitle, body }: { title: string; subtitle: string; body: string[] }) {
   const siteConfig = useSiteConfig();
@@ -88,6 +89,8 @@ export function PublicQrProfilePage() {
   const [profile, setProfile] = useState<any>(null);
   const [error, setError] = useState('');
   const [sent, setSent] = useState(false);
+  const [reportOpen, setReportOpen] = useState(false);
+  const [reportMsg, setReportMsg] = useState('');
 
   useEffect(() => {
     if (!token) return;
@@ -150,15 +153,35 @@ export function PublicQrProfilePage() {
 
             {user ? (
               user.id !== profile.user_id && (
-                sent ? (
-                  <div className="p-3 rounded-xl bg-emerald-50 text-emerald-800 text-sm font-semibold text-center">
-                    Connection Request Sent!
-                  </div>
-                ) : (
-                  <button type="button" onClick={handleConnect} className="btn-primary w-full py-3 text-sm flex items-center justify-center gap-2 cursor-pointer">
-                    <UserPlus className="h-4 w-4" /> Connect on LinkWell
-                  </button>
-                )
+                <div className="space-y-2">
+                  {sent ? (
+                    <div className="p-3 rounded-xl bg-emerald-50 text-emerald-800 text-sm font-semibold text-center">
+                      Connection Request Sent!
+                    </div>
+                  ) : (
+                    <button type="button" onClick={handleConnect} className="btn-primary w-full py-3 text-sm flex items-center justify-center gap-2 cursor-pointer">
+                      <UserPlus className="h-4 w-4" /> Connect on LinkWell
+                    </button>
+                  )}
+                  {reportMsg ? (
+                    <p className="text-xs text-emerald-700 text-center font-semibold">{reportMsg}</p>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setReportOpen(true)}
+                      className="w-full py-2 text-xs font-semibold text-red-600 hover:bg-red-50 rounded-xl inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                    >
+                      <Flag className="h-3.5 w-3.5" /> Report User
+                    </button>
+                  )}
+                  <ReportUserModal
+                    open={reportOpen}
+                    reportedUserId={profile.user_id}
+                    reportedName={profile.name}
+                    onClose={() => setReportOpen(false)}
+                    onSubmitted={(msg) => setReportMsg(msg)}
+                  />
+                </div>
               )
             ) : (
               <Link to="/register" className="btn-primary w-full py-3 text-sm flex items-center justify-center gap-2">

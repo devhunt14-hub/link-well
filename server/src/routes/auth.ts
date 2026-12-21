@@ -175,17 +175,21 @@ router.post('/login', authLimiter, async (req: Request, res: Response) => {
       password_hash: string | null;
       role: 'user' | 'admin';
       is_verified: number;
+      is_active: number;
       is_suspended: number;
+      suspended_reason: string | null;
+      suspended_until: string | null;
+      deleted_at: string | null;
       onboarding_completed: number;
     }>(
-      `SELECT u.id, u.full_name, u.email, u.username, u.user_code, up.avatar_url, u.password_hash, u.role, u.is_verified, u.is_suspended, u.onboarding_completed
+      `SELECT u.id, u.full_name, u.email, u.username, u.user_code, up.avatar_url, u.password_hash, u.role, u.is_verified, u.is_active, u.is_suspended, u.suspended_reason, u.suspended_until, u.deleted_at, u.onboarding_completed
        FROM users u
        LEFT JOIN user_profiles up ON up.user_id = u.id
-       WHERE lower(u.email) = ? OR lower(u.username) = ?`,
+       WHERE (lower(u.email) = ? OR lower(u.username) = ?) AND u.deleted_at IS NULL`,
       [identifier, identifier]
     );
 
-    if (!user || !user.password_hash) {
+    if (!user || !user.password_hash || user.is_active === 0) {
       res.status(401).json({ error: 'Invalid email or password' });
       return;
     }
@@ -197,8 +201,24 @@ router.post('/login', authLimiter, async (req: Request, res: Response) => {
     }
 
     if (user.is_suspended) {
-      res.status(403).json({ error: 'Your account has been suspended. Contact support.' });
-      return;
+      const expired = user.suspended_until && new Date(user.suspended_until).getTime() <= Date.now();
+      if (expired) {
+        await execute(
+          `UPDATE users SET is_suspended = 0, suspended_reason = NULL, suspended_at = NULL, suspended_until = NULL, updated_at = datetime('now') WHERE id = ?`,
+          [user.id]
+        );
+      } else {
+        const reasonText = user.suspended_reason
+          ? `Your account has been suspended: ${user.suspended_reason}`
+          : 'Your account has been suspended. Contact support.';
+        res.status(403).json({
+          error: reasonText,
+          code: 'ACCOUNT_SUSPENDED',
+          suspended_reason: user.suspended_reason,
+          suspended_until: user.suspended_until,
+        });
+        return;
+      }
     }
 
     await execute(`UPDATE users SET is_verified = 1, last_login_at = datetime('now') WHERE id = ?`, [user.id]);
