@@ -149,11 +149,17 @@ export function SwipeNavigation({ children }: { children: ReactNode }) {
     nextTarget: null,
   });
 
-  // Play incoming transition when route changes via swipe, and reset scroll position
+  const prevRouteKeyRef = useRef<string>('');
+
+  // Play incoming transition when route changes via swipe, and reset scroll position on tab/page change
   useEffect(() => {
     const pendingDir = pendingSwipeDirRef.current;
     pendingSwipeDirRef.current = null;
     const el = containerRef.current;
+    const currentTab = new URLSearchParams(location.search).get('tab') || '';
+    const routeKey = `${location.pathname}?tab=${currentTab}`;
+    const routeChanged = prevRouteKeyRef.current !== routeKey;
+    prevRouteKeyRef.current = routeKey;
 
     if (pendingDir && el) {
       // Swipe LEFT ('next') brings new page in from right (+20%); Swipe RIGHT ('prev') from left (-20%)
@@ -187,7 +193,9 @@ export function SwipeNavigation({ children }: { children: ReactNode }) {
       el.style.willChange = '';
     }
 
-    window.scrollTo(0, 0);
+    if (routeChanged) {
+      window.scrollTo(0, 0);
+    }
   }, [location.key, location.pathname, location.search]);
 
   useEffect(() => {
@@ -365,7 +373,12 @@ export function SwipeNavigation({ children }: { children: ReactNode }) {
         rafRef.current = null;
       }
 
-      if (cancelled || g.lock !== 'horizontal') {
+      if (g.lock !== 'horizontal') {
+        // Never apply transform/transition on normal taps or vertical scrolls
+        return;
+      }
+
+      if (cancelled) {
         resetVisuals(true);
         return;
       }

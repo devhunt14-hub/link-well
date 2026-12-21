@@ -1,7 +1,7 @@
 import { FormEvent, useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Bell, BellRing, Briefcase, Camera, ChevronDown, ChevronRight, Copy, Download, Eye, EyeOff, Lock, Save, Trash2, User } from 'lucide-react';
-import { api } from '../lib/api';
+import { api, downloadWithAuth } from '../lib/api';
 import { COUNTRY_CODES } from '../lib/countryCodes';
 import { useAuthStore } from '../store/authStore';
 import { useNavigate } from 'react-router-dom';
@@ -600,9 +600,9 @@ export function SettingsPage() {
               </form>
 
               <div className="pt-3 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-3">
-                <a href="/api/settings/export-data" className="w-full sm:w-auto text-center px-4 py-2.5 rounded-xl border border-slate-300 text-xs font-semibold inline-flex items-center justify-center gap-1.5">
+                <button type="button" onClick={() => void downloadWithAuth('/settings/export-data', 'linkwell-data-export.json')} className="w-full sm:w-auto text-center px-4 py-2.5 rounded-xl border border-slate-300 hover:bg-slate-50 text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer">
                   <Download className="h-4 w-4" /> Export All My Data (JSON)
-                </a>
+                </button>
                 <button type="button" onClick={handleDeleteAccount} className="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-red-50 text-red-700 text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer">
                   <Trash2 className="h-4 w-4" /> Delete Account Permanently
                 </button>

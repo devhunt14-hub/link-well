@@ -64,6 +64,24 @@ const SIDEBAR_ITEMS = [
   { to: '/settings', label: 'Settings', icon: Settings },
 ];
 
+function isNavItemActive(to: string, pathname: string, search: string): boolean {
+  const [targetPath, targetQuery] = to.split('?');
+  const currentTab = new URLSearchParams(search).get('tab');
+
+  if (targetPath === '/network') {
+    if (pathname !== '/network') return false;
+    const expectedTab = new URLSearchParams(targetQuery || '').get('tab') || 'search';
+    const resolvedCurrentTab = currentTab || 'search';
+    return resolvedCurrentTab === expectedTab;
+  }
+
+  if (targetPath === '/profile') {
+    return pathname === '/profile' || (pathname === '/network' && currentTab === 'profile');
+  }
+
+  return pathname === targetPath || pathname.startsWith(`${targetPath}/`);
+}
+
 export function AppLayout({ children }: { children: ReactNode }) {
   const user = useAuthStore((s) => s.user);
   const isConnected = useAuthStore((s) => s.isConnected);
@@ -77,6 +95,14 @@ export function AppLayout({ children }: { children: ReactNode }) {
   const [reqOpen, setReqOpen] = useState(false);
   const reqBoxRef = useRef<HTMLDivElement | null>(null);
   const notifBoxRef = useRef<HTMLDivElement | null>(null);
+
+  // Close popovers and drawers cleanly whenever the route changes
+  useEffect(() => {
+    setReqOpen(false);
+    setNotifOpen(false);
+    setMoreOpen(false);
+    setAddMenuOpen(false);
+  }, [location.pathname, location.search]);
 
   // Close ONLY request views and notification views when clicking outside of them
   useEffect(() => {
@@ -398,13 +424,14 @@ export function AppLayout({ children }: { children: ReactNode }) {
         <nav className="flex-1 overflow-y-auto px-3 py-3 space-y-0.5">
           {SIDEBAR_ITEMS.map((item) => {
             const Icon = item.icon;
+            const active = isNavItemActive(item.to, location.pathname, location.search);
             return (
               <NavLink
                 key={item.to}
                 to={item.to}
-                className={({ isActive }) =>
+                className={() =>
                   `flex items-center gap-3 px-3 py-2 rounded-xl text-[13.5px] font-medium transition ${
-                    isActive
+                    active
                       ? 'bg-blue-50 text-blue-700 font-semibold'
                       : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
                   }`
@@ -469,7 +496,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
           <div className="flex items-center gap-1.5 sm:gap-2.5">
             <button
               type="button"
-              onClick={() => setAddMenuOpen((v) => !v)}
+              onClick={() => { setReqOpen(false); setNotifOpen(false); setAddMenuOpen((v) => !v); }}
               className="hidden lg:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-semibold transition cursor-pointer"
             >
               <Plus className="h-3.5 w-3.5" /> Add
@@ -500,7 +527,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
               </button>
 
               {reqOpen && (
-                <div className="fixed inset-x-3 top-16 sm:inset-x-auto sm:top-auto sm:absolute sm:right-0 sm:mt-2 sm:w-80 max-w-md mx-auto bg-white rounded-2xl shadow-xl border border-slate-200 p-3 z-40">
+                <div className="fixed inset-x-3 top-[calc(3.75rem+env(safe-area-inset-top))] sm:inset-x-auto sm:top-auto sm:absolute sm:right-0 sm:mt-2 sm:w-80 max-w-md mx-auto bg-white rounded-2xl shadow-xl border border-slate-200 p-3 z-40">
                   <div className="flex items-center justify-between pb-2 border-b border-slate-100">
                     <span className="font-semibold text-sm">Connection Requests</span>
                     <button
@@ -566,14 +593,24 @@ export function AppLayout({ children }: { children: ReactNode }) {
               </button>
 
               {notifOpen && (
-                <div className="fixed inset-x-3 top-16 sm:inset-x-auto sm:top-auto sm:absolute sm:right-0 sm:mt-2 sm:w-80 max-w-md mx-auto bg-white rounded-2xl shadow-xl border border-slate-200 p-3 z-40">
+                <div className="fixed inset-x-3 top-[calc(3.75rem+env(safe-area-inset-top))] sm:inset-x-auto sm:top-auto sm:absolute sm:right-0 sm:mt-2 sm:w-80 max-w-md mx-auto bg-white rounded-2xl shadow-xl border border-slate-200 p-3 z-40">
                   <div className="flex items-center justify-between pb-2 border-b border-slate-100">
                     <span className="font-semibold text-sm">Notifications</span>
                     <button
                       type="button"
                       onClick={async () => {
-                        await api('/settings/notifications/read-all', { method: 'POST' });
+                        queryClient.setQueryData(['notifications'], (old: any) =>
+                          old?.notifications
+                            ? { ...old, notifications: old.notifications.map((n: any) => ({ ...n, is_read: 1 })) }
+                            : old
+                        );
                         setNotifOpen(false);
+                        try {
+                          await api('/settings/notifications/read-all', { method: 'POST' });
+                        } catch {
+                          // ignore network error; invalidate below will resync
+                        }
+                        queryClient.invalidateQueries({ queryKey: ['notifications'] });
                       }}
                       className="text-xs text-blue-700 font-semibold hover:underline cursor-pointer"
                     >
@@ -588,8 +625,23 @@ export function AppLayout({ children }: { children: ReactNode }) {
                         <div
                           key={n.id}
                           onClick={async () => {
-                            await api(`/settings/notifications/${n.id}/read`, { method: 'POST' });
+                            queryClient.setQueryData(['notifications'], (old: any) =>
+                              old?.notifications
+                                ? {
+                                    ...old,
+                                    notifications: old.notifications.map((item: any) =>
+                                      item.id === n.id ? { ...item, is_read: 1 } : item
+                                    ),
+                                  }
+                                : old
+                            );
                             setNotifOpen(false);
+                            try {
+                              await api(`/settings/notifications/${n.id}/read`, { method: 'POST' });
+                            } catch {
+                              // ignore network error; invalidate below will resync
+                            }
+                            queryClient.invalidateQueries({ queryKey: ['notifications'] });
                             if (n.link) navigate(n.link);
                           }}
                           className={`py-2.5 px-2 rounded-lg cursor-pointer hover:bg-slate-50 ${
@@ -1025,12 +1077,17 @@ export function AppLayout({ children }: { children: ReactNode }) {
             <div className="grid grid-cols-3 gap-2 sm:gap-3 py-4">
               {SIDEBAR_ITEMS.map((item) => {
                 const Icon = item.icon;
+                const active = isNavItemActive(item.to, location.pathname, location.search);
                 return (
                   <Link
                     key={item.to}
                     to={item.to}
                     onClick={() => setMoreOpen(false)}
-                    className="flex flex-col items-center gap-1.5 p-3 rounded-2xl bg-slate-50 hover:bg-blue-50 text-slate-700 hover:text-blue-800 text-center"
+                    className={`flex flex-col items-center gap-1.5 p-3 rounded-2xl text-center transition ${
+                      active
+                        ? 'bg-blue-50 text-blue-800 ring-1 ring-blue-200'
+                        : 'bg-slate-50 hover:bg-blue-50 text-slate-700 hover:text-blue-800'
+                    }`}
                   >
                     <Icon className="h-5 w-5 text-blue-700" />
                     <span className="text-xs font-medium leading-tight">{item.label}</span>

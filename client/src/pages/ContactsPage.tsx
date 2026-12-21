@@ -18,7 +18,7 @@ import {
   X,
   AlertTriangle,
 } from 'lucide-react';
-import { api, ApiError } from '../lib/api';
+import { api, ApiError, downloadWithAuth } from '../lib/api';
 import { ConfirmDeleteModal } from '../components/ConfirmDeleteModal';
 import { COUNTRY_CODES, getCurrentTimeStr, getTodayDateStr } from '../lib/countryCodes';
 import { CameraOcrModal } from '../components/CameraOcrModal';
@@ -267,9 +267,9 @@ export function ContactsPage() {
             {ocrLoading ? 'Scanning Card...' : 'OCR Card'}
           </button>
 
-          <a href="/api/contacts/export/xlsx" className="px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 inline-flex items-center gap-1.5">
+          <button type="button" onClick={() => void downloadWithAuth('/contacts/export/xlsx', 'linkwell-contacts.xlsx')} className="px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 inline-flex items-center gap-1.5 cursor-pointer">
             <Download className="h-4 w-4 text-blue-700" /> Export
-          </a>
+          </button>
 
           <button type="button" onClick={openAddModal} className="btn-primary px-4 py-2.5 text-xs inline-flex items-center gap-1.5 cursor-pointer">
             <Plus className="h-4 w-4" /> Add Contact

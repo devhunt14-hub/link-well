@@ -33,7 +33,7 @@ async function fileToLogoDataUrl(file: File): Promise<string> {
 
 export function AdminPage() {
   const queryClient = useQueryClient();
-  const [tab, setTab] = useState<'overview' | 'content' | 'users' | 'plans' | 'data'>('users');
+  const [tab, setTab] = useState<'users' | 'content' | 'plans' | 'data'>('users');
   const [userSearch, setUserSearch] = useState('');
   const [selectedEntity, setSelectedEntity] = useState('contacts');
   const [siteForm, setSiteForm] = useState<SiteConfig>({ ...DEFAULT_SITE_CONFIG });
@@ -43,6 +43,7 @@ export function AdminPage() {
   const [userModal, setUserModal] = useState<any>(null);
   const [planModal, setPlanModal] = useState<any>(null);
   const [recordModal, setRecordModal] = useState<any>(null);
+  const [confirmAction, setConfirmAction] = useState<{ title: string; message: string; onConfirm: () => void } | null>(null);
   const [error, setError] = useState('');
 
   const { data: overview } = useQuery({
@@ -121,7 +122,7 @@ export function AdminPage() {
   const deleteUserMut = useMutation({
     mutationFn: (id: string) => api(`/admin/users/${id}`, { method: 'DELETE' }),
     onSuccess: refreshAll,
-    onError: (err: any) => alert(err.message),
+    onError: (err: any) => setError(err?.message || 'Failed to delete user'),
   });
 
   const suspendMut = useMutation({
@@ -166,7 +167,6 @@ export function AdminPage() {
     onSuccess: refreshAll,
   });
 
-  const stats = overview?.stats || {};
   const plans = overview?.plans || [];
   const entities = overview?.entities || [];
   const users = (usersData?.users || []).filter((u) =>
@@ -194,11 +194,10 @@ export function AdminPage() {
       {/* Admin Tabs */}
       <div className="flex flex-wrap gap-2">
         {[
-          { key: 'overview', label: 'Overview', icon: Shield },
-          { key: 'content', label: 'Site Content & Logos', icon: Globe },
           { key: 'users', label: `Users (${usersData?.users?.length ?? 0})`, icon: Users },
+          { key: 'content', label: 'Site Content & Logos', icon: Globe },
           { key: 'plans', label: `Plans (${plans.length})`, icon: CreditCard },
-          { key: 'data', label: 'Website Data (Full CRUD)', icon: Database },
+          { key: 'data', label: 'All Data (Full CRUD)', icon: Database },
         ].map((t) => {
           const Icon = t.icon;
           return (
@@ -206,7 +205,7 @@ export function AdminPage() {
               key={t.key}
               type="button"
               onClick={() => { setTab(t.key as any); setError(''); }}
-              className={`px-4 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition ${
+              className={`px-3.5 sm:px-4 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition ${
                 tab === t.key ? 'bg-blue-700 text-white' : 'bg-white border border-slate-200 text-slate-700 hover:border-blue-300'
               }`}
             >
@@ -216,26 +215,9 @@ export function AdminPage() {
         })}
       </div>
 
-      {/* TAB 1: OVERVIEW */}
-      {tab === 'overview' && (
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
-          {[
-            { label: 'Total Users', val: stats.totalUsers ?? 0 },
-            { label: 'Active Users', val: stats.activeUsers ?? 0 },
-            { label: 'Suspended', val: stats.suspendedUsers ?? 0 },
-            { label: 'Contacts', val: stats.totalContacts ?? 0 },
-            { label: 'Leads', val: stats.totalLeads ?? 0 },
-            { label: 'Quotations', val: stats.totalQuotations ?? 0 },
-            { label: 'Invoices', val: stats.totalInvoices ?? 0 },
-            { label: 'Events', val: stats.totalEvents ?? 0 },
-            { label: 'Memory (MB)', val: overview?.system?.memoryMb ?? 0 },
-            { label: 'Uptime (s)', val: overview?.system?.uptimeSeconds ?? 0 },
-          ].map((c) => (
-            <div key={c.label} className="card p-4">
-              <p className="text-[11px] font-semibold uppercase text-slate-400">{c.label}</p>
-              <p className="text-2xl font-bold text-slate-900 tabular-nums mt-1">{c.val}</p>
-            </div>
-          ))}
+      {error && tab !== 'content' && !userModal && !planModal && !recordModal && (
+        <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-semibold">
+          {error}
         </div>
       )}
 
@@ -269,11 +251,13 @@ export function AdminPage() {
               <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => {
-                    if (window.confirm('Reset all site contents and logos back to defaults?')) {
-                      resetSiteConfigMut.mutate();
-                    }
-                  }}
+                  onClick={() =>
+                    setConfirmAction({
+                      title: 'Reset Site Content',
+                      message: 'Reset all site contents and logos back to defaults?',
+                      onConfirm: () => resetSiteConfigMut.mutate(),
+                    })
+                  }
                   className="px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 inline-flex items-center gap-1.5 cursor-pointer"
                 >
                   <RotateCcw className="h-3.5 w-3.5" /> Reset Defaults
@@ -581,7 +565,58 @@ export function AdminPage() {
             </div>
           </div>
 
-          <div className="card overflow-x-auto">
+          {/* Mobile Users Cards */}
+          <div className="md:hidden space-y-2.5">
+            {users.map((u) => (
+              <div key={u.id} className="card p-4 space-y-2.5">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="font-semibold text-sm text-slate-900 truncate">{u.full_name}</p>
+                    <p className="text-xs text-slate-500 truncate">{u.email}</p>
+                    <p className="text-[11px] font-semibold text-blue-700 truncate">
+                      @{u.username || '—'} {u.user_code ? `• ${u.user_code}` : ''}
+                    </p>
+                  </div>
+                  <div className="flex flex-col items-end gap-1 shrink-0">
+                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${u.role === 'admin' ? 'bg-red-100 text-red-700' : 'bg-blue-50 text-blue-700'}`}>
+                      {u.role}
+                    </span>
+                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${u.is_suspended ? 'bg-red-100 text-red-700' : 'bg-emerald-100 text-emerald-700'}`}>
+                      {u.is_suspended ? 'Suspended' : 'Active'}
+                    </span>
+                  </div>
+                </div>
+                <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100">
+                  <span className="text-xs text-slate-500 font-medium">{u.plan_name || 'Starter'}</span>
+                  <div className="flex items-center gap-2">
+                    <button type="button" onClick={() => { setError(''); setUserModal({ ...u, password: '' }); }} className="px-2.5 py-1 rounded-lg bg-blue-50 text-xs font-semibold text-blue-700 cursor-pointer">
+                      Edit
+                    </button>
+                    <button type="button" onClick={() => suspendMut.mutate({ id: u.id, suspended: !u.is_suspended })} className="px-2.5 py-1 rounded-lg bg-amber-50 text-xs font-semibold text-amber-700 cursor-pointer">
+                      {u.is_suspended ? 'Activate' : 'Suspend'}
+                    </button>
+                    {u.username !== 'admin' && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setConfirmAction({
+                            title: 'Delete User',
+                            message: `Permanently delete ${u.full_name}?`,
+                            onConfirm: () => deleteUserMut.mutate(u.id),
+                          })
+                        }
+                        className="px-2.5 py-1 rounded-lg bg-red-50 text-xs font-semibold text-red-600 cursor-pointer"
+                      >
+                        Delete
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className="hidden md:block card overflow-x-auto">
             <table className="w-full text-sm text-left">
               <thead className="bg-slate-50 text-[11px] uppercase text-slate-500">
                 <tr>
@@ -623,7 +658,17 @@ export function AdminPage() {
                         {u.is_suspended ? 'Activate' : 'Suspend'}
                       </button>
                       {u.username !== 'admin' && (
-                        <button type="button" onClick={() => confirm(`Delete ${u.full_name}?`) && deleteUserMut.mutate(u.id)} className="text-xs font-semibold text-red-600 hover:underline cursor-pointer">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setConfirmAction({
+                              title: 'Delete User',
+                              message: `Permanently delete ${u.full_name}?`,
+                              onConfirm: () => deleteUserMut.mutate(u.id),
+                            })
+                          }
+                          className="text-xs font-semibold text-red-600 hover:underline cursor-pointer"
+                        >
                           Delete
                         </button>
                       )}
@@ -657,8 +702,20 @@ export function AdminPage() {
                     <p className="text-xl font-extrabold text-blue-700 tabular-nums">₹{p.price_monthly}/mo</p>
                   </div>
                   <div className="flex gap-1.5">
-                    <button type="button" onClick={() => setPlanModal(p)} className="p-1.5 rounded-lg bg-slate-100 text-slate-700 hover:text-blue-700"><Edit2 className="h-3.5 w-3.5" /></button>
-                    <button type="button" onClick={() => confirm(`Delete plan ${p.name}?`) && deletePlanMut.mutate(p.id)} className="p-1.5 rounded-lg bg-red-50 text-red-600"><Trash2 className="h-3.5 w-3.5" /></button>
+                    <button type="button" onClick={() => setPlanModal(p)} className="p-1.5 rounded-lg bg-slate-100 text-slate-700 hover:text-blue-700 cursor-pointer"><Edit2 className="h-3.5 w-3.5" /></button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setConfirmAction({
+                          title: 'Delete Plan',
+                          message: `Delete plan "${p.name}"?`,
+                          onConfirm: () => deletePlanMut.mutate(p.id),
+                        })
+                      }
+                      className="p-1.5 rounded-lg bg-red-50 text-red-600 cursor-pointer"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
                   </div>
                 </div>
                 <div className="text-xs text-slate-600 space-y-1">
@@ -706,7 +763,50 @@ export function AdminPage() {
             </button>
           </div>
 
-          <div className="card overflow-x-auto">
+          {/* Mobile Records Cards */}
+          <div className="md:hidden space-y-2.5">
+            {records.length === 0 ? (
+              <div className="card p-6 text-center text-xs text-slate-400">No records in {activeConfig?.label}</div>
+            ) : (
+              records.map((rec: any) => (
+                <div key={rec.id} className="card p-4 space-y-2">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="font-semibold text-sm text-slate-900 truncate">{rec[activeConfig?.titleCol || 'id'] || rec.id}</p>
+                      <p className="text-[11px] text-slate-500 truncate">
+                        Owner: {rec.owner_username ? `@${rec.owner_username}` : rec.owner_email || rec.user_id}
+                      </p>
+                    </div>
+                  </div>
+                  <p className="text-xs text-slate-600 break-words">
+                    {(activeConfig?.columns || [])
+                      .filter((c: string) => c !== 'user_id' && c !== activeConfig?.titleCol && rec[c] !== null && rec[c] !== undefined && rec[c] !== '')
+                      .slice(0, 4)
+                      .map((c: string) => `${c}: ${rec[c]}`)
+                      .join(' • ')}
+                  </p>
+                  <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+                    <button type="button" onClick={() => { setError(''); setRecordModal({ ...rec }); }} className="px-3 py-1 rounded-lg bg-blue-50 text-xs font-semibold text-blue-700 cursor-pointer">Edit</button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setConfirmAction({
+                          title: `Delete ${activeConfig?.label || 'Record'}`,
+                          message: 'Permanently delete this record?',
+                          onConfirm: () => deleteRecordMut.mutate(rec.id),
+                        })
+                      }
+                      className="px-3 py-1 rounded-lg bg-red-50 text-xs font-semibold text-red-600 cursor-pointer"
+                    >
+                      Delete
+                    </button>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+
+          <div className="hidden md:block card overflow-x-auto">
             <table className="w-full text-xs text-left">
               <thead className="bg-slate-50 uppercase text-slate-500">
                 <tr>
@@ -733,7 +833,19 @@ export function AdminPage() {
                       </td>
                       <td className="p-3 text-right space-x-2 whitespace-nowrap">
                         <button type="button" onClick={() => { setError(''); setRecordModal({ ...rec }); }} className="text-blue-700 font-semibold hover:underline cursor-pointer">Edit</button>
-                        <button type="button" onClick={() => confirm('Delete this record?') && deleteRecordMut.mutate(rec.id)} className="text-red-600 font-semibold hover:underline cursor-pointer">Delete</button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setConfirmAction({
+                              title: `Delete ${activeConfig?.label || 'Record'}`,
+                              message: 'Permanently delete this record?',
+                              onConfirm: () => deleteRecordMut.mutate(rec.id),
+                            })
+                          }
+                          className="text-red-600 font-semibold hover:underline cursor-pointer"
+                        >
+                          Delete
+                        </button>
                       </td>
                     </tr>
                   ))
@@ -888,6 +1000,37 @@ export function AdminPage() {
                 <button type="submit" className="btn-primary px-5 py-2 text-xs cursor-pointer">Save</button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+      {/* IN-APP CONFIRMATION MODAL */}
+      {confirmAction && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto">
+          <div className="w-full max-w-sm bg-white rounded-2xl my-auto p-5 space-y-4 animate-fade-up">
+            <div className="space-y-1.5">
+              <h3 className="text-base font-bold text-slate-900">{confirmAction.title}</h3>
+              <p className="text-sm text-slate-600">{confirmAction.message}</p>
+            </div>
+            <div className="flex gap-2.5">
+              <button
+                type="button"
+                onClick={() => setConfirmAction(null)}
+                className="flex-1 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const fn = confirmAction.onConfirm;
+                  setConfirmAction(null);
+                  fn();
+                }}
+                className="flex-1 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-semibold cursor-pointer"
+              >
+                Confirm
+              </button>
+            </div>
           </div>
         </div>
       )}

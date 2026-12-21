@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts';
 import { Download } from 'lucide-react';
-import { api } from '../lib/api';
+import { api, downloadWithAuth } from '../lib/api';
 
 export function AnalyticsPage() {
   const { data, isLoading } = useQuery({
@@ -20,13 +20,13 @@ export function AnalyticsPage() {
           <h1 className="text-2xl font-bold text-slate-900">Analytics & Reporting</h1>
           <p className="text-sm text-slate-500">Networking ROI, lead conversion, quotation & invoice performance</p>
         </div>
-        <div className="flex gap-2">
-          <a href="/api/dashboard/analytics/export?format=csv" className="px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-xs font-semibold inline-flex items-center gap-1.5">
+        <div className="flex flex-wrap gap-2">
+          <button type="button" onClick={() => void downloadWithAuth('/dashboard/analytics/export?format=csv', 'linkwell-analytics.csv')} className="px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer">
             <Download className="h-4 w-4 text-blue-700" /> Export CSV
-          </a>
-          <a href="/api/dashboard/analytics/export?format=xlsx" className="btn-primary px-4 py-2.5 text-xs inline-flex items-center gap-1.5">
+          </button>
+          <button type="button" onClick={() => void downloadWithAuth('/dashboard/analytics/export?format=xlsx', 'linkwell-analytics.xlsx')} className="btn-primary px-4 py-2.5 text-xs inline-flex items-center gap-1.5 cursor-pointer">
             <Download className="h-4 w-4" /> Export Excel
-          </a>
+          </button>
         </div>
       </div>
 
