@@ -97,6 +97,18 @@ function ProtectedRoute({ children }: { children: ReactNode }) {
   );
 }
 
+function AdminRoute({ children }: { children: ReactNode }) {
+  const user = useAuthStore((s) => s.user);
+  const token = useAuthStore((s) => s.token);
+  if (!token || !user) {
+    return <Navigate to="/login" replace />;
+  }
+  if (user.role !== 'admin') {
+    return <Navigate to="/dashboard" replace />;
+  }
+  return <RouteErrorBoundary>{children}</RouteErrorBoundary>;
+}
+
 function AppRoutes() {
   const token = useAuthStore((s) => s.token);
   const user = useAuthStore((s) => s.user);
@@ -207,7 +219,7 @@ function AppRoutes() {
           <Route path="/ai-assistant" element={<ProtectedRoute><AiAssistantPage /></ProtectedRoute>} />
           <Route path="/analytics" element={<ProtectedRoute><AnalyticsPage /></ProtectedRoute>} />
           <Route path="/settings" element={<ProtectedRoute><SettingsPage /></ProtectedRoute>} />
-          <Route path="/admin" element={<ProtectedRoute><AdminPortalPage /></ProtectedRoute>} />
+          <Route path="/admin" element={<AdminRoute><AdminPortalPage /></AdminRoute>} />
 
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
