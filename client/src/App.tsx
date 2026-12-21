@@ -194,8 +194,8 @@ function AppRoutes() {
       <CallOverlay />
       <SwipeNavigation>
         <Routes>
-          {/* Root opens Login (or Dashboard if signed in) */}
-          <Route path="/" element={<Navigate to={user ? '/dashboard' : '/login'} replace />} />
+          {/* Root opens Admin Portal for admins, Dashboard for users, or Login if signed out */}
+          <Route path="/" element={<Navigate to={user ? (user.role === 'admin' ? '/admin' : '/dashboard') : '/login'} replace />} />
           <Route path="/welcome" element={<LandingPage />} />
           <Route path="/about" element={<StaticInfoPage title={siteConfig.about_title} subtitle={siteConfig.about_subtitle} body={siteConfig.about_body.split('\n').filter(Boolean)} />} />
           <Route path="/features" element={<StaticInfoPage title={siteConfig.features_title} subtitle={siteConfig.features_subtitle} body={siteConfig.features_body.split('\n').filter(Boolean)} />} />
@@ -205,8 +205,8 @@ function AppRoutes() {
           <Route path="/terms" element={<StaticInfoPage title={siteConfig.terms_title} subtitle={siteConfig.terms_subtitle} body={siteConfig.terms_body.split('\n').filter(Boolean)} />} />
 
           {/* Auth & Public Links */}
-          <Route path="/login" element={token && user ? <Navigate to="/dashboard" replace /> : <LoginPage />} />
-          <Route path="/register" element={token && user ? <Navigate to="/dashboard" replace /> : <RegisterPage />} />
+          <Route path="/login" element={token && user ? <Navigate to={user.role === 'admin' ? '/admin' : '/dashboard'} replace /> : <LoginPage />} />
+          <Route path="/register" element={token && user ? <Navigate to={user.role === 'admin' ? '/admin' : '/dashboard'} replace /> : <RegisterPage />} />
           <Route path="/onboarding" element={<OnboardingPage />} />
           <Route path="/p/:token" element={<PublicQrProfilePage />} />
           <Route path="/q/:shareToken" element={<PublicQuotationPage />} />

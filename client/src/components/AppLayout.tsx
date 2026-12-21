@@ -424,6 +424,15 @@ export function AppLayout({ children }: { children: ReactNode }) {
         </div>
 
         <nav className="flex-1 overflow-y-auto px-3 py-3 space-y-0.5">
+          {user?.role === 'admin' && (
+            <NavLink
+              to="/admin"
+              className="flex items-center gap-3 px-3 py-2.5 mb-2 rounded-xl text-[13.5px] font-bold bg-red-600 text-white hover:bg-red-700 transition shadow-sm"
+            >
+              <Shield className="h-4 w-4 shrink-0" />
+              <span>Admin Portal</span>
+            </NavLink>
+          )}
           {SIDEBAR_ITEMS.map((item) => {
             const Icon = item.icon;
             const active = isNavItemActive(item.to, location.pathname, location.search);
