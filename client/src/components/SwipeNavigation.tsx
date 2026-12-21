@@ -1,32 +1,100 @@
 import { ReactNode, useEffect, useRef } from 'react';
-import { useLocation, useNavigate, useNavigationType } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 
-const EDGE_ZONE_PX = 40;
-const LOCK_DISTANCE_PX = 8;
-const TRIGGER_DISTANCE_MAX_PX = 115;
-const TRIGGER_VELOCITY_PX_MS = 0.45;
-const MIN_FLICK_DISTANCE_PX = 42;
-const INTERACTIVE_SELECTOR =
-  'input, textarea, select, option, [contenteditable="true"], [role="slider"], canvas, [data-no-swipe]';
+interface SwipeRoute {
+  path: string;
+  label: string;
+}
 
-type EdgeSide = 'left' | 'right';
+// Primary mobile bottom-bar tab sequence
+const PRIMARY_TABS: SwipeRoute[] = [
+  { path: '/dashboard', label: 'Home' },
+  { path: '/network?tab=search', label: 'Search' },
+  { path: '/network?tab=messages', label: 'Messages' },
+  { path: '/profile', label: 'Profile' },
+];
+
+// Full authenticated module sequence for secondary pages
+const APP_ROUTES: SwipeRoute[] = [
+  { path: '/dashboard', label: 'Dashboard' },
+  { path: '/contacts', label: 'Contacts' },
+  { path: '/events', label: 'Events' },
+  { path: '/network?tab=search', label: 'Search' },
+  { path: '/network?tab=messages', label: 'Messages' },
+  { path: '/profile', label: 'Profile' },
+  { path: '/qr-scanner', label: 'QR Scanner' },
+  { path: '/my-qr', label: 'My QR' },
+  { path: '/meetings', label: 'Meetings' },
+  { path: '/followups', label: 'Follow-ups' },
+  { path: '/leads', label: 'Leads' },
+  { path: '/crm', label: 'CRM' },
+  { path: '/tasks', label: 'Tasks' },
+  { path: '/quotations', label: 'Quotations' },
+  { path: '/invoices', label: 'Invoices' },
+  { path: '/settings', label: 'Settings' },
+];
+
+const NATIVE_EDGE_GUARD_PX = 20;
+const LOCK_DISTANCE_PX = 12;
+const DIRECTION_LOCK_RATIO = 1.45;
+const TRIGGER_DISTANCE_MIN_PX = 75;
+const TRIGGER_DISTANCE_MAX_PX = 100;
+const TRIGGER_VELOCITY_PX_MS = 0.55;
+const MIN_FLICK_DISTANCE_PX = 55;
+
+const INTERACTIVE_SELECTOR =
+  'input, textarea, select, option, [contenteditable="true"], [role="slider"], [type="range"], canvas, .recharts-wrapper, [data-no-swipe]';
+
+type SwipeDirection = 'next' | 'prev';
 type GestureLock = 'horizontal' | 'vertical' | null;
 
 interface GestureState {
   active: boolean;
-  edge: EdgeSide | null;
   lock: GestureLock;
   startX: number;
   startY: number;
   startTime: number;
   currentDx: number;
-  canNavigate: boolean;
+  prevTarget: SwipeRoute | null;
+  nextTarget: SwipeRoute | null;
 }
 
-function getHistoryIdx(): number {
-  const idx = window.history.state?.idx;
-  return typeof idx === 'number' && Number.isFinite(idx) ? idx : 0;
+function getAdjacentRoutes(pathname: string, search: string): { prev: SwipeRoute | null; next: SwipeRoute | null } {
+  const params = new URLSearchParams(search);
+  const tab = params.get('tab');
+
+  // Normalize /network?tab=profile or /profile
+  const normalizedKey =
+    pathname === '/network'
+      ? tab === 'messages'
+        ? '/network?tab=messages'
+        : tab === 'profile'
+          ? '/profile'
+          : tab === 'invites'
+            ? '/events'
+            : '/network?tab=search'
+      : pathname;
+
+  // Prefer the 4 primary bottom-bar tabs when currently on one of them
+  const primaryIdx = PRIMARY_TABS.findIndex((r) => r.path === normalizedKey);
+  if (primaryIdx !== -1) {
+    return {
+      prev: primaryIdx > 0 ? PRIMARY_TABS[primaryIdx - 1] : null,
+      next: primaryIdx < PRIMARY_TABS.length - 1 ? PRIMARY_TABS[primaryIdx + 1] : null,
+    };
+  }
+
+  const appIdx = APP_ROUTES.findIndex((r) => r.path === normalizedKey);
+  if (appIdx !== -1) {
+    return {
+      prev: appIdx > 0 ? APP_ROUTES[appIdx - 1] : null,
+      next: appIdx < APP_ROUTES.length - 1 ? APP_ROUTES[appIdx + 1] : null,
+    };
+  }
+
+  // Public / auth pages are not part of app tab swipe navigation
+  return { prev: null, next: null };
 }
 
 function hasHorizontalScrollAncestor(target: HTMLElement | null): boolean {
@@ -45,7 +113,6 @@ function hasHorizontalScrollAncestor(target: HTMLElement | null): boolean {
 function shouldIgnoreTouchStart(target: HTMLElement | null): boolean {
   if (!target) return true;
   if (target.closest(INTERACTIVE_SELECTOR)) return true;
-  // Do not navigate away while a modal, drawer, or full-screen overlay is open
   if (target.closest('[role="dialog"], [aria-modal="true"], .fixed.inset-0')) return true;
   if (document.querySelector('[role="dialog"], [aria-modal="true"], [data-swipe-lock="true"]')) return true;
   if (hasHorizontalScrollAncestor(target)) return true;
@@ -55,47 +122,42 @@ function shouldIgnoreTouchStart(target: HTMLElement | null): boolean {
 export function SwipeNavigation({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
   const location = useLocation();
-  const navigationType = useNavigationType();
 
   const containerRef = useRef<HTMLDivElement | null>(null);
   const backdropRef = useRef<HTMLDivElement | null>(null);
   const leftIndicatorRef = useRef<HTMLDivElement | null>(null);
   const rightIndicatorRef = useRef<HTMLDivElement | null>(null);
+  const leftLabelRef = useRef<HTMLSpanElement | null>(null);
+  const rightLabelRef = useRef<HTMLSpanElement | null>(null);
+
   const rafRef = useRef<number | null>(null);
   const navTimeoutRef = useRef<number | null>(null);
   const cleanupTimeoutRef = useRef<number | null>(null);
+  const pendingSwipeDirRef = useRef<SwipeDirection | null>(null);
+  const routeRef = useRef({ pathname: location.pathname, search: location.search });
 
-  // Track browser history bounds so we know if Back / Forward are available
-  const maxIdxRef = useRef<number>(getHistoryIdx());
-  const currentIdxRef = useRef<number>(getHistoryIdx());
-  const pendingSwipeDirRef = useRef<'back' | 'forward' | null>(null);
+  routeRef.current = { pathname: location.pathname, search: location.search };
 
   const gestureRef = useRef<GestureState>({
     active: false,
-    edge: null,
     lock: null,
     startX: 0,
     startY: 0,
     startTime: 0,
     currentDx: 0,
-    canNavigate: false,
+    prevTarget: null,
+    nextTarget: null,
   });
 
-  // Update history index tracking on every route change and play incoming slide if triggered by swipe
+  // Play incoming transition when route changes via swipe, and reset scroll position
   useEffect(() => {
-    const idx = getHistoryIdx();
-    currentIdxRef.current = idx;
-    if (navigationType === 'PUSH' || navigationType === 'REPLACE') {
-      maxIdxRef.current = idx;
-    } else {
-      maxIdxRef.current = Math.max(maxIdxRef.current, idx);
-    }
-
     const pendingDir = pendingSwipeDirRef.current;
     pendingSwipeDirRef.current = null;
     const el = containerRef.current;
+
     if (pendingDir && el) {
-      const startOffset = pendingDir === 'back' ? '-22%' : '22%';
+      // Swipe LEFT ('next') brings new page in from right (+20%); Swipe RIGHT ('prev') from left (-20%)
+      const startOffset = pendingDir === 'next' ? '20%' : '-20%';
       el.style.transition = 'none';
       el.style.transform = `translate3d(${startOffset}, 0, 0)`;
       el.style.opacity = '0.92';
@@ -104,6 +166,7 @@ export function SwipeNavigation({ children }: { children: ReactNode }) {
       el.style.transform = 'translate3d(0, 0, 0)';
       el.style.opacity = '1';
       el.style.boxShadow = '';
+
       if (cleanupTimeoutRef.current !== null) window.clearTimeout(cleanupTimeoutRef.current);
       cleanupTimeoutRef.current = window.setTimeout(() => {
         if (!containerRef.current || gestureRef.current.active) return;
@@ -113,7 +176,6 @@ export function SwipeNavigation({ children }: { children: ReactNode }) {
         containerRef.current.style.willChange = '';
       }, 250);
     } else if (el) {
-      // Ensure no leftover transform/opacity/willChange breaks layout or hides content
       if (navTimeoutRef.current !== null) {
         window.clearTimeout(navTimeoutRef.current);
         navTimeoutRef.current = null;
@@ -124,10 +186,16 @@ export function SwipeNavigation({ children }: { children: ReactNode }) {
       el.style.boxShadow = '';
       el.style.willChange = '';
     }
+
     window.scrollTo(0, 0);
-  }, [location.key, location.pathname, location.search, navigationType]);
+  }, [location.key, location.pathname, location.search]);
 
   useEffect(() => {
+    const getTriggerDist = () => {
+      const width = window.innerWidth || 375;
+      return Math.max(TRIGGER_DISTANCE_MIN_PX, Math.min(TRIGGER_DISTANCE_MAX_PX, width * 0.22));
+    };
+
     const resetVisuals = (animate: boolean) => {
       const el = containerRef.current;
       const backdrop = backdropRef.current;
@@ -153,7 +221,7 @@ export function SwipeNavigation({ children }: { children: ReactNode }) {
         }
       }
       if (backdrop) {
-        backdrop.style.transition = animate ? 'opacity 220ms ease' : 'none';
+        backdrop.style.transition = animate ? 'opacity 200ms ease' : 'none';
         backdrop.style.opacity = '0';
       }
       for (const pill of [leftPill, rightPill]) {
@@ -162,48 +230,62 @@ export function SwipeNavigation({ children }: { children: ReactNode }) {
           ? 'transform 200ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease'
           : 'none';
         pill.style.opacity = '0';
-        pill.style.transform = 'translate3d(0, -50%, 0) scale(0.75)';
+        pill.style.transform = 'translate3d(0, -50%, 0) scale(0.8)';
         pill.dataset.ready = 'false';
       }
     };
 
-    const renderFrame = (dx: number, edge: EdgeSide, canNavigate: boolean) => {
+    const renderFrame = (dx: number, prevTarget: SwipeRoute | null, nextTarget: SwipeRoute | null) => {
       const el = containerRef.current;
       const backdrop = backdropRef.current;
-      const pill = edge === 'left' ? leftIndicatorRef.current : rightIndicatorRef.current;
       if (!el) return;
 
-      const width = window.innerWidth || 375;
-      const triggerDist = Math.min(TRIGGER_DISTANCE_MAX_PX, width * 0.28);
+      const isSwipingRight = dx > 0; // Previous tab
+      const target = isSwipingRight ? prevTarget : nextTarget;
+      const canNavigate = Boolean(target);
+      const pill = isSwipingRight ? leftIndicatorRef.current : rightIndicatorRef.current;
+      const otherPill = isSwipingRight ? rightIndicatorRef.current : leftIndicatorRef.current;
+      const labelEl = isSwipingRight ? leftLabelRef.current : rightLabelRef.current;
+
+      const triggerDist = getTriggerDist();
       const absDx = Math.abs(dx);
       const progress = Math.min(1, absDx / triggerDist);
 
-      // Apply rubber-band resistance if there is no history in that direction
-      const visualDx = canNavigate ? dx : dx * 0.22;
+      // Rubber-band resistance when at boundary or no valid target
+      const visualDx = canNavigate ? dx * 0.55 : dx * 0.16;
 
       el.style.transition = 'none';
       el.style.willChange = 'transform';
       el.style.transform = `translate3d(${visualDx}px, 0, 0)`;
       el.style.boxShadow =
-        canNavigate && absDx > 4
-          ? edge === 'left'
-            ? '-10px 0 28px rgba(15, 23, 42, 0.14)'
-            : '10px 0 28px rgba(15, 23, 42, 0.14)'
+        canNavigate && absDx > 6
+          ? isSwipingRight
+            ? '-8px 0 24px rgba(15, 23, 42, 0.10)'
+            : '8px 0 24px rgba(15, 23, 42, 0.10)'
           : '';
 
       if (backdrop) {
         backdrop.style.transition = 'none';
-        backdrop.style.opacity = canNavigate ? String((1 - progress * 0.65) * 0.16) : '0';
+        backdrop.style.opacity = canNavigate ? String(progress * 0.08) : '0';
       }
 
-      if (pill) {
-        const pull = Math.min(44, absDx * 0.42);
-        const xOffset = edge === 'left' ? pull - 14 : -(pull - 14);
-        const scale = 0.8 + progress * 0.26;
+      if (otherPill) {
+        otherPill.style.opacity = '0';
+        otherPill.dataset.ready = 'false';
+      }
+
+      if (pill && canNavigate && target) {
+        if (labelEl) labelEl.textContent = target.label;
+        const pull = Math.min(28, absDx * 0.3);
+        const xOffset = isSwipingRight ? pull : -pull;
+        const scale = 0.86 + progress * 0.14;
         pill.style.transition = 'none';
-        pill.style.opacity = String(Math.min(1, progress * 1.35));
+        pill.style.opacity = String(Math.min(1, progress * 1.4));
         pill.style.transform = `translate3d(${xOffset}px, -50%, 0) scale(${scale})`;
-        pill.dataset.ready = canNavigate && progress >= 1 ? 'true' : 'false';
+        pill.dataset.ready = progress >= 1 ? 'true' : 'false';
+      } else if (pill) {
+        pill.style.opacity = '0';
+        pill.dataset.ready = 'false';
       }
     };
 
@@ -215,36 +297,31 @@ export function SwipeNavigation({ children }: { children: ReactNode }) {
 
       const touch = e.touches[0];
       const width = window.innerWidth || 375;
-      let edge: EdgeSide | null = null;
-      if (touch.clientX <= EDGE_ZONE_PX) {
-        edge = 'left';
-      } else if (touch.clientX >= width - EDGE_ZONE_PX) {
-        edge = 'right';
+      // Preserve native iOS/Android edge swipe gestures
+      if (touch.clientX < NATIVE_EDGE_GUARD_PX || touch.clientX > width - NATIVE_EDGE_GUARD_PX) {
+        return;
       }
 
-      if (!edge) return;
       if (shouldIgnoreTouchStart(e.target as HTMLElement | null)) return;
 
-      const idx = currentIdxRef.current;
-      const canBack = idx > 0 || window.history.length > 1;
-      const canForward = idx < maxIdxRef.current;
-      const canNavigate = edge === 'left' ? canBack : canForward;
+      const { prev, next } = getAdjacentRoutes(routeRef.current.pathname, routeRef.current.search);
+      if (!prev && !next) return;
 
       gestureRef.current = {
         active: true,
-        edge,
         lock: null,
         startX: touch.clientX,
         startY: touch.clientY,
         startTime: performance.now(),
         currentDx: 0,
-        canNavigate,
+        prevTarget: prev,
+        nextTarget: next,
       };
     };
 
     const onTouchMove = (e: TouchEvent) => {
       const g = gestureRef.current;
-      if (!g.active || !g.edge) return;
+      if (!g.active) return;
       if (e.touches.length !== 1) {
         g.active = false;
         resetVisuals(true);
@@ -258,8 +335,7 @@ export function SwipeNavigation({ children }: { children: ReactNode }) {
       if (g.lock === null) {
         if (Math.hypot(dx, dy) < LOCK_DISTANCE_PX) return;
 
-        const isMovingInward = (g.edge === 'left' && dx > 0) || (g.edge === 'right' && dx < 0);
-        if (isMovingInward && Math.abs(dx) > Math.abs(dy) * 1.35) {
+        if (Math.abs(dx) > Math.abs(dy) * DIRECTION_LOCK_RATIO) {
           g.lock = 'horizontal';
         } else {
           g.lock = 'vertical';
@@ -270,12 +346,11 @@ export function SwipeNavigation({ children }: { children: ReactNode }) {
 
       if (g.lock === 'horizontal') {
         if (e.cancelable) e.preventDefault();
-        const clampedDx = g.edge === 'left' ? Math.max(0, dx) : Math.min(0, dx);
-        g.currentDx = clampedDx;
+        g.currentDx = dx;
 
         if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
         rafRef.current = requestAnimationFrame(() => {
-          renderFrame(clampedDx, g.edge!, g.canNavigate);
+          renderFrame(dx, g.prevTarget, g.nextTarget);
         });
       }
     };
@@ -290,27 +365,28 @@ export function SwipeNavigation({ children }: { children: ReactNode }) {
         rafRef.current = null;
       }
 
-      if (cancelled || g.lock !== 'horizontal' || !g.edge) {
+      if (cancelled || g.lock !== 'horizontal') {
         resetVisuals(true);
         return;
       }
 
-      const width = window.innerWidth || 375;
-      const triggerDist = Math.min(TRIGGER_DISTANCE_MAX_PX, width * 0.28);
+      const direction: SwipeDirection = g.currentDx < 0 ? 'next' : 'prev';
+      const target = direction === 'next' ? g.nextTarget : g.prevTarget;
+
+      const triggerDist = getTriggerDist();
       const absDx = Math.abs(g.currentDx);
       const elapsed = Math.max(1, performance.now() - g.startTime);
       const velocity = absDx / elapsed;
 
       const shouldTrigger =
-        g.canNavigate &&
+        Boolean(target) &&
         (absDx >= triggerDist || (velocity >= TRIGGER_VELOCITY_PX_MS && absDx >= MIN_FLICK_DISTANCE_PX));
 
-      if (!shouldTrigger) {
+      if (!shouldTrigger || !target) {
         resetVisuals(true);
         return;
       }
 
-      const direction = g.edge === 'left' ? 'back' : 'forward';
       const el = containerRef.current;
       const backdrop = backdropRef.current;
       const leftPill = leftIndicatorRef.current;
@@ -322,28 +398,22 @@ export function SwipeNavigation({ children }: { children: ReactNode }) {
         pill.style.opacity = '0';
       }
       if (backdrop) {
-        backdrop.style.transition = 'opacity 180ms ease';
+        backdrop.style.transition = 'opacity 160ms ease';
         backdrop.style.opacity = '0';
       }
 
       if (el) {
-        const exitX = direction === 'back' ? '100%' : '-100%';
-        el.style.transition = 'transform 190ms cubic-bezier(0.22, 1, 0.36, 1)';
+        const exitX = direction === 'next' ? '-24%' : '24%';
+        el.style.transition = 'transform 160ms cubic-bezier(0.22, 1, 0.36, 1), opacity 150ms ease';
         el.style.transform = `translate3d(${exitX}, 0, 0)`;
+        el.style.opacity = '0.85';
       }
 
       pendingSwipeDirRef.current = direction;
       if (navTimeoutRef.current !== null) window.clearTimeout(navTimeoutRef.current);
       navTimeoutRef.current = window.setTimeout(() => {
-        navigate(direction === 'back' ? -1 : 1);
-        // Fallback reset in case history stack didn't actually change route
-        window.setTimeout(() => {
-          if (pendingSwipeDirRef.current === direction) {
-            pendingSwipeDirRef.current = null;
-            resetVisuals(true);
-          }
-        }, 120);
-      }, 170);
+        navigate(target.path);
+      }, 130);
     };
 
     const onTouchEnd = () => finishGesture(false);
@@ -366,7 +436,7 @@ export function SwipeNavigation({ children }: { children: ReactNode }) {
   }, [navigate]);
 
   return (
-    <div className="relative min-h-screen overflow-x-clip">
+    <div className="relative min-h-dvh overflow-x-clip">
       {/* Subtle iOS-style edge dim backdrop */}
       <div
         ref={backdropRef}
@@ -374,30 +444,32 @@ export function SwipeNavigation({ children }: { children: ReactNode }) {
         className="pointer-events-none fixed inset-0 z-40 bg-slate-900 opacity-0"
       />
 
-      {/* Left-edge Back Indicator Pill */}
+      {/* Previous Tab Indicator Pill (Swipe Right) */}
       <div
         ref={leftIndicatorRef}
         aria-hidden="true"
         data-ready="false"
-        className="lw-swipe-pill pointer-events-none fixed left-2 top-1/2 z-50 flex h-11 w-11 items-center justify-center rounded-full border border-slate-200/80 bg-white/95 text-slate-700 shadow-lg backdrop-blur-md opacity-0"
-        style={{ transform: 'translate3d(0, -50%, 0) scale(0.75)' }}
+        className="lw-swipe-pill pointer-events-none fixed left-3 top-1/2 z-50 flex items-center gap-1.5 rounded-full border border-slate-200/90 bg-white/95 px-3 py-2 text-xs font-bold text-slate-700 shadow-lg backdrop-blur-md opacity-0"
+        style={{ transform: 'translate3d(0, -50%, 0) scale(0.8)' }}
       >
-        <ChevronLeft className="h-5 w-5" />
+        <ChevronLeft className="h-4 w-4 shrink-0" />
+        <span ref={leftLabelRef} className="max-w-[96px] truncate" />
       </div>
 
-      {/* Right-edge Forward Indicator Pill */}
+      {/* Next Tab Indicator Pill (Swipe Left) */}
       <div
         ref={rightIndicatorRef}
         aria-hidden="true"
         data-ready="false"
-        className="lw-swipe-pill pointer-events-none fixed right-2 top-1/2 z-50 flex h-11 w-11 items-center justify-center rounded-full border border-slate-200/80 bg-white/95 text-slate-700 shadow-lg backdrop-blur-md opacity-0"
-        style={{ transform: 'translate3d(0, -50%, 0) scale(0.75)' }}
+        className="lw-swipe-pill pointer-events-none fixed right-3 top-1/2 z-50 flex items-center gap-1.5 rounded-full border border-slate-200/90 bg-white/95 px-3 py-2 text-xs font-bold text-slate-700 shadow-lg backdrop-blur-md opacity-0"
+        style={{ transform: 'translate3d(0, -50%, 0) scale(0.8)' }}
       >
-        <ChevronRight className="h-5 w-5" />
+        <span ref={rightLabelRef} className="max-w-[96px] truncate" />
+        <ChevronRight className="h-4 w-4 shrink-0" />
       </div>
 
       {/* Animated Page Container */}
-      <div ref={containerRef} className="min-h-screen">
+      <div ref={containerRef} className="min-h-dvh">
         {children}
       </div>
     </div>

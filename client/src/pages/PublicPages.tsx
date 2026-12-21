@@ -9,8 +9,8 @@ import { QuotationDocumentView } from '../components/QuotationDocumentView';
 export function StaticInfoPage({ title, subtitle, body }: { title: string; subtitle: string; body: string[] }) {
   const siteConfig = useSiteConfig();
   return (
-    <div className="min-h-screen bg-slate-50">
-      <header className="bg-white border-b border-slate-200">
+    <div className="min-h-dvh bg-slate-50">
+      <header className="bg-white border-b border-slate-200 safe-top">
         <div className="max-w-5xl mx-auto px-4 h-16 flex items-center justify-between">
           <Link to="/" className="flex items-center gap-2 font-bold text-xl text-blue-700">
             <BrandLogo config={siteConfig} size="sm" />
@@ -45,8 +45,8 @@ export function PricingPage() {
     { name: 'Enterprise', price: '₹1,499', period: '/month', features: ['Unlimited Contacts & Leads', 'Custom Quotation Branding', 'Full Analytics & Excel Exports', 'Priority Support & Admin Controls'] },
   ];
   return (
-    <div className="min-h-screen bg-slate-50">
-      <header className="bg-white border-b border-slate-200">
+    <div className="min-h-dvh bg-slate-50">
+      <header className="bg-white border-b border-slate-200 safe-top">
         <div className="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between">
           <Link to="/" className="flex items-center gap-2 font-bold text-xl text-blue-700">
             <BrandLogo config={siteConfig} size="sm" />
@@ -110,7 +110,7 @@ export function PublicQrProfilePage() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
+    <div className="min-h-dvh bg-slate-50 flex items-center justify-center p-4">
       <div className="w-full max-w-md card p-7 space-y-5">
         <div className="flex items-center justify-between">
           <span className="text-xs font-bold uppercase text-blue-700">LinkWell Digital Card</span>
@@ -203,8 +203,8 @@ export function PublicQuotationPage() {
     }
   };
 
-  if (error) return <div className="min-h-screen flex items-center justify-center p-4 text-red-600">{error}</div>;
-  if (!data) return <div className="min-h-screen flex items-center justify-center p-4 text-slate-500">Loading quotation...</div>;
+  if (error) return <div className="min-h-dvh flex items-center justify-center p-4 text-red-600">{error}</div>;
+  if (!data) return <div className="min-h-dvh flex items-center justify-center p-4 text-slate-500">Loading quotation...</div>;
 
   const { quotation: q, items, business } = data;
 
@@ -220,7 +220,7 @@ export function PublicQuotationPage() {
       .join('\n');
 
   return (
-    <div className="min-h-screen bg-slate-50 py-6 px-3 sm:px-4">
+    <div className="min-h-dvh bg-slate-50 py-6 px-3 sm:px-4">
       <div className="max-w-3xl mx-auto space-y-5">
         <QuotationDocumentView
           quotationNumber={q.quotation_number}

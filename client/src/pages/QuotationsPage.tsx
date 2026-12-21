@@ -502,8 +502,8 @@ export function QuotationsPage() {
 
       {/* Create Quotation Modal */}
       {showBuilder && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-2 sm:p-4 overflow-y-auto">
-          <div className="w-full max-w-4xl bg-white rounded-2xl p-4 sm:p-6 max-h-[94vh] overflow-y-auto space-y-4">
+        <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-start sm:items-center justify-center p-2 sm:p-4 overflow-y-auto">
+          <div className="w-full max-w-4xl bg-white rounded-2xl my-auto p-4 sm:p-6 max-h-[94dvh] overflow-y-auto space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100">
               <div>
                 <h2 className="font-bold text-base sm:text-lg text-slate-900">Create Quotation</h2>
@@ -899,8 +899,8 @@ export function QuotationsPage() {
 
       {/* Saved Quotation Preview Modal */}
       {previewQuoteId && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-2 sm:p-4 overflow-y-auto">
-          <div className="w-full max-w-4xl bg-slate-50 rounded-2xl p-3 sm:p-6 max-h-[94vh] overflow-y-auto space-y-4">
+        <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-start sm:items-center justify-center p-2 sm:p-4 overflow-y-auto">
+          <div className="w-full max-w-4xl bg-slate-50 rounded-2xl my-auto p-3 sm:p-6 max-h-[94dvh] overflow-y-auto space-y-4">
             <div className="flex items-center justify-between">
               <h3 className="font-bold text-base text-slate-900">Quotation Preview</h3>
               <div className="flex items-center gap-2">

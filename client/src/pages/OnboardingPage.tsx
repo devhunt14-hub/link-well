@@ -50,8 +50,8 @@ export function OnboardingPage() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
-      <div className="w-full max-w-xl card p-6 sm:p-8 space-y-6">
+    <div className="min-h-dvh bg-slate-50 flex items-start sm:items-center justify-center p-4 overflow-y-auto">
+      <div className="w-full max-w-xl card my-auto p-5 sm:p-8 space-y-6">
         <div className="flex items-center justify-between">
           <div>
             <p className="text-xs font-bold uppercase text-blue-700">Step {step} of 3</p>

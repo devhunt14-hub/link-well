@@ -384,7 +384,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
   };
 
   return (
-    <div className="min-h-screen flex bg-slate-50 text-slate-900">
+    <div className="min-h-dvh flex bg-slate-50 text-slate-900 overflow-x-clip">
       {/* Desktop Sidebar */}
       <aside className="hidden lg:flex lg:flex-col lg:w-60 lg:fixed lg:inset-y-0 bg-white border-r border-slate-200 z-30">
         <div className="h-14 px-5 flex items-center gap-2.5 border-b border-slate-100">
@@ -454,9 +454,9 @@ export function AppLayout({ children }: { children: ReactNode }) {
       </aside>
 
       {/* Main Content Wrapper */}
-      <div className="flex-1 lg:pl-60 flex flex-col min-w-0 pb-20 lg:pb-6">
+      <div className="flex-1 lg:pl-60 flex flex-col min-w-0 pb-[calc(4.75rem+env(safe-area-inset-bottom))] lg:pb-6">
         {/* Top Bar */}
-        <header className="sticky top-0 z-20 h-14 bg-white/95 backdrop-blur border-b border-slate-200 px-3 sm:px-4 lg:px-7 flex items-center justify-between gap-2">
+        <header className="sticky top-0 z-20 safe-top min-h-14 bg-white/95 backdrop-blur border-b border-slate-200 px-3 sm:px-4 lg:px-7 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 lg:hidden">
             <Link to="/dashboard" className="flex items-center gap-2">
               <BrandLogo config={siteConfig} size="sm" />
@@ -477,7 +477,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
 
             <Link
               to="/qr-scanner"
-              className="p-2 rounded-xl bg-slate-100 hover:bg-blue-50 text-slate-700 hover:text-blue-700 transition"
+              className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl bg-slate-100 hover:bg-blue-50 text-slate-700 hover:text-blue-700 transition"
               title="Scan QR"
             >
               <ScanLine className="h-5 w-5" />
@@ -488,7 +488,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
               <button
                 type="button"
                 onClick={() => { setReqOpen(!reqOpen); setNotifOpen(false); }}
-                className="relative p-2 rounded-xl bg-slate-100 hover:bg-blue-50 text-slate-700 hover:text-blue-700 transition cursor-pointer"
+                className="relative min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl bg-slate-100 hover:bg-blue-50 text-slate-700 hover:text-blue-700 transition cursor-pointer"
                 title="Connection Requests"
               >
                 <UserPlus className="h-5 w-5" />
@@ -554,7 +554,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
               <button
                 type="button"
                 onClick={() => { setNotifOpen(!notifOpen); setReqOpen(false); }}
-                className="relative p-2 rounded-xl bg-slate-100 hover:bg-blue-50 text-slate-700 hover:text-blue-700 transition cursor-pointer"
+                className="relative min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl bg-slate-100 hover:bg-blue-50 text-slate-700 hover:text-blue-700 transition cursor-pointer"
                 title="Notifications"
               >
                 <Bell className="h-5 w-5" />
@@ -626,7 +626,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
             <button
               type="button"
               onClick={() => setMoreOpen(true)}
-              className="lg:hidden p-2 rounded-xl bg-slate-100 hover:bg-blue-50 text-slate-700 hover:text-blue-700 transition cursor-pointer"
+              className="lg:hidden min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl bg-slate-100 hover:bg-blue-50 text-slate-700 hover:text-blue-700 transition cursor-pointer"
               title="More Modules"
             >
               <Menu className="h-5 w-5" />
@@ -676,7 +676,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
       </div>
 
       {/* Mobile 5-Item Bottom Navigation: Home, Connection, Add, Message, Profile */}
-      <nav className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t border-slate-200 h-16 px-1 grid grid-cols-5 items-center">
+      <nav className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur border-t border-slate-200 min-h-16 safe-bottom px-1 grid grid-cols-5 items-center">
         <NavLink
           to="/dashboard"
           className={({ isActive }) =>
@@ -766,7 +766,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
       {/* 3-Option Rounded Arc Add Menu (Left, Middle, Right above + button) */}
       {addMenuOpen && (
         <div
-          className="fixed inset-0 z-50 bg-slate-900/35 backdrop-blur-[1px] flex items-end lg:items-center justify-center pb-24 lg:pb-0"
+          className="fixed inset-0 z-50 bg-slate-900/35 backdrop-blur-[1px] flex items-end lg:items-center justify-center pb-[calc(5.5rem+env(safe-area-inset-bottom))] lg:pb-0"
           onClick={() => setAddMenuOpen(false)}
         >
           <div
@@ -832,8 +832,8 @@ export function AppLayout({ children }: { children: ReactNode }) {
 
       {/* ON-PAGE QUICK ADD CONTACT MODAL */}
       {quickModal === 'contact' && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4 overflow-y-auto">
-          <div className="card w-full max-w-md p-5 space-y-3.5 animate-fade-up">
+        <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto">
+          <div className="card w-full max-w-md my-auto p-4 sm:p-5 max-h-[90dvh] overflow-y-auto space-y-3.5 animate-fade-up">
             <div className="flex items-center justify-between pb-2 border-b border-slate-100">
               <h3 className="font-bold text-base text-slate-900">Add Contact</h3>
               <div className="flex items-center gap-2">
@@ -896,8 +896,8 @@ export function AppLayout({ children }: { children: ReactNode }) {
 
       {/* ON-PAGE QUICK QR SCANNER MODAL */}
       {quickModal === 'qr' && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4 overflow-y-auto">
-          <div className="card w-full max-w-md p-5 space-y-3.5 animate-fade-up">
+        <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto">
+          <div className="card w-full max-w-md my-auto p-4 sm:p-5 max-h-[90dvh] overflow-y-auto space-y-3.5 animate-fade-up">
             <div className="flex items-center justify-between pb-2 border-b border-slate-100">
               <h3 className="font-bold text-base text-slate-900">Scan QR</h3>
               <button type="button" onClick={() => setQuickModal(null)} className="p-1.5 rounded-xl bg-slate-100 cursor-pointer">
@@ -980,8 +980,8 @@ export function AppLayout({ children }: { children: ReactNode }) {
 
       {/* ON-PAGE QUICK QUOTATION MODAL */}
       {quickModal === 'quotation' && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4 overflow-y-auto">
-          <div className="card w-full max-w-md p-5 space-y-3.5 animate-fade-up">
+        <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto">
+          <div className="card w-full max-w-md my-auto p-4 sm:p-5 max-h-[90dvh] overflow-y-auto space-y-3.5 animate-fade-up">
             <div className="flex items-center justify-between pb-2 border-b border-slate-100">
               <h3 className="font-bold text-base text-slate-900">Quick Quotation</h3>
               <button type="button" onClick={() => setQuickModal(null)} className="p-1.5 rounded-xl bg-slate-100 cursor-pointer">
@@ -1007,19 +1007,22 @@ export function AppLayout({ children }: { children: ReactNode }) {
 
       {/* More Modules Drawer (opened from Header) */}
       {moreOpen && (
-        <div className="lg:hidden fixed inset-0 z-50 bg-slate-900/50 flex items-end">
-          <div className="w-full bg-white rounded-t-3xl p-5 max-h-[85vh] overflow-y-auto">
+        <div className="lg:hidden fixed inset-0 z-50 bg-slate-900/50 flex items-end" onClick={() => setMoreOpen(false)}>
+          <div
+            className="w-full bg-white rounded-t-3xl p-4 sm:p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] max-h-[85dvh] overflow-y-auto"
+            onClick={(e) => e.stopPropagation()}
+          >
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <h3 className="font-bold text-base text-slate-900">All Modules</h3>
               <button
                 type="button"
                 onClick={() => setMoreOpen(false)}
-                className="p-2 rounded-xl bg-slate-100 text-slate-600"
+                className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl bg-slate-100 text-slate-600 cursor-pointer"
               >
                 <X className="h-5 w-5" />
               </button>
             </div>
-            <div className="grid grid-cols-3 gap-3 py-4">
+            <div className="grid grid-cols-3 gap-2 sm:gap-3 py-4">
               {SIDEBAR_ITEMS.map((item) => {
                 const Icon = item.icon;
                 return (

@@ -176,47 +176,98 @@ export function LeadsPage() {
           })}
         </div>
       ) : (
-        <div className="card overflow-x-auto">
-          <table className="w-full text-sm text-left">
-            <thead className="bg-slate-50 text-xs uppercase text-slate-500">
-              <tr>
-                <th className="p-3.5">Lead</th>
-                <th className="p-3.5">Service</th>
-                <th className="p-3.5">Value</th>
-                <th className="p-3.5">Stage</th>
-                <th className="p-3.5 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {(showAllLeads ? leads : leads.slice(0, 3)).map((l) => (
-                <tr key={l.id}>
-                  <td className="p-3.5">
-                    <p className="font-semibold text-slate-900">{l.lead_name}</p>
-                    <p className="text-xs text-slate-500">{l.business_name}</p>
-                  </td>
-                  <td className="p-3.5 text-xs">{l.required_service || '—'}</td>
-                  <td className="p-3.5 font-semibold">₹{Number(l.estimated_value || 0).toLocaleString()}</td>
-                  <td className="p-3.5">
-                    <select
-                      value={l.status}
-                      onChange={(e) => stageMut.mutate({ id: l.id, status: e.target.value })}
-                      className="text-xs rounded-lg border border-slate-200 px-2 py-1"
+        <div className="space-y-3">
+          {/* Mobile Card Layout */}
+          <div className="md:hidden space-y-2.5">
+            {(showAllLeads ? leads : leads.slice(0, 3)).map((l) => (
+              <div key={l.id} className="card p-4 space-y-3">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="font-semibold text-sm text-slate-900 truncate">{l.lead_name}</p>
+                    {l.business_name && <p className="text-xs text-slate-500 truncate">{l.business_name}</p>}
+                  </div>
+                  <p className="font-bold text-sm text-slate-900 tabular-nums shrink-0">
+                    ₹{Number(l.estimated_value || 0).toLocaleString()}
+                  </p>
+                </div>
+                {l.required_service && (
+                  <p className="text-xs text-blue-700 font-medium">{l.required_service}</p>
+                )}
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-100">
+                  <select
+                    value={l.status}
+                    onChange={(e) => stageMut.mutate({ id: l.id, status: e.target.value })}
+                    className="text-xs rounded-lg border border-slate-200 px-2.5 py-1.5 bg-slate-50 font-medium flex-1 min-w-[130px]"
+                  >
+                    {STAGES.map((s) => (
+                      <option key={s.key} value={s.key}>{s.label}</option>
+                    ))}
+                  </select>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => navigate(`/quotations?leadId=${l.id}`)}
+                      className="px-3 py-1.5 rounded-lg bg-blue-50 text-blue-700 text-xs font-semibold cursor-pointer"
                     >
-                      {STAGES.map((s) => (
-                        <option key={s.key} value={s.key}>{s.label}</option>
-                      ))}
-                    </select>
-                  </td>
-                  <td className="p-3.5 text-right">
-                    <button type="button" onClick={() => navigate(`/quotations?leadId=${l.id}`)} className="text-xs text-blue-700 font-semibold hover:underline mr-3">Quote</button>
-                    <button type="button" onClick={() => setConfirmDeleteLead({ id: l.id, lead_name: l.lead_name })} className="text-xs text-red-600 hover:underline cursor-pointer">Delete</button>
-                  </td>
+                      Quote
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDeleteLead({ id: l.id, lead_name: l.lead_name })}
+                      className="px-3 py-1.5 rounded-lg bg-red-50 text-red-600 text-xs font-semibold cursor-pointer"
+                    >
+                      Delete
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* Desktop / Tablet Table Layout */}
+          <div className="hidden md:block card overflow-x-auto">
+            <table className="w-full text-sm text-left">
+              <thead className="bg-slate-50 text-xs uppercase text-slate-500">
+                <tr>
+                  <th className="p-3.5">Lead</th>
+                  <th className="p-3.5">Service</th>
+                  <th className="p-3.5">Value</th>
+                  <th className="p-3.5">Stage</th>
+                  <th className="p-3.5 text-right">Actions</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {(showAllLeads ? leads : leads.slice(0, 3)).map((l) => (
+                  <tr key={l.id}>
+                    <td className="p-3.5">
+                      <p className="font-semibold text-slate-900">{l.lead_name}</p>
+                      <p className="text-xs text-slate-500">{l.business_name}</p>
+                    </td>
+                    <td className="p-3.5 text-xs">{l.required_service || '—'}</td>
+                    <td className="p-3.5 font-semibold tabular-nums">₹{Number(l.estimated_value || 0).toLocaleString()}</td>
+                    <td className="p-3.5">
+                      <select
+                        value={l.status}
+                        onChange={(e) => stageMut.mutate({ id: l.id, status: e.target.value })}
+                        className="text-xs rounded-lg border border-slate-200 px-2 py-1"
+                      >
+                        {STAGES.map((s) => (
+                          <option key={s.key} value={s.key}>{s.label}</option>
+                        ))}
+                      </select>
+                    </td>
+                    <td className="p-3.5 text-right whitespace-nowrap">
+                      <button type="button" onClick={() => navigate(`/quotations?leadId=${l.id}`)} className="text-xs text-blue-700 font-semibold hover:underline mr-3">Quote</button>
+                      <button type="button" onClick={() => setConfirmDeleteLead({ id: l.id, lead_name: l.lead_name })} className="text-xs text-red-600 hover:underline cursor-pointer">Delete</button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
           {leads.length > 3 && (
-            <div className="p-3 border-t border-slate-100 text-center">
+            <div className="p-2 text-center">
               <button
                 type="button"
                 onClick={() => setShowAllLeads((v) => !v)}

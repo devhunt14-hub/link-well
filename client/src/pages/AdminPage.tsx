@@ -746,8 +746,8 @@ export function AdminPage() {
 
       {/* USER CRUD MODAL */}
       {userModal && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
-          <div className="w-full max-w-lg bg-white rounded-2xl p-6 space-y-4">
+        <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto">
+          <div className="w-full max-w-lg bg-white rounded-2xl my-auto p-4 sm:p-6 max-h-[90dvh] overflow-y-auto space-y-4">
             <div className="flex items-center justify-between pb-2 border-b border-slate-100">
               <h2 className="font-bold text-lg">{userModal.id ? 'Edit User' : 'Create User'}</h2>
               <button type="button" onClick={() => setUserModal(null)} className="p-1.5 rounded-lg bg-slate-100"><X className="h-4 w-4" /></button>
@@ -804,8 +804,8 @@ export function AdminPage() {
 
       {/* PLAN CRUD MODAL */}
       {planModal && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
-          <div className="w-full max-w-md bg-white rounded-2xl p-6 space-y-4">
+        <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto">
+          <div className="w-full max-w-md bg-white rounded-2xl my-auto p-4 sm:p-6 max-h-[90dvh] overflow-y-auto space-y-4">
             <div className="flex items-center justify-between pb-2 border-b border-slate-100">
               <h2 className="font-bold text-lg">{planModal.id ? 'Edit Plan' : 'Add Plan'}</h2>
               <button type="button" onClick={() => setPlanModal(null)} className="p-1.5 rounded-lg bg-slate-100"><X className="h-4 w-4" /></button>
@@ -850,8 +850,8 @@ export function AdminPage() {
 
       {/* GENERIC WEBSITE RECORD CRUD MODAL */}
       {recordModal && activeConfig && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4 overflow-y-auto">
-          <div className="w-full max-w-lg bg-white rounded-2xl p-6 max-h-[90vh] overflow-y-auto space-y-4">
+        <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto">
+          <div className="w-full max-w-lg bg-white rounded-2xl my-auto p-4 sm:p-6 max-h-[90dvh] overflow-y-auto space-y-4">
             <div className="flex items-center justify-between pb-2 border-b border-slate-100">
               <h2 className="font-bold text-lg">{recordModal.id ? `Edit ${activeConfig.label}` : `Create ${activeConfig.label}`}</h2>
               <button type="button" onClick={() => setRecordModal(null)} className="p-1.5 rounded-lg bg-slate-100"><X className="h-4 w-4" /></button>

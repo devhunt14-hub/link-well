@@ -2043,7 +2043,7 @@ export function NetworkPage({ forcedTab }: { forcedTab?: NetworkTab } = {}) {
       {/* FOLLOWERS / FOLLOWING LIST MODAL */}
       {followsModal && (
         <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-end sm:items-center justify-center sm:p-4">
-          <div className="bg-white w-full sm:max-w-md h-[78vh] sm:h-[560px] sm:rounded-3xl rounded-t-3xl flex flex-col overflow-hidden shadow-2xl border border-slate-200 animate-fade-up">
+          <div className="bg-white w-full sm:max-w-md h-[78dvh] sm:h-[560px] sm:rounded-3xl rounded-t-3xl flex flex-col overflow-hidden shadow-2xl border border-slate-200 animate-fade-up safe-bottom">
             <div className="px-4 py-3 border-b border-slate-200 flex items-center justify-between">
               <span className="font-bold text-sm text-slate-900">@{followsModal.title}</span>
               <button
@@ -2173,8 +2173,8 @@ export function NetworkPage({ forcedTab }: { forcedTab?: NetworkTab } = {}) {
 
       {/* ON-PAGE EDIT PROFILE MODAL (with instant photo preview before save) */}
       {editProfileOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4 overflow-y-auto">
-          <div className="card w-full max-w-lg p-5 sm:p-6 space-y-4 max-h-[90vh] overflow-y-auto animate-fade-up">
+        <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto">
+          <div className="card w-full max-w-lg my-auto p-4 sm:p-6 space-y-4 max-h-[90dvh] overflow-y-auto animate-fade-up">
             <div className="flex items-center justify-between pb-2 border-b border-slate-100">
               <h3 className="font-bold text-base text-slate-900">Edit Profile</h3>
               <button type="button" onClick={() => setEditProfileOpen(false)} className="p-1.5 rounded-xl bg-slate-100 cursor-pointer">
@@ -2276,8 +2276,8 @@ export function NetworkPage({ forcedTab }: { forcedTab?: NetworkTab } = {}) {
 
       {/* ON-PAGE VIEW FULL USER & BUSINESS DETAILS MODAL */}
       {fullDetailsOpen && myProfileData?.profile && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4 overflow-y-auto">
-          <div className="card w-full max-w-md p-6 space-y-4 max-h-[90vh] overflow-y-auto animate-fade-up relative">
+        <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto">
+          <div className="card w-full max-w-md my-auto p-4 sm:p-6 space-y-4 max-h-[90dvh] overflow-y-auto animate-fade-up relative">
             <button type="button" onClick={() => setFullDetailsOpen(false)} className="absolute right-4 top-4 p-1.5 rounded-xl bg-slate-100 cursor-pointer">
               <X className="h-4 w-4" />
             </button>
@@ -2438,7 +2438,7 @@ export function NetworkPage({ forcedTab }: { forcedTab?: NetworkTab } = {}) {
         const presenceLabel = formatLastSeen(isPeerOnline, peerLastSeen);
         return (
         <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-end sm:items-center justify-center sm:p-4">
-          <div className="bg-white w-full sm:max-w-lg h-[85vh] sm:h-[620px] sm:rounded-3xl rounded-t-3xl flex flex-col overflow-hidden shadow-2xl border border-slate-200">
+          <div className="bg-white w-full sm:max-w-lg h-[85dvh] sm:h-[620px] sm:rounded-3xl rounded-t-3xl flex flex-col overflow-hidden shadow-2xl border border-slate-200 safe-bottom">
             <div className="px-4 py-3 border-b border-slate-200 flex items-center justify-between bg-white">
               <div className="flex items-center gap-3 min-w-0">
                 <Avatar name={activeChat.full_name} url={activeChat.avatar_url} ring online={isPeerOnline} />
@@ -2750,7 +2750,7 @@ export function NetworkPage({ forcedTab }: { forcedTab?: NetworkTab } = {}) {
           <img
             src={viewerPhotoUrl}
             alt="Full preview"
-            className="max-h-[80vh] max-w-full rounded-2xl object-contain shadow-2xl"
+            className="max-h-[80dvh] max-w-full rounded-2xl object-contain shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           />
         </div>

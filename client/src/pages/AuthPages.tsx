@@ -110,7 +110,7 @@ function ShowcaseCollage({ compact = false }: { compact?: boolean }) {
 function AuthSplitShell({ children }: { children: ReactNode }) {
   const siteConfig = useSiteConfig();
   return (
-    <div className="min-h-screen bg-white lg:grid lg:grid-cols-2">
+    <div className="min-h-dvh bg-white lg:grid lg:grid-cols-2">
       {/* Left Desktop Showcase Panel (50/50 split in Red-Blue-White) */}
       <div className="hidden lg:flex flex-col justify-between p-10 xl:p-14 bg-slate-50 border-r border-slate-200 relative overflow-hidden">
         <div className="pointer-events-none absolute -top-24 -left-24 h-80 w-80 rounded-full bg-red-500/10 blur-3xl animate-float-slow" />
