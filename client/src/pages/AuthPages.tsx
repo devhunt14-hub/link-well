@@ -372,7 +372,7 @@ export function RegisterPage() {
           <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Full Name</label>
           <div className="relative">
             <User className="h-4 w-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <input required value={form.fullName} onChange={(e) => setForm({ ...form, fullName: e.target.value })} className="input-field pl-10 rounded-2xl bg-slate-50 focus:bg-white" placeholder="Rajesh Kumar" />
+            <input required value={form.fullName} onChange={(e) => setForm({ ...form, fullName: e.target.value })} className="input-field pl-10 rounded-2xl bg-slate-50 focus:bg-white" placeholder="Enter your name" />
           </div>
         </div>
 
@@ -380,7 +380,7 @@ export function RegisterPage() {
           <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Email Address</label>
           <div className="relative">
             <Mail className="h-4 w-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <input type="email" required value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} className="input-field pl-10 rounded-2xl bg-slate-50 focus:bg-white" placeholder="you@business.com" />
+            <input type="email" required value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} className="input-field pl-10 rounded-2xl bg-slate-50 focus:bg-white" placeholder="Enter your email" />
           </div>
         </div>
 
@@ -399,7 +399,7 @@ export function RegisterPage() {
             </select>
             <div className="relative flex-1">
               <Phone className="h-4 w-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <input required value={form.mobile} onChange={(e) => setForm({ ...form, mobile: e.target.value })} className="input-field pl-10 rounded-2xl bg-slate-50 focus:bg-white" placeholder="98765 43210" />
+              <input required value={form.mobile} onChange={(e) => setForm({ ...form, mobile: e.target.value })} className="input-field pl-10 rounded-2xl bg-slate-50 focus:bg-white" placeholder="Enter your phone number" />
             </div>
           </div>
         </div>
@@ -408,7 +408,7 @@ export function RegisterPage() {
           <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Password</label>
           <div className="relative">
             <Lock className="h-4 w-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <input type={showPass ? 'text' : 'password'} required minLength={8} value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} className="input-field pl-10 pr-10 rounded-2xl bg-slate-50 focus:bg-white" placeholder="Min 8 characters" />
+            <input type={showPass ? 'text' : 'password'} required minLength={8} value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} className="input-field pl-10 pr-10 rounded-2xl bg-slate-50 focus:bg-white" placeholder="Enter your password (min 8 characters)" />
             <button
               type="button"
               onClick={() => setShowPass(!showPass)}
@@ -424,7 +424,7 @@ export function RegisterPage() {
           <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Confirm Password</label>
           <div className="relative">
             <Lock className="h-4 w-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <input type={showConfirmPass ? 'text' : 'password'} required value={form.confirmPassword} onChange={(e) => setForm({ ...form, confirmPassword: e.target.value })} className="input-field pl-10 pr-10 rounded-2xl bg-slate-50 focus:bg-white" placeholder="Re-enter password" />
+            <input type={showConfirmPass ? 'text' : 'password'} required value={form.confirmPassword} onChange={(e) => setForm({ ...form, confirmPassword: e.target.value })} className="input-field pl-10 pr-10 rounded-2xl bg-slate-50 focus:bg-white" placeholder="Confirm your password" />
             <button
               type="button"
               onClick={() => setShowConfirmPass(!showConfirmPass)}

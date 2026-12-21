@@ -42,6 +42,7 @@ import { useAuthStore } from '../store/authStore';
 import { fileToCompressedDataUrl } from '../lib/pushNotifications';
 import { startInAppCall } from '../components/CallOverlay';
 import { ProfilePhotoCropModal } from '../components/ProfilePhotoCropModal';
+import { shareApplication } from '../lib/share';
 
 type NetworkTab = 'search' | 'messages' | 'profile' | 'invites';
 
@@ -1432,6 +1433,19 @@ export function NetworkPage({ forcedTab }: { forcedTab?: NetworkTab } = {}) {
                         className="flex-1 py-2 px-3 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition"
                       >
                         <Share2 className="h-3.5 w-3.5" /> Share profile
+                      </button>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const res = await shareApplication();
+                          setInlineToast(res === 'copied' ? 'App invite link copied!' : 'Thanks for sharing LinkWell!');
+                          window.setTimeout(() => setInlineToast(''), 3000);
+                        }}
+                        title="Share App"
+                        aria-label="Share App"
+                        className="py-2 px-3 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition shrink-0"
+                      >
+                        <Share2 className="h-3.5 w-3.5" /> Share App
                       </button>
                     </div>
                   </div>

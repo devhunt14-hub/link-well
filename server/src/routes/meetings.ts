@@ -25,7 +25,7 @@ const meetingSchema = z.object({
   status: z.enum(['upcoming', 'confirmed', 'completed', 'cancelled', 'missed']).default('upcoming'),
   timezone: z.string().default('Asia/Kolkata'),
   scheduled_at: z.string().optional(),
-  reminder_minutes: z.array(z.number().int().min(0).max(43200)).default([60, 15]),
+  reminder_minutes: z.array(z.number().int().min(0).max(43200)).default([]),
 });
 
 function computeScheduledIso(dateStr: string, timeStr: string, clientIso?: string): string {
@@ -181,6 +181,7 @@ router.put('/:id', requireAuth, async (req: Request, res: Response) => {
     `UPDATE meetings SET
       contact_name = COALESCE(?, contact_name),
       business_name = COALESCE(?, business_name),
+      contact_phone = COALESCE(?, contact_phone),
       purpose = COALESCE(?, purpose),
       meeting_type = COALESCE(?, meeting_type),
       meeting_date = ?,
@@ -195,6 +196,7 @@ router.put('/:id', requireAuth, async (req: Request, res: Response) => {
     [
       d.contact_name ?? null,
       d.business_name ?? null,
+      d.contact_phone ?? null,
       d.purpose ?? null,
       d.meeting_type ?? null,
       nextDate,
@@ -219,12 +221,12 @@ router.put('/:id', requireAuth, async (req: Request, res: Response) => {
       `UPDATE alarm_events SET status = 'dismissed', resolved_at = datetime('now') WHERE meeting_id = ? AND status = 'ringing'`,
       [String(req.params.id)]
     );
-  } else if (d.meeting_date || d.meeting_time || d.reminder_minutes) {
+  } else if (d.meeting_date || d.meeting_time || d.reminder_minutes !== undefined) {
     await execute(
       `UPDATE meeting_reminders SET status = 'cancelled' WHERE meeting_id = ? AND status IN ('scheduled', 'snoozed')`,
       [String(req.params.id)]
     );
-    const intervals = d.reminder_minutes && d.reminder_minutes.length > 0 ? d.reminder_minutes : [60, 15];
+    const intervals = d.reminder_minutes && d.reminder_minutes.length > 0 ? d.reminder_minutes : [];
     const meetingMs = new Date(scheduledAt).getTime();
     for (const mins of intervals) {
       const triggerAt = new Date(meetingMs - mins * 60 * 1000).toISOString();
@@ -237,8 +239,12 @@ router.put('/:id', requireAuth, async (req: Request, res: Response) => {
   }
 
   const updated = await queryOne(`SELECT * FROM meetings WHERE id = ?`, [String(req.params.id)]);
-  emitToUser(userId, 'meetings:changed', { action: 'updated', meeting: updated });
-  res.json({ meeting: updated });
+  const updatedReminders = await queryAll(
+    `SELECT id, meeting_id, minutes_before, label, trigger_at, status FROM meeting_reminders WHERE meeting_id = ?`,
+    [String(req.params.id)]
+  );
+  emitToUser(userId, 'meetings:changed', { action: 'updated', meeting: { ...updated, reminders: updatedReminders } });
+  res.json({ meeting: { ...updated, reminders: updatedReminders } });
 });
 
 router.delete('/:id', requireAuth, async (req: Request, res: Response) => {

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { CheckCircle2, ScanLine, Upload, X } from 'lucide-react';
-import { runHighAccuracyOcr } from '../lib/ocrParser';
+import { runHighAccuracyOcr, warmUpOcrWorker } from '../lib/ocrParser';
 
 export interface OcrCardData {
   full_name?: string;
@@ -32,6 +32,7 @@ export function CameraOcrModal({
 
   useEffect(() => {
     if (!open) return;
+    warmUpOcrWorker();
     let cancelled = false;
     let intervalId: number | null = null;
     doneRef.current = false;
@@ -120,8 +121,8 @@ export function CameraOcrModal({
         setStatus('scanning');
         intervalId = window.setInterval(() => {
           void runLiveScan();
-        }, 1600);
-        window.setTimeout(() => void runLiveScan(), 900);
+        }, 900);
+        window.setTimeout(() => void runLiveScan(), 450);
       } catch {
         if (!cancelled) {
           setCamError('Camera access denied or unavailable. You can upload a visiting card photo from gallery.');

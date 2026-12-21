@@ -1,6 +1,6 @@
 import { FormEvent, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CheckCircle2, Plus, Trash2, X } from 'lucide-react';
+import { CalendarPlus, CheckCircle2, Plus, Trash2, X } from 'lucide-react';
 import { api } from '../lib/api';
 import { ConfirmDeleteModal } from '../components/ConfirmDeleteModal';
 import { getCurrentTimeStr, getTodayDateStr } from '../lib/countryCodes';
@@ -10,6 +10,7 @@ export function FollowupsPage() {
   const [tab, setTab] = useState<'today' | 'upcoming' | 'overdue' | 'completed' | 'cancelled'>('today');
   const [showModal, setShowModal] = useState(false);
   const [confirmDeleteFollowup, setConfirmDeleteFollowup] = useState<{ id: string; name: string } | null>(null);
+  const [convertNotice, setConvertNotice] = useState('');
   const [form, setForm] = useState({
     contact_name: '',
     purpose: '',
@@ -39,6 +40,38 @@ export function FollowupsPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['followups'] });
       queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+    },
+  });
+
+  const convertToMeetingMut = useMutation({
+    mutationFn: async (f: any) => {
+      const fDate = f.followup_date || getTodayDateStr();
+      const fTime = (f.followup_time || '10:00').slice(0, 5);
+      const cleanTime = fTime.length === 5 ? `${fTime}:00` : fTime;
+      const scheduled_at = new Date(`${fDate}T${cleanTime}`).toISOString();
+      await api('/meetings', {
+        method: 'POST',
+        body: JSON.stringify({
+          contact_id: f.contact_id || null,
+          contact_name: f.contact_name || 'Contact',
+          purpose: f.purpose || 'Follow-up Meeting',
+          meeting_type: 'Follow-up Meeting',
+          meeting_date: fDate,
+          meeting_time: fTime,
+          scheduled_at,
+          notes: f.notes || '',
+          duration_minutes: 30,
+          reminder_minutes: [0],
+        }),
+      });
+      await api(`/followups/${f.id}`, { method: 'PUT', body: JSON.stringify({ status: 'completed' }) });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['meetings'] });
+      queryClient.invalidateQueries({ queryKey: ['followups'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+      setConvertNotice('Follow-up converted to meeting successfully!');
+      window.setTimeout(() => setConvertNotice(''), 3500);
     },
   });
 
@@ -91,6 +124,12 @@ export function FollowupsPage() {
         ))}
       </div>
 
+      {convertNotice && (
+        <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold animate-fade-up">
+          {convertNotice}
+        </div>
+      )}
+
       {filtered.length === 0 ? (
         <div className="card p-10 text-center text-sm text-slate-500">No {tab} follow-ups.</div>
       ) : (
@@ -105,6 +144,15 @@ export function FollowupsPage() {
               <div className="flex items-center gap-2">
                 {f.status === 'pending' && (
                   <>
+                    <button
+                      type="button"
+                      disabled={convertToMeetingMut.isPending}
+                      onClick={() => convertToMeetingMut.mutate(f)}
+                      title="Convert to Meeting"
+                      className="px-3 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-semibold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                    >
+                      <CalendarPlus className="h-3.5 w-3.5" /> To Meeting
+                    </button>
                     <button
                       type="button"
                       onClick={() => updateStatusMut.mutate({ id: f.id, status: 'completed' })}

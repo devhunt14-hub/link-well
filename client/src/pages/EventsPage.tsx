@@ -37,7 +37,7 @@ export function EventsPage() {
   }, [searchParams]);
   const [form, setForm] = useState({
     name: '',
-    event_type: 'Conference',
+    event_type: '',
     event_date: getTodayDateStr(),
     event_time: '',
     end_date: getTodayDateStr(),
@@ -567,14 +567,14 @@ export function EventsPage() {
                 </div>
               </div>
               <div>
-                <label className="block text-xs font-semibold mb-1">Event Type</label>
-                <select value={form.event_type} onChange={(e) => setForm({ ...form, event_type: e.target.value })} className="input-field">
-                  <option>Conference</option>
-                  <option>Meetup</option>
-                  <option>Trade Expo</option>
-                  <option>BNI / Chapter</option>
-                  <option>Webinar</option>
-                </select>
+                <label className="block text-xs font-semibold mb-1">Event Type *</label>
+                <input
+                  required
+                  value={form.event_type}
+                  onChange={(e) => setForm({ ...form, event_type: e.target.value })}
+                  className="input-field"
+                  placeholder="Enter event type (e.g. Conference, Meetup, Expo...)"
+                />
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>

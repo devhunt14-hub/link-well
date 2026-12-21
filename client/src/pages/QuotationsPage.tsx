@@ -722,25 +722,6 @@ export function QuotationsPage() {
                   {form.items.map((it, idx) => (
                     <div key={idx} className="grid grid-cols-12 gap-2 items-start bg-slate-50 p-3 rounded-xl border border-slate-100">
                       <div className="col-span-12 sm:col-span-4 space-y-1.5">
-                        <select
-                          onChange={(e) => {
-                            const p = (productsData?.products || []).find((x) => x.id === e.target.value);
-                            if (p) {
-                              updateItem(idx, {
-                                item_name: p.name,
-                                unit_price: String(p.default_price ?? ''),
-                                tax_rate: String(p.tax_rate ?? ''),
-                              });
-                            }
-                          }}
-                          className="input-field text-xs"
-                          defaultValue=""
-                        >
-                          <option value="">Pick from Catalogue (optional)</option>
-                          {(productsData?.products || []).map((p) => (
-                            <option key={p.id} value={p.id}>{p.name}</option>
-                          ))}
-                        </select>
                         <input
                           value={it.item_name}
                           onChange={(e) => updateItem(idx, { item_name: e.target.value })}

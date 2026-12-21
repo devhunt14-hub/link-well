@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -17,15 +16,12 @@ import {
   Plus,
   BellRing,
   CalendarPlus,
-  Share2,
 } from 'lucide-react';
 import { api } from '../lib/api';
-import { shareApplication } from '../lib/share';
 import { useAuthStore } from '../store/authStore';
 
 export function DashboardPage() {
   const user = useAuthStore((s) => s.user);
-  const [shareMsg, setShareMsg] = useState('');
   const { data, isLoading } = useQuery({
     queryKey: ['dashboard'],
     queryFn: () => api<{ stats: any; sections: any }>('/dashboard'),
@@ -60,10 +56,10 @@ export function DashboardPage() {
 
   return (
     <div className="space-y-5">
-      {/* Unique Red-Blue-White User Greeting Banner */}
-      <div className="rounded-2xl bg-blue-700 text-white p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-sm">
-        <div>
-          <p className="text-[11px] font-bold uppercase tracking-wider text-blue-100">
+      {/* User Greeting Banner with icon-only action buttons */}
+      <div className="rounded-2xl bg-blue-700 text-white p-5 flex items-center justify-between gap-4 shadow-sm">
+        <div className="min-w-0">
+          <p className="text-[11px] font-bold uppercase tracking-wider text-blue-100 truncate">
             {user?.username ? `@${user.username}` : 'LinkWell Member'} {user?.user_code ? `• ${user.user_code}` : ''}
           </p>
           <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight mt-0.5 break-words">
@@ -71,65 +67,55 @@ export function DashboardPage() {
           </h1>
           <p className="text-xs text-blue-100 mt-0.5">Every Connection Counts. Every Opportunity Matters.</p>
         </div>
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
-          <Link to="/contacts?add=1" className="px-3.5 py-2 rounded-xl bg-white text-blue-800 hover:bg-blue-50 text-xs font-bold inline-flex items-center gap-1.5">
-            <UserPlus className="h-3.5 w-3.5" /> Add Contact
-          </Link>
-          <Link to="/events?create=1" className="px-3.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold inline-flex items-center gap-1.5">
-            <CalendarPlus className="h-3.5 w-3.5" /> Create Event
-          </Link>
-          <Link to="/my-qr" className="px-3.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold inline-flex items-center gap-1.5">
-            <QrCode className="h-3.5 w-3.5" /> My QR
-          </Link>
-          <button
-            type="button"
-            onClick={async () => {
-              const res = await shareApplication();
-              setShareMsg(res === 'copied' ? 'App invite link copied!' : 'Thanks for sharing LinkWell!');
-              window.setTimeout(() => setShareMsg(''), 3000);
-            }}
-            className="px-3.5 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+        <div className="flex items-center gap-2 shrink-0">
+          <Link
+            to="/contacts?add=1"
+            title="Add Contact"
+            aria-label="Add Contact"
+            className="h-10 w-10 rounded-xl bg-white text-blue-800 hover:bg-blue-50 flex items-center justify-center transition"
           >
-            <Share2 className="h-3.5 w-3.5" /> Share App
-          </button>
+            <UserPlus className="h-4.5 w-4.5" />
+          </Link>
+          <Link
+            to="/events?create=1"
+            title="Create Event"
+            aria-label="Create Event"
+            className="h-10 w-10 rounded-xl bg-white/15 hover:bg-white/25 text-white flex items-center justify-center transition"
+          >
+            <CalendarPlus className="h-4.5 w-4.5" />
+          </Link>
+          <Link
+            to="/my-qr"
+            title="My QR"
+            aria-label="My QR"
+            className="h-10 w-10 rounded-xl bg-white/15 hover:bg-white/25 text-white flex items-center justify-center transition"
+          >
+            <QrCode className="h-4.5 w-4.5" />
+          </Link>
         </div>
       </div>
 
-      {shareMsg && (
-        <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold animate-fade-up">
-          {shareMsg}
-        </div>
-      )}
-
-      {/* Instagram-style Stories / Quick Actions + Recent Contacts Strip */}
-      <div className="card p-3.5 ios-scroll-x">
-        <div className="flex items-center gap-4 min-w-max">
+      {/* Icon-only Quick Actions Strip (Recent Contacts removed from home strip) */}
+      <div className="card p-3 ios-scroll-x">
+        <div className="flex items-center justify-around sm:justify-start gap-3 sm:gap-5 min-w-max">
           {storyActions.map((qa) => {
             const Icon = qa.icon;
             return (
-              <Link key={qa.label} to={qa.to} className="flex flex-col items-center gap-1.5 w-16 group">
+              <Link
+                key={qa.label}
+                to={qa.to}
+                title={qa.label}
+                aria-label={qa.label}
+                className="flex flex-col items-center group"
+              >
                 <div className={qa.accent ? 'ig-ring' : 'p-[2px] rounded-full bg-slate-200 group-hover:bg-blue-400 transition'}>
                   <div className="h-12 w-12 rounded-full bg-white flex items-center justify-center border-2 border-white">
                     <Icon className="h-5 w-5 text-blue-700" />
                   </div>
                 </div>
-                <span className="text-[11px] font-medium text-slate-700 truncate w-full text-center">{qa.label}</span>
               </Link>
             );
           })}
-
-          {(sections.recentContacts || []).map((c: any) => (
-            <Link key={c.id} to="/contacts" className="flex flex-col items-center gap-1.5 w-16 group">
-              <div className="ig-ring">
-                <div className="h-12 w-12 rounded-full bg-blue-50 text-blue-800 font-bold text-sm flex items-center justify-center border-2 border-white">
-                  {c.full_name?.charAt(0)?.toUpperCase() || 'C'}
-                </div>
-              </div>
-              <span className="text-[11px] font-medium text-slate-700 truncate w-full text-center">
-                {c.full_name?.split(' ')[0]}
-              </span>
-            </Link>
-          ))}
         </div>
       </div>
 
@@ -151,7 +137,7 @@ export function DashboardPage() {
         })}
       </div>
 
-      {/* Dashboard Sections */}
+      {/* Clickable Dashboard Section Cards */}
       <div className="grid lg:grid-cols-2 gap-4">
         <SectionCard title="Recent Contacts" to="/contacts" items={sections.recentContacts} empty="No contacts yet" renderItem={(c: any) => (
           <div key={c.id} className="flex items-center justify-between py-2.5 gap-3">
@@ -226,18 +212,18 @@ export function DashboardPage() {
 
 function SectionCard({ title, to, items = [], empty, renderItem }: any) {
   return (
-    <div className="card p-4">
+    <Link to={to} className="card p-4 block hover:border-blue-300 transition">
       <div className="flex items-center justify-between mb-2">
         <h2 className="font-bold text-[15px] text-slate-900">{title}</h2>
-        <Link to={to} className="text-xs font-semibold text-blue-700 hover:underline inline-flex items-center gap-1">
-          View all <Plus className="h-3 w-3" />
-        </Link>
+        <span className="h-7 w-7 rounded-lg bg-blue-50 text-blue-700 flex items-center justify-center shrink-0" title={`Open ${title}`}>
+          <Plus className="h-3.5 w-3.5" />
+        </span>
       </div>
       {items.length === 0 ? (
         <p className="text-xs text-slate-500 py-6 text-center">{empty}</p>
       ) : (
         <div className="divide-y divide-slate-100">{items.map(renderItem)}</div>
       )}
-    </div>
+    </Link>
   );
 }

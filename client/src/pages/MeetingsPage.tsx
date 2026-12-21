@@ -1,4 +1,5 @@
-import { FormEvent, useState } from 'react';
+import { FormEvent, useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { BellRing, Calendar, Clock, MapPin, MessageCircle, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { api } from '../lib/api';
@@ -16,8 +17,18 @@ function isMeetingOverdue(m: any): boolean {
 
 export function MeetingsPage() {
   const queryClient = useQueryClient();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [view, setView] = useState<'list' | 'overdue' | 'daily' | 'weekly' | 'monthly' | 'alarms'>('list');
-  const [showModal, setShowModal] = useState(false);
+  const [showModal, setShowModal] = useState(searchParams.get('add') === '1');
+
+  useEffect(() => {
+    if (searchParams.get('add') === '1') {
+      setEditingId(null);
+      setFormError('');
+      setShowModal(true);
+      setSearchParams({}, { replace: true });
+    }
+  }, [searchParams, setSearchParams]);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [confirmDeleteAlarm, setConfirmDeleteAlarm] = useState<{ id: string; title: string } | null>(null);
   const [alarmNotice, setAlarmNotice] = useState('');
@@ -144,7 +155,7 @@ export function MeetingsPage() {
       : '';
     const payload = { ...form, contact_phone: phoneVal, scheduled_at };
     if (editingId) {
-      updateMut.mutate({ id: editingId, payload });
+      updateMut.mutate({ id: editingId, payload: { ...payload, status: 'upcoming' } });
     } else {
       createMut.mutate(payload);
     }
