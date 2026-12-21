@@ -1,7 +1,8 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import request from 'supertest';
 import { createClient } from '@libsql/client';
-import { resetDbClientForTests } from '../db/client.js';
+import { execute, resetDbClientForTests } from '../db/client.js';
+import { hashPassword } from '../utils/crypto.js';
 import { initializeDatabase } from '../db/schema.js';
 import { createApp } from '../app.js';
 import { calculateGstTotals } from '../utils/gst.js';
@@ -338,11 +339,17 @@ describe('LinkWell Platform End-to-End & Unit Tests', () => {
     });
   });
 
-  describe('7. Admin Login (admin / admin@123) & Full CRUD', () => {
-    it('logs in with admin username and performs CRUD on users and website records', async () => {
+  describe('7. Admin Login & Full CRUD', () => {
+    it('logs in with test admin username and performs CRUD on users and website records', async () => {
+      const testAdminHash = await hashPassword('TestAdminPass123!');
+      await execute(
+        `INSERT INTO users (id, full_name, email, username, user_code, password_hash, role, is_verified, is_active, is_suspended, onboarding_completed)
+         VALUES ('usr_test_admin', 'Test Admin', 'testadmin@linkwell.test', 'testadmin', 'LW-TADM01', ?, 'admin', 1, 1, 0, 1)`,
+        [testAdminHash]
+      );
       const adminLogin = await request(app).post('/api/auth/login').send({
-        email: 'admin',
-        password: 'admin@123',
+        email: 'testadmin',
+        password: 'TestAdminPass123!',
       });
       expect(adminLogin.status).toBe(200);
       expect(adminLogin.body.user.role).toBe('admin');
