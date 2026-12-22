@@ -1,6 +1,6 @@
 import { FormEvent, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CreditCard, Download, Receipt, Trash2, X } from 'lucide-react';
+import { CreditCard, Download, FileCheck2, Receipt, Trash2, X } from 'lucide-react';
 import { api } from '../lib/api';
 import { ConfirmDeleteModal } from '../components/ConfirmDeleteModal';
 
@@ -28,6 +28,15 @@ export function InvoicesPage() {
       queryClient.invalidateQueries({ queryKey: ['invoices'] });
       queryClient.invalidateQueries({ queryKey: ['dashboard'] });
       setPayInvoice(null);
+    },
+  });
+
+  const convertToInvoiceMut = useMutation({
+    mutationFn: (id: string) => api(`/invoices/${id}/convert-to-invoice`, { method: 'POST' }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['invoices'] });
+      queryClient.invalidateQueries({ queryKey: ['quotations'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
     },
   });
 
@@ -63,9 +72,18 @@ export function InvoicesPage() {
           (showAllInvoices ? invoices : invoices.slice(0, 3)).map((inv) => (
             <div key={inv.id} className="card p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
               <div className="space-y-1">
-                <div className="flex items-center gap-2.5">
+                <div className="flex flex-wrap items-center gap-2">
                   <Receipt className="h-4 w-4 text-blue-700" />
                   <span className="font-bold text-base text-slate-900">{inv.invoice_number}</span>
+                  <span
+                    className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                      (inv.document_type || 'invoice') === 'proforma'
+                        ? 'bg-indigo-100 text-indigo-800'
+                        : 'bg-slate-100 text-slate-700'
+                    }`}
+                  >
+                    {(inv.document_type || 'invoice') === 'proforma' ? 'ProForma' : 'Invoice'}
+                  </span>
                   <span
                     className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase ${
                       inv.status === 'paid'
@@ -77,37 +95,65 @@ export function InvoicesPage() {
                   >
                     {String(inv.status).replace(/_/g, ' ')}
                   </span>
+                  {inv.hsn_code && (
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-700">
+                      HSN: {inv.hsn_code}
+                    </span>
+                  )}
                 </div>
                 <p className="text-sm font-medium text-slate-700">{inv.customer_name}</p>
                 <p className="text-xs text-slate-500">
-                  Total: <strong>{inv.currency} {Number(inv.grand_total).toLocaleString()}</strong> • Paid: <strong className="text-emerald-700">{inv.currency} {Number(inv.paid_amount).toLocaleString()}</strong> • Balance Due: <strong className="text-red-600">{inv.currency} {Number(inv.balance_due).toLocaleString()}</strong>
+                  Total: <strong>{inv.currency} {Number(inv.grand_total).toLocaleString()}</strong> | Paid: <strong className="text-emerald-700">{inv.currency} {Number(inv.paid_amount).toLocaleString()}</strong> | Balance Due: <strong className="text-red-600">{inv.currency} {Number(inv.balance_due).toLocaleString()}</strong>
                 </p>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-wrap items-center gap-1.5">
                 <a
                   href={`/api/invoices/${inv.id}/pdf`}
                   target="_blank"
                   rel="noreferrer"
-                  className="px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 inline-flex items-center gap-1"
+                  title="Download PDF"
+                  aria-label="Download PDF"
+                  className="h-9 w-9 rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200 inline-flex items-center justify-center transition-colors"
                 >
-                  <Download className="h-3.5 w-3.5" /> PDF
+                  <Download className="h-4 w-4" />
                 </a>
 
-                {Number(inv.balance_due) > 0 && (
+                {(inv.document_type || 'invoice') === 'proforma' && (
+                  <button
+                    type="button"
+                    disabled={convertToInvoiceMut.isPending}
+                    onClick={() => convertToInvoiceMut.mutate(inv.id)}
+                    title="Convert ProForma to Invoice"
+                    aria-label="Convert ProForma to Invoice"
+                    className="h-9 w-9 rounded-xl bg-blue-700 text-white hover:bg-blue-800 inline-flex items-center justify-center cursor-pointer transition-colors disabled:opacity-60"
+                  >
+                    <FileCheck2 className="h-4 w-4" />
+                  </button>
+                )}
+
+                {(inv.document_type || 'invoice') !== 'proforma' && Number(inv.balance_due) > 0 && (
                   <button
                     type="button"
                     onClick={() => {
                       setPayInvoice(inv);
                       setPayForm({ ...payForm, amount: Number(inv.balance_due) });
                     }}
-                    className="btn-primary px-3.5 py-2 text-xs inline-flex items-center gap-1.5 cursor-pointer"
+                    title="Record Payment"
+                    aria-label="Record Payment"
+                    className="h-9 w-9 rounded-xl bg-emerald-600 text-white hover:bg-emerald-700 inline-flex items-center justify-center cursor-pointer transition-colors"
                   >
-                    <CreditCard className="h-3.5 w-3.5" /> Record Payment
+                    <CreditCard className="h-4 w-4" />
                   </button>
                 )}
 
-                <button type="button" onClick={() => setConfirmDeleteInvoice({ id: inv.id, number: inv.invoice_number })} className="p-2 text-slate-400 hover:text-red-600 cursor-pointer">
+                <button
+                  type="button"
+                  onClick={() => setConfirmDeleteInvoice({ id: inv.id, number: inv.invoice_number })}
+                  title="Delete"
+                  aria-label="Delete"
+                  className="h-9 w-9 rounded-xl bg-slate-100 text-slate-400 hover:text-red-600 hover:bg-red-50 inline-flex items-center justify-center cursor-pointer transition-colors"
+                >
                   <Trash2 className="h-4 w-4" />
                 </button>
               </div>

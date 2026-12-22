@@ -41,16 +41,16 @@ const invoiceSchema = z.object({
   items: z.array(itemSchema).min(1),
 });
 
-async function nextInvoiceNumber(userId: string): Promise<string> {
+async function nextInvoiceNumber(userId: string, documentType: 'proforma' | 'invoice' = 'invoice'): Promise<string> {
   const biz = await queryOne<{ invoice_prefix: string | null }>(
     `SELECT invoice_prefix FROM business_profiles WHERE user_id = ?`,
     [userId]
   );
-  const prefix = biz?.invoice_prefix || 'INV';
+  const prefix = documentType === 'proforma' ? 'PI' : (biz?.invoice_prefix || 'INV');
   const year = new Date().getFullYear();
   const countRow = await queryOne<{ cnt: number }>(
-    `SELECT COUNT(*) as cnt FROM invoices WHERE user_id = ?`,
-    [userId]
+    `SELECT COUNT(*) as cnt FROM invoices WHERE user_id = ? AND COALESCE(document_type, 'invoice') = ?`,
+    [userId, documentType]
   );
   const seq = String(Number(countRow?.cnt ?? 0) + 1).padStart(3, '0');
   return `${prefix}-${year}-${seq}`;
@@ -137,9 +137,17 @@ router.post('/', requireAuth, async (req: Request, res: Response) => {
   res.status(201).json({ invoice: created, items: calc.items });
 });
 
-// Convert Accepted Quotation -> Invoice (never marks as paid automatically)
+// Convert Quotation -> ProForma Invoice or Invoice (never marks as paid automatically)
 router.post('/from-quotation/:quotationId', requireAuth, async (req: Request, res: Response) => {
   const userId = req.user!.id;
+  const bodySchema = z.object({
+    document_type: z.enum(['proforma', 'invoice']).default('invoice'),
+    hsn_code: z.string().max(40).optional().nullable(),
+  });
+  const parsedBody = bodySchema.safeParse(req.body || {});
+  const documentType: 'proforma' | 'invoice' = parsedBody.success ? parsedBody.data.document_type : 'invoice';
+  const hsnCode = parsedBody.success ? (parsedBody.data.hsn_code?.trim() || null) : null;
+
   const q = await queryOne<Record<string, any>>(
     `SELECT * FROM quotations WHERE id = ? AND user_id = ?`,
     [String(req.params.quotationId), userId]
@@ -149,13 +157,13 @@ router.post('/from-quotation/:quotationId', requireAuth, async (req: Request, re
     return;
   }
 
-  const existingInvoice = await queryOne<{ id: string; invoice_number: string }>(
-    `SELECT id, invoice_number FROM invoices WHERE quotation_id = ? AND user_id = ?`,
+  const existingInvoice = await queryOne<{ id: string; invoice_number: string; document_type: string }>(
+    `SELECT id, invoice_number, COALESCE(document_type, 'invoice') AS document_type FROM invoices WHERE quotation_id = ? AND user_id = ?`,
     [q.id, userId]
   );
   if (existingInvoice) {
     res.status(409).json({
-      error: `Invoice ${existingInvoice.invoice_number} has already been created for this quotation.`,
+      error: `${existingInvoice.document_type === 'proforma' ? 'ProForma Invoice' : 'Invoice'} ${existingInvoice.invoice_number} has already been created for this quotation.`,
       invoice: existingInvoice,
     });
     return;
@@ -167,7 +175,7 @@ router.post('/from-quotation/:quotationId', requireAuth, async (req: Request, re
   );
 
   const invoiceId = uuidv4();
-  const invoiceNumber = await nextInvoiceNumber(userId);
+  const invoiceNumber = await nextInvoiceNumber(userId, documentType);
   const today = new Date().toISOString().slice(0, 10);
   const due = new Date(Date.now() + 15 * 86400000).toISOString().slice(0, 10);
 
@@ -177,8 +185,8 @@ router.post('/from-quotation/:quotationId', requireAuth, async (req: Request, re
       customer_name, business_name, phone, email, billing_address, customer_gstin,
       invoice_date, due_date, currency, gst_mode, subtotal, discount_total,
       taxable_amount, cgst_amount, sgst_amount, igst_amount, additional_charges,
-      grand_total, paid_amount, balance_due, payment_terms, notes, status
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, 'issued')`,
+      grand_total, paid_amount, balance_due, payment_terms, notes, document_type, hsn_code, status
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, 'issued')`,
     [
       invoiceId,
       userId,
@@ -207,6 +215,8 @@ router.post('/from-quotation/:quotationId', requireAuth, async (req: Request, re
       q.grand_total,
       q.payment_terms,
       `Converted from Quotation ${q.quotation_number}`,
+      documentType,
+      hsnCode,
     ]
   );
 
@@ -224,11 +234,64 @@ router.post('/from-quotation/:quotationId', requireAuth, async (req: Request, re
     userId,
     entityType: 'invoice',
     entityId: invoiceId,
-    action: 'converted_from_quotation',
-    description: `Converted quotation ${q.quotation_number} to invoice ${invoiceNumber}`,
+    action: documentType === 'proforma' ? 'converted_from_quotation_to_proforma' : 'converted_from_quotation',
+    description: `Converted quotation ${q.quotation_number} to ${documentType === 'proforma' ? 'ProForma Invoice' : 'Invoice'} ${invoiceNumber}`,
   });
 
   res.status(201).json({ invoice: created });
+});
+
+// Convert ProForma Invoice -> Final Invoice
+router.post('/:id/convert-to-invoice', requireAuth, async (req: Request, res: Response) => {
+  const userId = req.user!.id;
+  const inv = await queryOne<Record<string, any>>(
+    `SELECT * FROM invoices WHERE id = ? AND user_id = ?`,
+    [String(req.params.id), userId]
+  );
+  if (!inv) {
+    res.status(404).json({ error: 'ProForma Invoice not found' });
+    return;
+  }
+  if ((inv.document_type || 'invoice') !== 'proforma') {
+    res.status(400).json({ error: 'This record is already a final Invoice.' });
+    return;
+  }
+
+  const newNumber = await nextInvoiceNumber(userId, 'invoice');
+  const today = new Date().toISOString().slice(0, 10);
+  const due = new Date(Date.now() + 15 * 86400000).toISOString().slice(0, 10);
+
+  await execute(
+    `UPDATE invoices
+     SET document_type = 'invoice',
+         invoice_number = ?,
+         invoice_date = ?,
+         due_date = ?,
+         status = 'issued',
+         notes = ?,
+         updated_at = datetime('now')
+     WHERE id = ? AND user_id = ?`,
+    [
+      newNumber,
+      today,
+      due,
+      inv.notes ? `${inv.notes} (Converted from ProForma ${inv.invoice_number})` : `Converted from ProForma ${inv.invoice_number}`,
+      inv.id,
+      userId,
+    ]
+  );
+
+  const updated = await queryOne(`SELECT * FROM invoices WHERE id = ?`, [inv.id]);
+  emitToUser(userId, 'invoices:changed', { action: 'converted_to_invoice', invoice: updated });
+  await logActivity({
+    userId,
+    entityType: 'invoice',
+    entityId: String(inv.id),
+    action: 'converted_proforma_to_invoice',
+    description: `Converted ProForma Invoice ${inv.invoice_number} to Invoice ${newNumber}`,
+  });
+
+  res.json({ invoice: updated });
 });
 
 router.get('/:id', requireAuth, async (req: Request, res: Response) => {
@@ -326,8 +389,10 @@ router.get('/:id/pdf', requireAuth, async (req: Request, res: Response) => {
   if (biz?.gstin) doc.text(`GSTIN: ${biz.gstin}`);
   doc.moveDown();
 
-  doc.fontSize(16).fillColor('#111827').text(`TAX INVOICE: ${inv.invoice_number}`, { align: 'right' });
+  const isProforma = (inv.document_type || 'invoice') === 'proforma';
+  doc.fontSize(16).fillColor('#111827').text(`${isProforma ? 'PROFORMA INVOICE' : 'TAX INVOICE'}: ${inv.invoice_number}`, { align: 'right' });
   doc.fontSize(10).text(`Date: ${inv.invoice_date} | Due: ${inv.due_date} | Status: ${String(inv.status).toUpperCase()}`, { align: 'right' });
+  if (inv.hsn_code) doc.fontSize(10).text(`HSN Code: ${inv.hsn_code}`, { align: 'right' });
   doc.moveDown();
 
   doc.fontSize(11).fillColor('#111827').text(`Bill To: ${inv.customer_name}`);
@@ -344,6 +409,8 @@ router.get('/:id/pdf', requireAuth, async (req: Request, res: Response) => {
   doc.text(`Grand Total: ${inv.currency} ${inv.grand_total}`, { align: 'right' });
   doc.text(`Paid Amount: ${inv.currency} ${inv.paid_amount}`, { align: 'right' });
   doc.fontSize(13).fillColor('#5b21b6').text(`Balance Due: ${inv.currency} ${inv.balance_due}`, { align: 'right' });
+  doc.moveDown(2);
+  doc.fontSize(8.5).fillColor('#1d4ed8').text('Generated By LeadNote', { align: 'center' });
   doc.end();
 });
 

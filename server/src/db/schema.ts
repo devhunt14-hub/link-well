@@ -599,6 +599,8 @@ const SCHEMA_STATEMENTS = [
     balance_due REAL NOT NULL DEFAULT 0,
     payment_terms TEXT,
     notes TEXT,
+    document_type TEXT NOT NULL DEFAULT 'invoice', -- 'proforma' | 'invoice'
+    hsn_code TEXT,
     status TEXT NOT NULL DEFAULT 'draft', -- 'draft' | 'issued' | 'partially_paid' | 'paid' | 'overdue' | 'cancelled'
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     updated_at TEXT NOT NULL DEFAULT (datetime('now')),
@@ -785,6 +787,8 @@ async function ensureAdminPortalMigrations(db: ReturnType<typeof getDb>) {
     await db.execute(`CREATE INDEX IF NOT EXISTS idx_complaints_status ON complaints(status, created_at)`);
     await db.execute(`CREATE INDEX IF NOT EXISTS idx_complaints_reported ON complaints(reported_user_id, status)`);
     await db.execute(`CREATE INDEX IF NOT EXISTS idx_complaints_pair ON complaints(complainant_id, reported_user_id, status)`);
+    try { await db.execute(`ALTER TABLE invoices ADD COLUMN document_type TEXT NOT NULL DEFAULT 'invoice'`); } catch {}
+    try { await db.execute(`ALTER TABLE invoices ADD COLUMN hsn_code TEXT`); } catch {}
   } catch {}
 }
 

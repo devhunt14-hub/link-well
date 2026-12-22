@@ -261,15 +261,27 @@ export function QuotationsPage() {
     },
   });
 
-  const convertToInvoiceMut = useMutation({
-    mutationFn: (id: string) => api(`/invoices/from-quotation/${id}`, { method: 'POST' }),
+  const [proformaTarget, setProformaTarget] = useState<{ id: string; number: string } | null>(null);
+  const [hsnCode, setHsnCode] = useState('');
+
+  const convertToProformaMut = useMutation({
+    mutationFn: ({ id, hsn_code }: { id: string; hsn_code?: string }) =>
+      api(`/invoices/from-quotation/${id}`, {
+        method: 'POST',
+        body: JSON.stringify({
+          document_type: 'proforma',
+          hsn_code: hsn_code?.trim() || null,
+        }),
+      }),
     onSuccess: () => {
+      setProformaTarget(null);
+      setHsnCode('');
       queryClient.invalidateQueries({ queryKey: ['quotations'] });
       queryClient.invalidateQueries({ queryKey: ['invoices'] });
       navigate('/invoices');
     },
     onError: (err: any) => {
-      setErrMsg(err?.message || 'Could not convert quotation to invoice');
+      setErrMsg(err?.message || 'Could not convert quotation to ProForma Invoice');
     },
   });
 
@@ -352,7 +364,7 @@ export function QuotationsPage() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h1 className="text-xl sm:text-2xl font-bold text-slate-900">Quotations & GST Estimates</h1>
-          <p className="text-xs sm:text-sm text-slate-500">Generate itemized quotations with optional fields, multi-page PDF & watermark</p>
+          <p className="text-xs sm:text-sm text-slate-500">Generate itemized quotations with optional fields & multi-page PDF</p>
         </div>
         <button
           type="button"
@@ -470,7 +482,11 @@ export function QuotationsPage() {
 
                   {q.invoice_id ? (
                     <IconActionBtn
-                      label={`Invoice Created (${q.invoice_number || 'View'})`}
+                      label={
+                        q.invoice_document_type === 'proforma'
+                          ? `ProForma Created (${q.invoice_number || 'View'})`
+                          : `Invoice Created (${q.invoice_number || 'View'})`
+                      }
                       onClick={() => navigate('/invoices')}
                       className="bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
                     >
@@ -478,8 +494,11 @@ export function QuotationsPage() {
                     </IconActionBtn>
                   ) : (
                     <IconActionBtn
-                      label="Convert to Invoice"
-                      onClick={() => convertToInvoiceMut.mutate(q.id)}
+                      label="Convert to ProForma Invoice"
+                      onClick={() => {
+                        setProformaTarget({ id: q.id, number: q.quotation_number });
+                        setHsnCode('');
+                      }}
                       className="bg-blue-700 text-white hover:bg-blue-800"
                     >
                       <Receipt className="h-4 w-4" />
@@ -924,6 +943,69 @@ export function QuotationsPage() {
                 termsAndConditions={previewDetail.quotation.terms_and_conditions}
               />
             )}
+          </div>
+        </div>
+      )}
+      {proformaTarget && (
+        <div className="fixed inset-0 z-[90] bg-slate-900/60 flex items-start sm:items-center justify-center ios-modal-overlay">
+          <div className="w-full max-w-md bg-white rounded-2xl my-auto p-4 sm:p-6 ios-modal-card space-y-4">
+            <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+              <h2 className="font-bold text-base sm:text-lg text-slate-900">
+                Convert to ProForma Invoice
+              </h2>
+              <button
+                type="button"
+                onClick={() => setProformaTarget(null)}
+                className="p-2 rounded-xl bg-slate-100 text-slate-600 hover:bg-slate-200 cursor-pointer"
+                title="Close"
+                aria-label="Close"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                convertToProformaMut.mutate({ id: proformaTarget.id, hsn_code: hsnCode });
+              }}
+              className="space-y-4"
+            >
+              <p className="text-xs text-slate-500">
+                Converting quotation <strong className="text-slate-800">{proformaTarget.number}</strong> to a ProForma Invoice.
+              </p>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  HSN Code <span className="text-slate-400 font-normal">(Optional)</span>
+                </label>
+                <input
+                  value={hsnCode}
+                  onChange={(e) => setHsnCode(e.target.value)}
+                  className="input-field"
+                  placeholder="e.g. 998314"
+                  maxLength={40}
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setProformaTarget(null)}
+                  className="h-10 w-10 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-100 inline-flex items-center justify-center cursor-pointer"
+                  title="Cancel"
+                  aria-label="Cancel"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+                <button
+                  type="submit"
+                  disabled={convertToProformaMut.isPending}
+                  className="h-10 px-4 rounded-xl bg-blue-700 text-white hover:bg-blue-800 inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+                  title="Convert to ProForma Invoice"
+                  aria-label="Convert to ProForma Invoice"
+                >
+                  <Receipt className="h-4 w-4" />
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}
