@@ -20,7 +20,9 @@ export const env = {
   TURSO_AUTH_TOKEN: process.env.TURSO_AUTH_TOKEN || '',
   LOCAL_DB_URL: process.env.LOCAL_DB_URL || 'file:./data/linkwell.db',
   RESEND_API_KEY: process.env.RESEND_API_KEY || '',
-  EMAIL_FROM: process.env.EMAIL_FROM || 'Lead Note <noreply@leadnote.app>',
+  EMAIL_FROM: process.env.EMAIL_FROM || 'LeadNote <noreply@leadnote.app>',
+  SMTP_USER: process.env.SMTP_USER || '',
+  SMTP_PASS: (process.env.SMTP_PASS || '').replace(/\s+/g, ''),
   OPENAI_API_KEY: process.env.OPENAI_API_KEY || '',
   OPENAI_MODEL: process.env.OPENAI_MODEL || 'gpt-4o-mini',
 };

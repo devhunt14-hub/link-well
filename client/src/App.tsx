@@ -12,7 +12,7 @@ import { SwipeNavigation } from './components/SwipeNavigation';
 import { BrandLogo, useSiteConfig } from './lib/siteConfig';
 
 import { LandingPage } from './pages/LandingPage';
-import { LoginPage, RegisterPage } from './pages/AuthPages';
+import { LoginPage, RegisterPage, ResetPasswordPage } from './pages/AuthPages';
 import { OnboardingPage } from './pages/OnboardingPage';
 import { PricingPage, PublicQrProfilePage, PublicQuotationPage, StaticInfoPage } from './pages/PublicPages';
 
@@ -207,6 +207,7 @@ function AppRoutes() {
           {/* Auth & Public Links */}
           <Route path="/login" element={token && user ? <Navigate to={user.role === 'admin' ? '/admin' : '/dashboard'} replace /> : <LoginPage />} />
           <Route path="/register" element={token && user ? <Navigate to={user.role === 'admin' ? '/admin' : '/dashboard'} replace /> : <RegisterPage />} />
+          <Route path="/reset-password" element={token && user ? <Navigate to={user.role === 'admin' ? '/admin' : '/dashboard'} replace /> : <ResetPasswordPage />} />
           <Route path="/onboarding" element={<OnboardingPage />} />
           <Route path="/p/:token" element={<PublicQrProfilePage />} />
           <Route path="/q/:shareToken" element={<PublicQuotationPage />} />

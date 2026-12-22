@@ -4,14 +4,18 @@ import { z } from 'zod';
 import { v4 as uuidv4 } from 'uuid';
 import { execute, queryOne } from '../db/client.js';
 import {
+  generateOtp,
   generateSecureToken,
+  hashOtp,
   hashPassword,
   signJwt,
   verifyJwt,
+  verifyOtpHash,
   verifyPassword,
 } from '../utils/crypto.js';
 import { env } from '../config/env.js';
 import { requireAuth } from '../middleware/auth.js';
+import { sendPasswordResetOtpEmail } from '../services/email.js';
 
 const PERSISTENT_COOKIE_MAX_AGE_MS = 3650 * 24 * 60 * 60 * 1000;
 
@@ -244,6 +248,133 @@ router.post('/login', authLimiter, async (req: Request, res: Response) => {
   } catch (err: any) {
     console.error('Login error:', err);
     res.status(500).json({ error: err?.message || 'Login failed' });
+  }
+});
+
+router.post('/forgot-password', authLimiter, async (req: Request, res: Response) => {
+  try {
+    const schema = z.object({
+      email: z.string().email('Valid registered email address is required').toLowerCase().trim(),
+    });
+    const parsed = schema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.errors[0]?.message || 'Valid email is required' });
+      return;
+    }
+
+    const user = await queryOne<{
+      id: string;
+      full_name: string;
+      email: string;
+      is_active: number;
+      deleted_at: string | null;
+    }>(
+      `SELECT id, full_name, email, is_active, deleted_at FROM users WHERE lower(email) = ? AND deleted_at IS NULL`,
+      [parsed.data.email]
+    );
+
+    if (!user || user.is_active === 0) {
+      res.status(404).json({ error: 'No active account found with this email address' });
+      return;
+    }
+
+    await execute(`UPDATE email_otps SET is_invalidated = 1 WHERE user_id = ? AND is_used = 0`, [user.id]);
+
+    const otp = generateOtp(6);
+    const otpHash = hashOtp(otp);
+    await execute(
+      `INSERT INTO email_otps (id, user_id, email, otp_hash, attempts, max_attempts, is_used, is_invalidated, expires_at)
+       VALUES (?, ?, ?, ?, 0, 5, 0, 0, datetime('now', '+10 minutes'))`,
+      [uuidv4(), user.id, user.email, otpHash]
+    );
+
+    const delivery = await sendPasswordResetOtpEmail(user.email, user.full_name, otp);
+    res.json({
+      message: `OTP sent to ${user.email}`,
+      ...(delivery.devOtp ? { devOtp: delivery.devOtp } : {}),
+    });
+  } catch (err: any) {
+    console.error('Forgot password error:', err);
+    res.status(500).json({ error: err?.message || 'Could not send reset OTP' });
+  }
+});
+
+router.post('/reset-password', authLimiter, async (req: Request, res: Response) => {
+  try {
+    const schema = z
+      .object({
+        email: z.string().email('Valid email address is required').toLowerCase().trim(),
+        otp: z.string().trim().regex(/^\d{6}$/, 'Enter the 6-digit OTP'),
+        newPassword: z.string().min(8, 'New password must be at least 8 characters').max(100),
+        confirmPassword: z.string(),
+      })
+      .refine((d) => d.newPassword === d.confirmPassword, {
+        message: 'Passwords do not match',
+        path: ['confirmPassword'],
+      });
+
+    const parsed = schema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.errors[0]?.message || 'Invalid reset request' });
+      return;
+    }
+
+    const user = await queryOne<{ id: string; email: string; is_active: number }>(
+      `SELECT id, email, is_active FROM users WHERE lower(email) = ? AND deleted_at IS NULL`,
+      [parsed.data.email]
+    );
+    if (!user || user.is_active === 0) {
+      res.status(404).json({ error: 'Account not found' });
+      return;
+    }
+
+    const otpRow = await queryOne<{
+      id: string;
+      otp_hash: string;
+      attempts: number;
+      max_attempts: number;
+      expires_at: string;
+    }>(
+      `SELECT id, otp_hash, attempts, max_attempts, expires_at
+       FROM email_otps
+       WHERE user_id = ? AND is_used = 0 AND is_invalidated = 0
+       ORDER BY created_at DESC LIMIT 1`,
+      [user.id]
+    );
+
+    if (!otpRow) {
+      res.status(400).json({ error: 'No active OTP found. Please request a new OTP.' });
+      return;
+    }
+
+    const expiresMs = new Date(otpRow.expires_at.replace(' ', 'T') + 'Z').getTime();
+    if (Number.isNaN(expiresMs) || expiresMs <= Date.now()) {
+      res.status(400).json({ error: 'OTP has expired. Please request a new OTP.' });
+      return;
+    }
+
+    if (otpRow.attempts >= otpRow.max_attempts) {
+      res.status(400).json({ error: 'Maximum OTP attempts exceeded. Please request a new OTP.' });
+      return;
+    }
+
+    if (!verifyOtpHash(parsed.data.otp, otpRow.otp_hash)) {
+      await execute(`UPDATE email_otps SET attempts = attempts + 1 WHERE id = ?`, [otpRow.id]);
+      res.status(400).json({ error: 'Invalid OTP code. Please try again.' });
+      return;
+    }
+
+    const newHash = await hashPassword(parsed.data.newPassword);
+    await execute(`UPDATE email_otps SET is_used = 1 WHERE id = ?`, [otpRow.id]);
+    await execute(
+      `UPDATE users SET password_hash = ?, updated_at = datetime('now') WHERE id = ?`,
+      [newHash, user.id]
+    );
+
+    res.json({ message: 'Password reset successfully. You can now log in.' });
+  } catch (err: any) {
+    console.error('Reset password error:', err);
+    res.status(500).json({ error: err?.message || 'Could not reset password' });
   }
 });
 

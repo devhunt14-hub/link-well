@@ -241,9 +241,17 @@ export function LoginPage() {
         </div>
 
         <div>
-          <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">
-            Password
-          </label>
+          <div className="flex items-center justify-between mb-1.5">
+            <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500">
+              Password
+            </label>
+            <Link
+              to="/reset-password"
+              className="text-[11px] font-semibold text-blue-700 hover:underline"
+            >
+              Reset password?
+            </Link>
+          </div>
           <div className="relative group">
             <Lock className="h-4 w-4 text-slate-400 group-focus-within:text-blue-600 transition-colors absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
@@ -450,6 +458,240 @@ export function RegisterPage() {
           className="w-full py-3 rounded-full border border-blue-600 text-blue-700 hover:bg-blue-50 text-xs font-bold flex items-center justify-center transition"
         >
           Already have an account? Log in
+        </Link>
+      </div>
+    </AuthSplitShell>
+  );
+}
+
+export function ResetPasswordPage() {
+  const navigate = useNavigate();
+  const [step, setStep] = useState<'email' | 'reset' | 'done'>('email');
+  const [email, setEmail] = useState('');
+  const [otp, setOtp] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [showPass, setShowPass] = useState(false);
+  const [showConfirmPass, setShowConfirmPass] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const [info, setInfo] = useState('');
+
+  const handleSendOtp = async (e: FormEvent) => {
+    e.preventDefault();
+    setError('');
+    setInfo('');
+    setLoading(true);
+    try {
+      const res = await api<{ message: string; devOtp?: string }>('/auth/forgot-password', {
+        method: 'POST',
+        body: JSON.stringify({ email: email.trim() }),
+      });
+      setInfo(res.devOtp ? `${res.message} (Dev OTP: ${res.devOtp})` : res.message);
+      setStep('reset');
+    } catch (err: any) {
+      setError(err?.message || 'Could not send OTP');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleResetPassword = async (e: FormEvent) => {
+    e.preventDefault();
+    setError('');
+    if (newPassword !== confirmPassword) {
+      setError('Passwords do not match');
+      return;
+    }
+    setLoading(true);
+    try {
+      const res = await api<{ message: string }>('/auth/reset-password', {
+        method: 'POST',
+        body: JSON.stringify({
+          email: email.trim(),
+          otp: otp.trim(),
+          newPassword,
+          confirmPassword,
+        }),
+      });
+      setInfo(res.message);
+      setStep('done');
+    } catch (err: any) {
+      setError(err?.message || 'Could not reset password');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <AuthSplitShell>
+      <div className="space-y-1">
+        <h1 className="text-xl font-bold text-slate-900">Reset Password</h1>
+        <p className="text-xs text-slate-500">
+          {step === 'email'
+            ? 'Enter your registered email to receive a 6-digit OTP'
+            : step === 'reset'
+            ? `Enter the OTP sent to ${email}`
+            : 'Your password has been updated'}
+        </p>
+      </div>
+      {error && (
+        <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-medium">
+          {error}
+        </div>
+      )}
+      {info && (
+        <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-medium">
+          {info}
+        </div>
+      )}
+
+      {step === 'email' && (
+        <form onSubmit={handleSendOtp} className="space-y-4">
+          <div>
+            <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">
+              Registered Email
+            </label>
+            <div className="relative group">
+              <Mail className="h-4 w-4 text-slate-400 group-focus-within:text-blue-600 transition-colors absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                className="input-field pl-10 py-3 rounded-2xl bg-slate-50 focus:bg-white"
+                placeholder="Enter your registered email"
+              />
+            </div>
+          </div>
+
+          <button
+            type="submit"
+            disabled={loading}
+            className="btn-primary w-full py-3.5 rounded-full text-sm font-bold shadow-md shadow-blue-600/20 flex items-center justify-center gap-2 cursor-pointer"
+          >
+            {loading ? 'Sending OTP...' : <>Send OTP <ArrowRight className="h-4 w-4" /></>}
+          </button>
+        </form>
+      )}
+
+      {step === 'reset' && (
+        <form onSubmit={handleResetPassword} className="space-y-3.5">
+          <div>
+            <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">
+              6-Digit OTP
+            </label>
+            <input
+              type="text"
+              inputMode="numeric"
+              maxLength={6}
+              required
+              value={otp}
+              onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
+              className="input-field py-2.5 rounded-2xl bg-slate-50 focus:bg-white text-center tracking-[0.4em] font-bold text-base"
+              placeholder="000000"
+            />
+          </div>
+
+          <div>
+            <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">
+              New Password
+            </label>
+            <div className="relative group">
+              <Lock className="h-4 w-4 text-slate-400 group-focus-within:text-blue-600 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type={showPass ? 'text' : 'password'}
+                required
+                minLength={8}
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                className="input-field pl-10 pr-10 rounded-2xl bg-slate-50 focus:bg-white"
+                placeholder="Enter new password (min 8 characters)"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPass(!showPass)}
+                className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
+                aria-label="Toggle new password visibility"
+              >
+                {showPass ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </button>
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">
+              Confirm New Password
+            </label>
+            <div className="relative group">
+              <Lock className="h-4 w-4 text-slate-400 group-focus-within:text-blue-600 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type={showConfirmPass ? 'text' : 'password'}
+                required
+                minLength={8}
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                className="input-field pl-10 pr-10 rounded-2xl bg-slate-50 focus:bg-white"
+                placeholder="Confirm new password"
+              />
+              <button
+                type="button"
+                onClick={() => setShowConfirmPass(!showConfirmPass)}
+                className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
+                aria-label="Toggle confirm password visibility"
+              >
+                {showConfirmPass ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </button>
+            </div>
+          </div>
+
+          <button
+            type="submit"
+            disabled={loading}
+            className="btn-primary w-full py-3.5 rounded-full text-sm font-bold shadow-md shadow-blue-600/20 flex items-center justify-center gap-2 cursor-pointer"
+          >
+            {loading ? 'Resetting...' : <>Reset Password <ArrowRight className="h-4 w-4" /></>}
+          </button>
+
+          <div className="flex items-center justify-between text-xs pt-1">
+            <button
+              type="button"
+              onClick={() => setStep('email')}
+              className="text-slate-500 hover:text-slate-800 cursor-pointer"
+            >
+              Change email
+            </button>
+            <button
+              type="button"
+              disabled={loading}
+              onClick={handleSendOtp}
+              className="text-blue-700 font-semibold hover:underline cursor-pointer"
+            >
+              Resend OTP
+            </button>
+          </div>
+        </form>
+      )}
+
+      {step === 'done' && (
+        <div className="space-y-3">
+          <button
+            type="button"
+            onClick={() => navigate('/login')}
+            className="btn-primary w-full py-3.5 rounded-full text-sm font-bold shadow-md shadow-blue-600/20 flex items-center justify-center gap-2 cursor-pointer"
+          >
+            Log in with New Password <ArrowRight className="h-4 w-4" />
+          </button>
+        </div>
+      )}
+
+      <div className="pt-1 space-y-3 animate-fade-up-d3">
+        <div className="border-t border-slate-100" />
+        <Link
+          to="/login"
+          className="w-full py-3 rounded-full border border-blue-600 text-blue-700 hover:bg-blue-50 text-xs font-bold flex items-center justify-center transition"
+        >
+          Back to Log in
         </Link>
       </div>
     </AuthSplitShell>
