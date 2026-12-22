@@ -1,15 +1,18 @@
 import { FormEvent, useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CheckCircle2, CreditCard, Download, FileCheck2, Receipt, Trash2, X } from 'lucide-react';
-import { api } from '../lib/api';
+import { CheckCircle2, CreditCard, Download, Eye, FileCheck2, Receipt, Trash2, X } from 'lucide-react';
+import { api, getToken } from '../lib/api';
 import { showOsNotification } from '../lib/pushNotifications';
+import { QuotationDocumentView } from '../components/QuotationDocumentView';
 import { ConfirmDeleteModal } from '../components/ConfirmDeleteModal';
 
 export function InvoicesPage() {
   const queryClient = useQueryClient();
   const location = useLocation();
   const [toastMsg, setToastMsg] = useState('');
+  const [errMsg, setErrMsg] = useState('');
+  const [previewInvoiceId, setPreviewInvoiceId] = useState<string | null>(null);
   const [payInvoice, setPayInvoice] = useState<any>(null);
   const [showAllInvoices, setShowAllInvoices] = useState(false);
   const [confirmDeleteInvoice, setConfirmDeleteInvoice] = useState<{ id: string; number: string } | null>(null);
@@ -24,6 +27,35 @@ export function InvoicesPage() {
     queryKey: ['invoices'],
     queryFn: () => api<{ invoices: any[] }>('/invoices'),
   });
+
+  const { data: previewDetail } = useQuery({
+    queryKey: ['invoice-detail', previewInvoiceId],
+    queryFn: () => api<{ invoice: any; items: any[]; business: any; quotation: any }>(`/invoices/${previewInvoiceId}`),
+    enabled: Boolean(previewInvoiceId),
+  });
+
+  const downloadInvoicePdf = async (id: string, invoiceNumber?: string) => {
+    try {
+      setErrMsg('');
+      const token = getToken();
+      const res = await fetch(`/api/invoices/${id}/pdf`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        credentials: 'include',
+      });
+      if (!res.ok) throw new Error('Could not download PDF');
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `${invoiceNumber || 'invoice'}.pdf`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (err: any) {
+      setErrMsg(err?.message || 'Failed to download PDF');
+    }
+  };
 
   const payMut = useMutation({
     mutationFn: ({ id, payload }: { id: string; payload: any }) =>
@@ -90,6 +122,11 @@ export function InvoicesPage() {
           <span>{toastMsg}</span>
         </div>
       )}
+      {errMsg && (
+        <div className="px-4 py-2.5 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-semibold">
+          {errMsg}
+        </div>
+      )}
 
       <div className="space-y-3">
         {invoices.length === 0 ? (
@@ -136,16 +173,25 @@ export function InvoicesPage() {
               </div>
 
               <div className="flex flex-wrap items-center gap-1.5">
-                <a
-                  href={`/api/invoices/${inv.id}/pdf`}
-                  target="_blank"
-                  rel="noreferrer"
+                <button
+                  type="button"
+                  onClick={() => setPreviewInvoiceId(inv.id)}
+                  title="View Document"
+                  aria-label="View Document"
+                  className="h-9 w-9 rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200 inline-flex items-center justify-center cursor-pointer transition-colors"
+                >
+                  <Eye className="h-4 w-4" />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => void downloadInvoicePdf(inv.id, inv.invoice_number)}
                   title="Download PDF"
                   aria-label="Download PDF"
-                  className="h-9 w-9 rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200 inline-flex items-center justify-center transition-colors"
+                  className="h-9 w-9 rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200 inline-flex items-center justify-center cursor-pointer transition-colors"
                 >
                   <Download className="h-4 w-4" />
-                </a>
+                </button>
 
                 {(inv.document_type || 'invoice') === 'proforma' && (
                   <button
@@ -238,6 +284,87 @@ export function InvoicesPage() {
                 <button type="submit" disabled={payMut.isPending} className="btn-primary px-5 py-2 text-sm cursor-pointer">Save Payment</button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+      {previewInvoiceId && (
+        <div className="fixed inset-0 z-[90] bg-slate-900/60 flex items-start justify-center ios-modal-overlay overflow-y-auto">
+          <div className="w-full max-w-3xl my-4 mx-auto space-y-3">
+            <div className="flex items-center justify-between bg-white rounded-xl px-4 py-2.5 border border-slate-200">
+              <p className="text-sm font-bold text-slate-800">
+                {previewDetail?.invoice?.invoice_number || 'Document Preview'}
+              </p>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => void downloadInvoicePdf(previewInvoiceId, previewDetail?.invoice?.invoice_number)}
+                  className="btn-primary px-3.5 py-2 text-xs inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Download className="h-3.5 w-3.5" /> Download PDF
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPreviewInvoiceId(null)}
+                  className="p-2 rounded-xl bg-white border border-slate-200 cursor-pointer"
+                  title="Close"
+                  aria-label="Close"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+            {!previewDetail ? (
+              <div className="card p-8 text-center text-sm text-slate-500">Loading document...</div>
+            ) : (
+              (() => {
+                const inv = previewDetail.invoice;
+                const biz = previewDetail.business;
+                const linkedQ = previewDetail.quotation;
+                const isProforma = (inv.document_type || 'invoice') === 'proforma';
+                const fromDetails =
+                  inv.from_details ||
+                  linkedQ?.from_details ||
+                  [
+                    biz?.business_name || linkedQ?.prepared_by,
+                    biz?.address,
+                    [biz?.business_phone, biz?.business_email].filter(Boolean).join(' | '),
+                    biz?.gstin ? `GSTIN: ${biz.gstin}` : '',
+                  ]
+                    .filter(Boolean)
+                    .join('\n');
+
+                return (
+                  <QuotationDocumentView
+                    documentTitle={isProforma ? 'PRO FORMA INVOICE' : 'INVOICE'}
+                    numberLabel={isProforma ? 'ProForma No.' : 'Invoice No.'}
+                    issuedLabel="Issued Date"
+                    validLabel="Due Date"
+                    hsnCode={inv.hsn_code}
+                    quotationNumber={inv.invoice_number}
+                    issuedDate={inv.invoice_date}
+                    validDate={inv.due_date}
+                    fromDetails={fromDetails}
+                    billToName={inv.customer_name}
+                    billToBusiness={inv.business_name}
+                    billToPhone={inv.phone}
+                    billToEmail={inv.email}
+                    billToAddress={inv.billing_address}
+                    billToGstin={inv.customer_gstin}
+                    currency={inv.currency}
+                    gstMode={inv.gst_mode}
+                    items={previewDetail.items || []}
+                    subtotal={Number(inv.subtotal || 0)}
+                    cgstAmount={Number(inv.cgst_amount || 0)}
+                    sgstAmount={Number(inv.sgst_amount || 0)}
+                    igstAmount={Number(inv.igst_amount || 0)}
+                    discountAmount={Number(inv.discount_total || 0)}
+                    additionalCharges={Number(inv.additional_charges || 0)}
+                    grandTotal={Number(inv.grand_total || 0)}
+                    termsAndConditions={linkedQ?.terms_and_conditions || inv.payment_terms}
+                  />
+                );
+              })()
+            )}
           </div>
         </div>
       )}

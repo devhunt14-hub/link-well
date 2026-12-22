@@ -157,9 +157,11 @@ export function AppLayout({ children }: { children: ReactNode }) {
     billing_address: '',
     customer_gstin: '',
   });
-  const [qqItems, setQqItems] = useState<Array<{ item_name: string; quantity: number; unit_price: number; tax_rate: number }>>([
-    { item_name: '', quantity: 1, unit_price: 0, tax_rate: 18 },
+  const [qqItems, setQqItems] = useState<Array<{ item_name: string; description: string; quantity: string; unit_price: string; tax_rate: string }>>([
+    { item_name: '', description: '', quantity: '1', unit_price: '', tax_rate: '18' },
   ]);
+  const [qqLoading, setQqLoading] = useState(false);
+  const qqEndRef = useRef<HTMLDivElement | null>(null);
 
   // Quick QR Scanner state
   const qrScannerRef = useRef<Html5Qrcode | null>(null);
@@ -365,7 +367,9 @@ export function AppLayout({ children }: { children: ReactNode }) {
 
   const handleQuickQuotationSubmit = async (e: FormEvent) => {
     e.preventDefault();
+    if (qqLoading) return;
     setQuickErr('');
+    setQqLoading(true);
     try {
       const fromDetails = formatFromDetails(qqFrom);
       saveFromDetails(qqFrom, user?.id);
@@ -381,6 +385,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
           customer_gstin: qqForm.customer_gstin,
           items: qqItems.map((it) => ({
             item_name: it.item_name.trim() || 'Service',
+            description: it.description.trim() || '',
             quantity: Number(it.quantity || 1),
             unit_price: Number(it.unit_price || 0),
             tax_rate: Number(it.tax_rate || 0),
@@ -397,7 +402,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
         billing_address: '',
         customer_gstin: '',
       });
-      setQqItems([{ item_name: '', quantity: 1, unit_price: 0, tax_rate: 18 }]);
+      setQqItems([{ item_name: '', description: '', quantity: '1', unit_price: '', tax_rate: '18' }]);
       setQuickModal(null);
       setQuickMsg('Quotation created!');
       void showOsNotification('Quotation Created', 'New quotation created successfully.', '/quotations', {
@@ -406,6 +411,8 @@ export function AppLayout({ children }: { children: ReactNode }) {
       window.setTimeout(() => setQuickMsg(''), 3500);
     } catch (err: any) {
       setQuickErr(err.message || 'Could not create quotation');
+    } finally {
+      setQqLoading(false);
     }
   };
 
@@ -1079,15 +1086,15 @@ export function AppLayout({ children }: { children: ReactNode }) {
       {/* ON-PAGE QUICK QUOTATION MODAL */}
       {quickModal === 'quotation' && (
         <div className="fixed inset-0 z-[90] bg-slate-900/50 flex items-start sm:items-center justify-center ios-modal-overlay">
-          <div className="card w-full max-w-lg my-auto p-4 sm:p-5 ios-modal-card space-y-3.5 animate-fade-up max-h-[90dvh] overflow-y-auto">
-            <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+          <div className="card w-full max-w-lg my-auto p-4 sm:p-5 ios-modal-card flex flex-col max-h-[88dvh] animate-fade-up">
+            <div className="flex items-center justify-between pb-2 border-b border-slate-100 shrink-0">
               <h3 className="font-bold text-base text-slate-900">Quick Quotation</h3>
               <button type="button" onClick={() => setQuickModal(null)} className="p-1.5 rounded-xl bg-slate-100 cursor-pointer" title="Close" aria-label="Close">
                 <X className="h-4 w-4" />
               </button>
             </div>
-            {quickErr && <p className="text-xs text-red-600 bg-red-50 p-2.5 rounded-xl">{quickErr}</p>}
-            <form onSubmit={handleQuickQuotationSubmit} className="space-y-3">
+            {quickErr && <p className="text-xs text-red-600 bg-red-50 p-2.5 rounded-xl mt-2 shrink-0">{quickErr}</p>}
+            <form onSubmit={handleQuickQuotationSubmit} className="space-y-3 overflow-y-auto overscroll-contain pr-1 pt-3 flex-1 min-h-0">
               {/* FROM DETAILS (saved as default when saved) */}
               <div className="p-3 rounded-xl border border-slate-200 bg-slate-50/60 space-y-2">
                 <div className="flex items-center justify-between gap-2">
@@ -1134,7 +1141,10 @@ export function AppLayout({ children }: { children: ReactNode }) {
                   <p className="text-[11px] font-bold text-slate-700 uppercase tracking-wide">Items</p>
                   <button
                     type="button"
-                    onClick={() => setQqItems((prev) => [...prev, { item_name: '', quantity: 1, unit_price: 0, tax_rate: 18 }])}
+                    onClick={() => {
+                      setQqItems((prev) => [...prev, { item_name: '', description: '', quantity: '1', unit_price: '', tax_rate: '18' }]);
+                      window.setTimeout(() => qqEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 50);
+                    }}
                     className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 text-[11px] font-semibold cursor-pointer"
                   >
                     <Plus className="h-3.5 w-3.5" /> Add Item
@@ -1163,16 +1173,24 @@ export function AppLayout({ children }: { children: ReactNode }) {
                         </button>
                       )}
                     </div>
+                    <input
+                      placeholder="Deliverables / Scope (optional)"
+                      value={item.description}
+                      onChange={(e) =>
+                        setQqItems((prev) => prev.map((it, i) => (i === idx ? { ...it, description: e.target.value } : it)))
+                      }
+                      className="input-field text-xs"
+                    />
                     <div className="grid grid-cols-3 gap-2">
                       <div>
                         <label className="block text-[10px] font-semibold text-slate-500 mb-0.5">Quantity</label>
                         <input
                           type="number"
                           min={1}
-                          placeholder="Qty"
+                          placeholder="1"
                           value={item.quantity}
                           onChange={(e) =>
-                            setQqItems((prev) => prev.map((it, i) => (i === idx ? { ...it, quantity: Number(e.target.value) } : it)))
+                            setQqItems((prev) => prev.map((it, i) => (i === idx ? { ...it, quantity: e.target.value } : it)))
                           }
                           className="input-field text-xs"
                         />
@@ -1182,10 +1200,10 @@ export function AppLayout({ children }: { children: ReactNode }) {
                         <input
                           type="number"
                           min={0}
-                          placeholder="Price"
+                          placeholder="0"
                           value={item.unit_price}
                           onChange={(e) =>
-                            setQqItems((prev) => prev.map((it, i) => (i === idx ? { ...it, unit_price: Number(e.target.value) } : it)))
+                            setQqItems((prev) => prev.map((it, i) => (i === idx ? { ...it, unit_price: e.target.value } : it)))
                           }
                           className="input-field text-xs"
                         />
@@ -1195,10 +1213,10 @@ export function AppLayout({ children }: { children: ReactNode }) {
                         <input
                           type="number"
                           min={0}
-                          placeholder="GST %"
+                          placeholder="18"
                           value={item.tax_rate}
                           onChange={(e) =>
-                            setQqItems((prev) => prev.map((it, i) => (i === idx ? { ...it, tax_rate: Number(e.target.value) } : it)))
+                            setQqItems((prev) => prev.map((it, i) => (i === idx ? { ...it, tax_rate: e.target.value } : it)))
                           }
                           className="input-field text-xs"
                         />
@@ -1206,8 +1224,11 @@ export function AppLayout({ children }: { children: ReactNode }) {
                     </div>
                   </div>
                 ))}
+                <div ref={qqEndRef} />
               </div>
-              <button type="submit" className="btn-primary w-full py-2.5 text-xs cursor-pointer">Create Quotation</button>
+              <button type="submit" disabled={qqLoading} className="btn-primary w-full py-2.5 text-xs cursor-pointer disabled:opacity-60">
+                {qqLoading ? 'Creating...' : 'Create Quotation'}
+              </button>
             </form>
           </div>
         </div>

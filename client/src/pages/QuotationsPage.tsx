@@ -489,24 +489,6 @@ export function QuotationsPage() {
                     <Copy className="h-4 w-4" />
                   </IconActionBtn>
 
-                  <IconActionBtn
-                    label="Share via WhatsApp"
-                    href={`https://wa.me/${(q.phone || '').replace(/\D/g, '')}?text=${waText}`}
-                    className="bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
-                  >
-                    <MessageCircle className="h-4 w-4" />
-                  </IconActionBtn>
-
-                  {q.status === 'draft' && (
-                    <IconActionBtn
-                      label="Mark as Sent"
-                      onClick={() => sendMut.mutate(q.id)}
-                      className="bg-blue-50 text-blue-800 hover:bg-blue-100"
-                    >
-                      <Send className="h-4 w-4" />
-                    </IconActionBtn>
-                  )}
-
                   {q.invoice_id ? (
                     <IconActionBtn
                       label={
@@ -540,6 +522,14 @@ export function QuotationsPage() {
                       </IconActionBtn>
                     </>
                   )}
+
+                  <IconActionBtn
+                    label="Share via WhatsApp"
+                    href={`https://wa.me/${(q.phone || '').replace(/\D/g, '')}?text=${waText}`}
+                    className="bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+                  >
+                    <MessageCircle className="h-4 w-4" />
+                  </IconActionBtn>
 
                   <IconActionBtn
                     label="Delete Quotation"
@@ -635,7 +625,7 @@ export function QuotationsPage() {
                     disabled={createMut.isPending}
                     className="btn-primary px-6 py-2.5 text-xs cursor-pointer"
                   >
-                    {createMut.isPending ? 'Saving...' : 'Save Quotation'}
+                    {createMut.isPending ? 'Creating...' : 'Save Quotation'}
                   </button>
                 </div>
               </div>
@@ -937,7 +927,7 @@ export function QuotationsPage() {
                       Preview Format
                     </button>
                     <button type="submit" disabled={createMut.isPending} className="btn-primary px-6 py-2.5 text-xs cursor-pointer">
-                      {createMut.isPending ? 'Saving...' : 'Save Quotation'}
+                      {createMut.isPending ? 'Creating...' : 'Save Quotation'}
                     </button>
                   </div>
                 </div>

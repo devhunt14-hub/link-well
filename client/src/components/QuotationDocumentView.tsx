@@ -11,6 +11,11 @@ export interface QuotationDocItem {
 }
 
 export interface QuotationDocProps {
+  documentTitle?: string;
+  numberLabel?: string;
+  issuedLabel?: string;
+  validLabel?: string;
+  hsnCode?: string | null;
   quotationNumber?: string | null;
   issuedDate?: string | null;
   validDate?: string | null;
@@ -65,6 +70,11 @@ export function amountToRupeesWords(amount: number): string {
 }
 
 export function QuotationDocumentView({
+  documentTitle = 'QUOTATION',
+  numberLabel = 'Quotation No.',
+  issuedLabel = 'Issued Date',
+  validLabel = 'Valid Date',
+  hsnCode,
   quotationNumber,
   issuedDate,
   validDate,
@@ -111,22 +121,29 @@ export function QuotationDocumentView({
         {/* Header Row */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <h2 className="text-2xl sm:text-3xl font-extrabold text-blue-700 tracking-wider uppercase">
-            QUOTATION
+            {documentTitle}
           </h2>
 
-          <div className="grid grid-cols-3 border border-slate-200 rounded-xl divide-x divide-slate-200 bg-white/90 text-left w-full sm:w-auto sm:min-w-[300px]">
-            <div className="px-3 py-2 min-w-0">
-              <p className="text-[10px] font-medium text-slate-500 truncate">Quotation No.</p>
-              <p className="text-xs font-bold text-slate-900 truncate mt-0.5">{quotationNumber?.trim() || '—'}</p>
+          <div className="space-y-1 w-full sm:w-auto">
+            <div className="grid grid-cols-3 border border-slate-200 rounded-xl divide-x divide-slate-200 bg-white/90 text-left w-full sm:w-auto sm:min-w-[300px]">
+              <div className="px-3 py-2 min-w-0">
+                <p className="text-[10px] font-medium text-slate-500 truncate">{numberLabel}</p>
+                <p className="text-xs font-bold text-slate-900 truncate mt-0.5">{quotationNumber?.trim() || '—'}</p>
+              </div>
+              <div className="px-3 py-2 min-w-0">
+                <p className="text-[10px] font-medium text-slate-500 truncate">{issuedLabel}</p>
+                <p className="text-xs font-bold text-slate-900 truncate mt-0.5">{issuedDate?.trim() || '—'}</p>
+              </div>
+              <div className="px-3 py-2 min-w-0">
+                <p className="text-[10px] font-medium text-slate-500 truncate">{validLabel}</p>
+                <p className="text-xs font-bold text-slate-900 truncate mt-0.5">{validDate?.trim() || '—'}</p>
+              </div>
             </div>
-            <div className="px-3 py-2 min-w-0">
-              <p className="text-[10px] font-medium text-slate-500 truncate">Issued Date</p>
-              <p className="text-xs font-bold text-slate-900 truncate mt-0.5">{issuedDate?.trim() || '—'}</p>
-            </div>
-            <div className="px-3 py-2 min-w-0">
-              <p className="text-[10px] font-medium text-slate-500 truncate">Valid Date</p>
-              <p className="text-xs font-bold text-slate-900 truncate mt-0.5">{validDate?.trim() || '—'}</p>
-            </div>
+            {hsnCode && String(hsnCode).trim() && (
+              <p className="text-[11px] font-semibold text-slate-600 text-right">
+                HSN Code: {String(hsnCode).trim()}
+              </p>
+            )}
           </div>
         </div>
 

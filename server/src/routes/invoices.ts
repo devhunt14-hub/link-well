@@ -1,10 +1,10 @@
 import { Router, Request, Response } from 'express';
 import { z } from 'zod';
 import { v4 as uuidv4 } from 'uuid';
-import PDFDocument from 'pdfkit';
 import { execute, queryAll, queryOne } from '../db/client.js';
 import { requireAuth } from '../middleware/auth.js';
 import { calculateGstTotals } from '../utils/gst.js';
+import { streamCommercialPdf } from '../utils/pdfDocument.js';
 import { emitToUser } from '../services/realtime.js';
 import { logActivity } from '../services/activity.js';
 
@@ -185,8 +185,8 @@ router.post('/from-quotation/:quotationId', requireAuth, async (req: Request, re
       customer_name, business_name, phone, email, billing_address, customer_gstin,
       invoice_date, due_date, currency, gst_mode, subtotal, discount_total,
       taxable_amount, cgst_amount, sgst_amount, igst_amount, additional_charges,
-      grand_total, paid_amount, balance_due, payment_terms, notes, document_type, hsn_code, status
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, 'issued')`,
+      grand_total, paid_amount, balance_due, payment_terms, notes, from_details, document_type, hsn_code, status
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, 'issued')`,
     [
       invoiceId,
       userId,
@@ -215,6 +215,7 @@ router.post('/from-quotation/:quotationId', requireAuth, async (req: Request, re
       q.grand_total,
       q.payment_terms,
       `Converted from Quotation ${q.quotation_number}`,
+      q.from_details || null,
       documentType,
       hsnCode,
     ]
@@ -301,12 +302,15 @@ router.get('/:id', requireAuth, async (req: Request, res: Response) => {
     res.status(404).json({ error: 'Invoice not found' });
     return;
   }
-  const [items, payments, business] = await Promise.all([
+  const [items, payments, business, linkedQuote] = await Promise.all([
     queryAll(`SELECT * FROM invoice_items WHERE invoice_id = ? ORDER BY sort_order ASC`, [String(req.params.id)]),
     queryAll(`SELECT * FROM payments WHERE invoice_id = ? ORDER BY payment_date DESC, created_at DESC`, [String(req.params.id)]),
     queryOne(`SELECT * FROM business_profiles WHERE user_id = ?`, [userId]),
+    (invoice as any).quotation_id
+      ? queryOne<Record<string, any>>(`SELECT from_details, terms_and_conditions, prepared_by FROM quotations WHERE id = ?`, [String((invoice as any).quotation_id)])
+      : Promise.resolve(null),
   ]);
-  res.json({ invoice, items, payments, business });
+  res.json({ invoice, items, payments, business, quotation: linkedQuote });
 });
 
 router.post('/:id/payments', requireAuth, async (req: Request, res: Response) => {
@@ -376,42 +380,46 @@ router.get('/:id/pdf', requireAuth, async (req: Request, res: Response) => {
     res.status(404).json({ error: 'Invoice not found' });
     return;
   }
-  const items = await queryAll<Record<string, any>>(`SELECT * FROM invoice_items WHERE invoice_id = ? ORDER BY sort_order ASC`, [inv.id]);
-  const biz = await queryOne<Record<string, any>>(`SELECT * FROM business_profiles WHERE user_id = ?`, [userId]);
-
-  const doc = new PDFDocument({ margin: 40, size: 'A4' });
-  res.setHeader('Content-Type', 'application/pdf');
-  res.setHeader('Content-Disposition', `attachment; filename="${inv.invoice_number}.pdf"`);
-  doc.pipe(res);
-
-  doc.fontSize(20).fillColor('#5b21b6').text(biz?.business_name || req.user!.full_name);
-  doc.fontSize(10).fillColor('#4b5563').text(biz?.address || '');
-  if (biz?.gstin) doc.text(`GSTIN: ${biz.gstin}`);
-  doc.moveDown();
+  const [items, biz, linkedQuote] = await Promise.all([
+    queryAll<Record<string, any>>(`SELECT * FROM invoice_items WHERE invoice_id = ? ORDER BY sort_order ASC`, [inv.id]),
+    queryOne<Record<string, any>>(`SELECT * FROM business_profiles WHERE user_id = ?`, [userId]),
+    inv.quotation_id
+      ? queryOne<Record<string, any>>(`SELECT from_details, terms_and_conditions, prepared_by FROM quotations WHERE id = ?`, [String(inv.quotation_id)])
+      : Promise.resolve(null),
+  ]);
 
   const isProforma = (inv.document_type || 'invoice') === 'proforma';
-  doc.fontSize(16).fillColor('#111827').text(`${isProforma ? 'PROFORMA INVOICE' : 'TAX INVOICE'}: ${inv.invoice_number}`, { align: 'right' });
-  doc.fontSize(10).text(`Date: ${inv.invoice_date} | Due: ${inv.due_date} | Status: ${String(inv.status).toUpperCase()}`, { align: 'right' });
-  if (inv.hsn_code) doc.fontSize(10).text(`HSN Code: ${inv.hsn_code}`, { align: 'right' });
-  doc.moveDown();
-
-  doc.fontSize(11).fillColor('#111827').text(`Bill To: ${inv.customer_name}`);
-  if (inv.business_name) doc.fontSize(10).text(inv.business_name);
-  if (inv.billing_address) doc.text(inv.billing_address);
-  if (inv.customer_gstin) doc.text(`Customer GSTIN: ${inv.customer_gstin}`);
-  doc.moveDown();
-
-  for (const it of items) {
-    doc.text(`${it.item_name}  |  Qty: ${it.quantity}  |  ${inv.currency} ${it.unit_price}  |  Tax: ${it.tax_rate}%  |  Total: ${inv.currency} ${it.line_total}`);
-  }
-
-  doc.moveDown();
-  doc.text(`Grand Total: ${inv.currency} ${inv.grand_total}`, { align: 'right' });
-  doc.text(`Paid Amount: ${inv.currency} ${inv.paid_amount}`, { align: 'right' });
-  doc.fontSize(13).fillColor('#5b21b6').text(`Balance Due: ${inv.currency} ${inv.balance_due}`, { align: 'right' });
-  doc.moveDown(2);
-  doc.fontSize(8.5).fillColor('#1d4ed8').text('Generated By LeadNote', { align: 'center' });
-  doc.end();
+  streamCommercialPdf(res, {
+    documentTitle: isProforma ? 'PRO FORMA INVOICE' : 'INVOICE',
+    filename: inv.invoice_number || (isProforma ? 'proforma-invoice' : 'invoice'),
+    numberLabel: isProforma ? 'ProForma No.' : 'Invoice No.',
+    documentNumber: inv.invoice_number ? String(inv.invoice_number) : '—',
+    issuedDateLabel: 'Issued Date',
+    issuedDate: inv.invoice_date ? String(inv.invoice_date) : '—',
+    validDateLabel: 'Due Date',
+    validDate: inv.due_date ? String(inv.due_date) : '—',
+    hsnCode: inv.hsn_code,
+    fromDetails: inv.from_details || linkedQuote?.from_details,
+    preparedBy: linkedQuote?.prepared_by || req.user!.full_name,
+    business: biz,
+    customerName: inv.customer_name,
+    businessName: inv.business_name,
+    billingAddress: inv.billing_address,
+    phone: inv.phone,
+    email: inv.email,
+    customerGstin: inv.customer_gstin,
+    currency: inv.currency,
+    gstMode: inv.gst_mode,
+    subtotal: Number(inv.subtotal || 0),
+    cgstAmount: Number(inv.cgst_amount || 0),
+    sgstAmount: Number(inv.sgst_amount || 0),
+    igstAmount: Number(inv.igst_amount || 0),
+    discountTotal: Number(inv.discount_total || 0),
+    additionalCharges: Number(inv.additional_charges || 0),
+    grandTotal: Number(inv.grand_total || 0),
+    termsAndConditions: linkedQuote?.terms_and_conditions || inv.payment_terms,
+    items,
+  });
 });
 
 router.delete('/:id', requireAuth, async (req: Request, res: Response) => {
