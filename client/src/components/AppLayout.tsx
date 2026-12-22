@@ -1164,36 +1164,45 @@ export function AppLayout({ children }: { children: ReactNode }) {
                       )}
                     </div>
                     <div className="grid grid-cols-3 gap-2">
-                      <input
-                        type="number"
-                        min={1}
-                        placeholder="Qty"
-                        value={item.quantity}
-                        onChange={(e) =>
-                          setQqItems((prev) => prev.map((it, i) => (i === idx ? { ...it, quantity: Number(e.target.value) } : it)))
-                        }
-                        className="input-field text-xs"
-                      />
-                      <input
-                        type="number"
-                        min={0}
-                        placeholder="Price"
-                        value={item.unit_price}
-                        onChange={(e) =>
-                          setQqItems((prev) => prev.map((it, i) => (i === idx ? { ...it, unit_price: Number(e.target.value) } : it)))
-                        }
-                        className="input-field text-xs"
-                      />
-                      <input
-                        type="number"
-                        min={0}
-                        placeholder="GST %"
-                        value={item.tax_rate}
-                        onChange={(e) =>
-                          setQqItems((prev) => prev.map((it, i) => (i === idx ? { ...it, tax_rate: Number(e.target.value) } : it)))
-                        }
-                        className="input-field text-xs"
-                      />
+                      <div>
+                        <label className="block text-[10px] font-semibold text-slate-500 mb-0.5">Quantity</label>
+                        <input
+                          type="number"
+                          min={1}
+                          placeholder="Qty"
+                          value={item.quantity}
+                          onChange={(e) =>
+                            setQqItems((prev) => prev.map((it, i) => (i === idx ? { ...it, quantity: Number(e.target.value) } : it)))
+                          }
+                          className="input-field text-xs"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] font-semibold text-slate-500 mb-0.5">Price</label>
+                        <input
+                          type="number"
+                          min={0}
+                          placeholder="Price"
+                          value={item.unit_price}
+                          onChange={(e) =>
+                            setQqItems((prev) => prev.map((it, i) => (i === idx ? { ...it, unit_price: Number(e.target.value) } : it)))
+                          }
+                          className="input-field text-xs"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] font-semibold text-slate-500 mb-0.5">GST (%)</label>
+                        <input
+                          type="number"
+                          min={0}
+                          placeholder="GST %"
+                          value={item.tax_rate}
+                          onChange={(e) =>
+                            setQqItems((prev) => prev.map((it, i) => (i === idx ? { ...it, tax_rate: Number(e.target.value) } : it)))
+                          }
+                          className="input-field text-xs"
+                        />
+                      </div>
                     </div>
                   </div>
                 ))}
