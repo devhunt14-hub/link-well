@@ -43,8 +43,9 @@ export async function processDueReminders(): Promise<number> {
               up.alarm_sound, up.default_snooze_minutes, up.max_snooze_count, up.unlimited_snooze
        FROM meeting_reminders mr
        JOIN meetings m ON m.id = mr.meeting_id
+       JOIN users u ON u.id = mr.user_id
        LEFT JOIN user_profiles up ON up.user_id = mr.user_id
-       WHERE mr.status = 'scheduled' AND mr.trigger_at <= ?`,
+       WHERE mr.status = 'scheduled' AND mr.trigger_at <= ? AND COALESCE(u.role, 'user') != 'admin'`,
       [lookaheadIso]
     );
 

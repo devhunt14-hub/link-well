@@ -10,6 +10,7 @@ import { getCurrentTimeStr, getTodayDateStr } from '../lib/countryCodes';
 const SNOOZE_OPTIONS = [5, 10, 15, 20, 30];
 
 export function AlarmModal() {
+  const user = useAuthStore((s) => s.user);
   const activeAlarms = useAuthStore((s) => s.activeAlarms);
   const removeAlarm = useAuthStore((s) => s.removeAlarm);
   const navigate = useNavigate();
@@ -20,7 +21,8 @@ export function AlarmModal() {
   const [nextDate, setNextDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [nextTime, setNextTime] = useState('10:00');
 
-  const current = activeAlarms[0];
+  const isAdmin = user?.role === 'admin';
+  const current = isAdmin ? undefined : activeAlarms[0];
 
   useEffect(() => {
     if (current) {

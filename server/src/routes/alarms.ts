@@ -14,6 +14,10 @@ router.get('/cron', async (_req: Request, res: Response) => {
 
 router.get('/active', requireAuth, async (req: Request, res: Response) => {
   await processDueReminders().catch(() => {});
+  if (req.user!.role === 'admin') {
+    res.json({ alarms: [], nextTriggerAt: null });
+    return;
+  }
   const [rows, nextRow] = await Promise.all([
     queryAll<{ id: string; payload: string; triggered_at: string }>(
       `SELECT id, payload, triggered_at FROM alarm_events WHERE user_id = ? AND status = 'ringing' ORDER BY triggered_at DESC`,

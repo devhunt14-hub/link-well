@@ -39,9 +39,14 @@ export function RealtimeBridge() {
       unsubFcm = unsub;
     });
 
-    // Fetch & poll active ringing alarms + schedule exact timeout for next due reminder
+    // Fetch & poll active ringing alarms + schedule exact timeout for next due reminder (non-admin only)
     let exactAlarmTimer: number | null = null;
+    const isAdmin = user.role === 'admin';
     const fetchActiveAlarms = () => {
+      if (isAdmin) {
+        setAlarms([]);
+        return;
+      }
       api<{ alarms: AlarmPayload[]; nextTriggerAt?: string | null }>('/alarms/active')
         .then((res) => {
           setAlarms(res.alarms || []);
@@ -186,6 +191,7 @@ export function RealtimeBridge() {
     socket.on('site-config:changed', () => invalidateAndBroadcast(['site-config']));
 
     socket.on('alarm:ring', (payload: AlarmPayload) => {
+      if (user.role === 'admin') return;
       pushAlarm(payload);
       invalidateAndBroadcast(['dashboard', 'notifications', 'meetings']);
       if ('Notification' in window && Notification.permission === 'granted') {
