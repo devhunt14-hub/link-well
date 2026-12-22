@@ -6,16 +6,20 @@ import {
   Copy,
   Download,
   Eye,
+  FileSpreadsheet,
   FileText,
   MessageCircle,
   Minus,
   Plus,
   Receipt,
+  Save,
   Send,
   Trash2,
   X,
 } from 'lucide-react';
 import { api, getToken } from '../lib/api';
+import { useAuthStore } from '../store/authStore';
+import { formatFromDetails, loadSavedFromDetails, saveFromDetails } from '../lib/quotationDefaults';
 import { QuotationDocumentView } from '../components/QuotationDocumentView';
 import { ConfirmDeleteModal } from '../components/ConfirmDeleteModal';
 
@@ -74,6 +78,7 @@ function IconActionBtn({
 }
 
 export function QuotationsPage() {
+  const { user } = useAuthStore();
   const [searchParams] = useSearchParams();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
@@ -108,16 +113,17 @@ export function QuotationsPage() {
     }
   };
 
+  const savedFrom = loadSavedFromDetails(user?.id);
   const [form, setForm] = useState({
     quotation_number: '',
     quotation_date: '',
     valid_until: '',
-    from_name: '',
-    from_business: '',
-    from_phone: '',
-    from_email: '',
-    from_address: '',
-    from_gstin: '',
+    from_name: savedFrom.from_name,
+    from_business: savedFrom.from_business,
+    from_phone: savedFrom.from_phone,
+    from_email: savedFrom.from_email,
+    from_address: savedFrom.from_address,
+    from_gstin: savedFrom.from_gstin,
     customer_name: '',
     business_name: '',
     phone: '',
@@ -155,17 +161,7 @@ export function QuotationsPage() {
     enabled: Boolean(previewQuoteId),
   });
 
-  const buildFromDetails = () =>
-    [
-      form.from_name,
-      form.from_business,
-      form.from_address,
-      [form.from_phone, form.from_email].filter(Boolean).join(' • '),
-      form.from_gstin ? `GSTIN: ${form.from_gstin}` : '',
-    ]
-      .map((s) => s.trim())
-      .filter(Boolean)
-      .join('\n');
+  const buildFromDetails = () => formatFromDetails(form);
 
   const buildTermsString = () =>
     form.termsList
@@ -202,16 +198,17 @@ export function QuotationsPage() {
   });
 
   const resetForm = () => {
+    const defaults = loadSavedFromDetails(user?.id);
     setForm({
       quotation_number: '',
       quotation_date: '',
       valid_until: '',
-      from_name: '',
-      from_business: '',
-      from_phone: '',
-      from_email: '',
-      from_address: '',
-      from_gstin: '',
+      from_name: defaults.from_name,
+      from_business: defaults.from_business,
+      from_phone: defaults.from_phone,
+      from_email: defaults.from_email,
+      from_address: defaults.from_address,
+      from_gstin: defaults.from_gstin,
       customer_name: '',
       business_name: '',
       phone: '',
@@ -232,6 +229,7 @@ export function QuotationsPage() {
   const createMut = useMutation({
     mutationFn: (payload: any) => api<{ quotation: any }>('/quotations', { method: 'POST', body: JSON.stringify(payload) }),
     onSuccess: (res) => {
+      saveFromDetails(form, user?.id);
       setErrMsg('');
       setShowBuilder(false);
       setBuilderTab('form');
@@ -282,6 +280,22 @@ export function QuotationsPage() {
     },
     onError: (err: any) => {
       setErrMsg(err?.message || 'Could not convert quotation to ProForma Invoice');
+    },
+  });
+
+  const convertToInvoiceMut = useMutation({
+    mutationFn: (id: string) =>
+      api(`/invoices/from-quotation/${id}`, {
+        method: 'POST',
+        body: JSON.stringify({ document_type: 'invoice' }),
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['quotations'] });
+      queryClient.invalidateQueries({ queryKey: ['invoices'] });
+      navigate('/invoices');
+    },
+    onError: (err: any) => {
+      setErrMsg(err?.message || 'Could not convert quotation to Invoice');
     },
   });
 
@@ -493,16 +507,25 @@ export function QuotationsPage() {
                       <Receipt className="h-4 w-4" />
                     </IconActionBtn>
                   ) : (
-                    <IconActionBtn
-                      label="Convert to ProForma Invoice"
-                      onClick={() => {
-                        setProformaTarget({ id: q.id, number: q.quotation_number });
-                        setHsnCode('');
-                      }}
-                      className="bg-blue-700 text-white hover:bg-blue-800"
-                    >
-                      <Receipt className="h-4 w-4" />
-                    </IconActionBtn>
+                    <>
+                      <IconActionBtn
+                        label="Convert to ProForma Invoice"
+                        onClick={() => {
+                          setProformaTarget({ id: q.id, number: q.quotation_number });
+                          setHsnCode('');
+                        }}
+                        className="bg-indigo-600 text-white hover:bg-indigo-700"
+                      >
+                        <FileSpreadsheet className="h-4 w-4" />
+                      </IconActionBtn>
+                      <IconActionBtn
+                        label="Convert to Invoice"
+                        onClick={() => convertToInvoiceMut.mutate(q.id)}
+                        className="bg-blue-700 text-white hover:bg-blue-800"
+                      >
+                        <Receipt className="h-4 w-4" />
+                      </IconActionBtn>
+                    </>
                   )}
 
                   <IconActionBtn
@@ -639,7 +662,21 @@ export function QuotationsPage() {
                 {/* FROM & BILL TO */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="p-3.5 rounded-xl border border-slate-200 bg-slate-50/50 space-y-2">
-                    <p className="text-xs font-bold text-blue-700 uppercase">FROM (Optional)</p>
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-xs font-bold text-blue-700 uppercase">FROM (Optional)</p>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          saveFromDetails(form, user?.id);
+                          setToastMsg('Default From details saved!');
+                          window.setTimeout(() => setToastMsg(''), 3000);
+                        }}
+                        title="Save From Details as Default"
+                        className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 text-[11px] font-semibold cursor-pointer"
+                      >
+                        <Save className="h-3 w-3" /> Save Default
+                      </button>
+                    </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                       <input
                         value={form.from_name}

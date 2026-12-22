@@ -35,10 +35,13 @@ import {
   CheckCircle2,
   Search,
   CalendarDays,
+  Save,
   Share2,
+  Trash2,
 } from 'lucide-react';
 import { useAuthStore } from '../store/authStore';
 import { api } from '../lib/api';
+import { formatFromDetails, loadSavedFromDetails, saveFromDetails } from '../lib/quotationDefaults';
 import { shareApplication } from '../lib/share';
 import { BrandLogo, useSiteConfig } from '../lib/siteConfig';
 import { enableDevicePushNotifications, showOsNotification, unregisterDevicePushOnLogout } from '../lib/pushNotifications';
@@ -145,15 +148,18 @@ export function AppLayout({ children }: { children: ReactNode }) {
 
   const [qcCountryCode, setQcCountryCode] = useState('+91');
   // Quick Quotation form
+  const [qqFrom, setQqFrom] = useState(() => loadSavedFromDetails(user?.id));
   const [qqForm, setQqForm] = useState({
     customer_name: '',
     business_name: '',
     customer_phone: '',
-    item_name: '',
-    quantity: 1,
-    unit_price: 0,
-    tax_rate: 18,
+    email: '',
+    billing_address: '',
+    customer_gstin: '',
   });
+  const [qqItems, setQqItems] = useState<Array<{ item_name: string; quantity: number; unit_price: number; tax_rate: number }>>([
+    { item_name: '', quantity: 1, unit_price: 0, tax_rate: 18 },
+  ]);
 
   // Quick QR Scanner state
   const qrScannerRef = useRef<Html5Qrcode | null>(null);
@@ -361,25 +367,37 @@ export function AppLayout({ children }: { children: ReactNode }) {
     e.preventDefault();
     setQuickErr('');
     try {
+      const fromDetails = formatFromDetails(qqFrom);
+      saveFromDetails(qqFrom, user?.id);
       await api('/quotations', {
         method: 'POST',
         body: JSON.stringify({
+          from_details: fromDetails || undefined,
           customer_name: qqForm.customer_name,
           business_name: qqForm.business_name,
-          customer_phone: qqForm.customer_phone,
-          items: [
-            {
-              item_name: qqForm.item_name || 'Service',
-              quantity: Number(qqForm.quantity || 1),
-              unit_price: Number(qqForm.unit_price || 0),
-              tax_rate: Number(qqForm.tax_rate || 0),
-            },
-          ],
+          phone: qqForm.customer_phone,
+          email: qqForm.email,
+          billing_address: qqForm.billing_address,
+          customer_gstin: qqForm.customer_gstin,
+          items: qqItems.map((it) => ({
+            item_name: it.item_name.trim() || 'Service',
+            quantity: Number(it.quantity || 1),
+            unit_price: Number(it.unit_price || 0),
+            tax_rate: Number(it.tax_rate || 0),
+          })),
         }),
       });
       queryClient.invalidateQueries({ queryKey: ['quotations'] });
       queryClient.invalidateQueries({ queryKey: ['dashboard'] });
-      setQqForm({ customer_name: '', business_name: '', customer_phone: '', item_name: '', quantity: 1, unit_price: 0, tax_rate: 18 });
+      setQqForm({
+        customer_name: '',
+        business_name: '',
+        customer_phone: '',
+        email: '',
+        billing_address: '',
+        customer_gstin: '',
+      });
+      setQqItems([{ item_name: '', quantity: 1, unit_price: 0, tax_rate: 18 }]);
       setQuickModal(null);
       setQuickMsg('Quotation created!');
       window.setTimeout(() => setQuickMsg(''), 3500);
@@ -1058,23 +1076,124 @@ export function AppLayout({ children }: { children: ReactNode }) {
       {/* ON-PAGE QUICK QUOTATION MODAL */}
       {quickModal === 'quotation' && (
         <div className="fixed inset-0 z-[90] bg-slate-900/50 flex items-start sm:items-center justify-center ios-modal-overlay">
-          <div className="card w-full max-w-md my-auto p-4 sm:p-5 ios-modal-card space-y-3.5 animate-fade-up">
+          <div className="card w-full max-w-lg my-auto p-4 sm:p-5 ios-modal-card space-y-3.5 animate-fade-up max-h-[90dvh] overflow-y-auto">
             <div className="flex items-center justify-between pb-2 border-b border-slate-100">
               <h3 className="font-bold text-base text-slate-900">Quick Quotation</h3>
-              <button type="button" onClick={() => setQuickModal(null)} className="p-1.5 rounded-xl bg-slate-100 cursor-pointer">
+              <button type="button" onClick={() => setQuickModal(null)} className="p-1.5 rounded-xl bg-slate-100 cursor-pointer" title="Close" aria-label="Close">
                 <X className="h-4 w-4" />
               </button>
             </div>
             {quickErr && <p className="text-xs text-red-600 bg-red-50 p-2.5 rounded-xl">{quickErr}</p>}
             <form onSubmit={handleQuickQuotationSubmit} className="space-y-3">
-              <input placeholder="Customer Name (optional)" value={qqForm.customer_name} onChange={(e) => setQqForm({ ...qqForm, customer_name: e.target.value })} className="input-field" />
-              <input placeholder="Business Name" value={qqForm.business_name} onChange={(e) => setQqForm({ ...qqForm, business_name: e.target.value })} className="input-field" />
-              <input placeholder="Phone Number" value={qqForm.customer_phone} onChange={(e) => setQqForm({ ...qqForm, customer_phone: e.target.value })} className="input-field" />
-              <input placeholder="Service / Product Item (optional)" value={qqForm.item_name} onChange={(e) => setQqForm({ ...qqForm, item_name: e.target.value })} className="input-field" />
-              <div className="grid grid-cols-3 gap-2">
-                <input type="number" min={1} placeholder="Qty" value={qqForm.quantity} onChange={(e) => setQqForm({ ...qqForm, quantity: Number(e.target.value) })} className="input-field" />
-                <input type="number" min={0} placeholder="Price" value={qqForm.unit_price} onChange={(e) => setQqForm({ ...qqForm, unit_price: Number(e.target.value) })} className="input-field" />
-                <input type="number" min={0} placeholder="GST %" value={qqForm.tax_rate} onChange={(e) => setQqForm({ ...qqForm, tax_rate: Number(e.target.value) })} className="input-field" />
+              {/* FROM DETAILS (saved as default when saved) */}
+              <div className="p-3 rounded-xl border border-slate-200 bg-slate-50/60 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-[11px] font-bold text-blue-700 uppercase tracking-wide">From Details (Optional)</p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      saveFromDetails(qqFrom, user?.id);
+                      setQuickMsg('Default From details saved!');
+                      window.setTimeout(() => setQuickMsg(''), 2500);
+                    }}
+                    title="Save From Details as Default"
+                    className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 text-[11px] font-semibold cursor-pointer"
+                  >
+                    <Save className="h-3 w-3" /> Save
+                  </button>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <input placeholder="Your Name" value={qqFrom.from_name} onChange={(e) => setQqFrom({ ...qqFrom, from_name: e.target.value })} className="input-field bg-white text-xs" />
+                  <input placeholder="Company / Business Name" value={qqFrom.from_business} onChange={(e) => setQqFrom({ ...qqFrom, from_business: e.target.value })} className="input-field bg-white text-xs" />
+                  <input placeholder="Phone" value={qqFrom.from_phone} onChange={(e) => setQqFrom({ ...qqFrom, from_phone: e.target.value })} className="input-field bg-white text-xs" />
+                  <input type="email" placeholder="Email" value={qqFrom.from_email} onChange={(e) => setQqFrom({ ...qqFrom, from_email: e.target.value })} className="input-field bg-white text-xs" />
+                  <input placeholder="Address" value={qqFrom.from_address} onChange={(e) => setQqFrom({ ...qqFrom, from_address: e.target.value })} className="input-field bg-white text-xs sm:col-span-2" />
+                  <input placeholder="GSTIN" value={qqFrom.from_gstin} onChange={(e) => setQqFrom({ ...qqFrom, from_gstin: e.target.value })} className="input-field bg-white text-xs sm:col-span-2" />
+                </div>
+              </div>
+
+              {/* BILL TO DETAILS */}
+              <div className="p-3 rounded-xl border border-slate-200 bg-slate-50/60 space-y-2">
+                <p className="text-[11px] font-bold text-slate-700 uppercase tracking-wide">Bill To Details (Optional)</p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <input placeholder="Customer Name" value={qqForm.customer_name} onChange={(e) => setQqForm({ ...qqForm, customer_name: e.target.value })} className="input-field bg-white text-xs" />
+                  <input placeholder="Business Name" value={qqForm.business_name} onChange={(e) => setQqForm({ ...qqForm, business_name: e.target.value })} className="input-field bg-white text-xs" />
+                  <input placeholder="Phone Number" value={qqForm.customer_phone} onChange={(e) => setQqForm({ ...qqForm, customer_phone: e.target.value })} className="input-field bg-white text-xs" />
+                  <input type="email" placeholder="Email" value={qqForm.email} onChange={(e) => setQqForm({ ...qqForm, email: e.target.value })} className="input-field bg-white text-xs" />
+                  <input placeholder="Billing Address" value={qqForm.billing_address} onChange={(e) => setQqForm({ ...qqForm, billing_address: e.target.value })} className="input-field bg-white text-xs sm:col-span-2" />
+                  <input placeholder="Customer GSTIN" value={qqForm.customer_gstin} onChange={(e) => setQqForm({ ...qqForm, customer_gstin: e.target.value })} className="input-field bg-white text-xs sm:col-span-2" />
+                </div>
+              </div>
+
+              {/* MULTIPLE ITEMS */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <p className="text-[11px] font-bold text-slate-700 uppercase tracking-wide">Items</p>
+                  <button
+                    type="button"
+                    onClick={() => setQqItems((prev) => [...prev, { item_name: '', quantity: 1, unit_price: 0, tax_rate: 18 }])}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 text-[11px] font-semibold cursor-pointer"
+                  >
+                    <Plus className="h-3.5 w-3.5" /> Add Item
+                  </button>
+                </div>
+                {qqItems.map((item, idx) => (
+                  <div key={idx} className="p-2.5 rounded-xl border border-slate-200 bg-white space-y-2">
+                    <div className="flex items-center gap-2">
+                      <input
+                        placeholder={`Item ${idx + 1} (e.g. Service / Product)`}
+                        value={item.item_name}
+                        onChange={(e) =>
+                          setQqItems((prev) => prev.map((it, i) => (i === idx ? { ...it, item_name: e.target.value } : it)))
+                        }
+                        className="input-field text-xs flex-1"
+                      />
+                      {qqItems.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={() => setQqItems((prev) => prev.filter((_, i) => i !== idx))}
+                          className="p-2 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 cursor-pointer"
+                          title="Remove item"
+                          aria-label="Remove item"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      )}
+                    </div>
+                    <div className="grid grid-cols-3 gap-2">
+                      <input
+                        type="number"
+                        min={1}
+                        placeholder="Qty"
+                        value={item.quantity}
+                        onChange={(e) =>
+                          setQqItems((prev) => prev.map((it, i) => (i === idx ? { ...it, quantity: Number(e.target.value) } : it)))
+                        }
+                        className="input-field text-xs"
+                      />
+                      <input
+                        type="number"
+                        min={0}
+                        placeholder="Price"
+                        value={item.unit_price}
+                        onChange={(e) =>
+                          setQqItems((prev) => prev.map((it, i) => (i === idx ? { ...it, unit_price: Number(e.target.value) } : it)))
+                        }
+                        className="input-field text-xs"
+                      />
+                      <input
+                        type="number"
+                        min={0}
+                        placeholder="GST %"
+                        value={item.tax_rate}
+                        onChange={(e) =>
+                          setQqItems((prev) => prev.map((it, i) => (i === idx ? { ...it, tax_rate: Number(e.target.value) } : it)))
+                        }
+                        className="input-field text-xs"
+                      />
+                    </div>
+                  </div>
+                ))}
               </div>
               <button type="submit" className="btn-primary w-full py-2.5 text-xs cursor-pointer">Create Quotation</button>
             </form>
