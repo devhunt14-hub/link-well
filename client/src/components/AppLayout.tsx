@@ -150,6 +150,8 @@ export function AppLayout({ children }: { children: ReactNode }) {
   // Quick Quotation form
   const [qqFrom, setQqFrom] = useState(() => loadSavedFromDetails(user?.id));
   const [qqForm, setQqForm] = useState({
+    quotation_date: '',
+    valid_until: '',
     customer_name: '',
     business_name: '',
     customer_phone: '',
@@ -376,6 +378,8 @@ export function AppLayout({ children }: { children: ReactNode }) {
       await api('/quotations', {
         method: 'POST',
         body: JSON.stringify({
+          quotation_date: qqForm.quotation_date || undefined,
+          valid_until: qqForm.valid_until || undefined,
           from_details: fromDetails || undefined,
           customer_name: qqForm.customer_name,
           business_name: qqForm.business_name,
@@ -395,6 +399,8 @@ export function AppLayout({ children }: { children: ReactNode }) {
       queryClient.invalidateQueries({ queryKey: ['quotations'] });
       queryClient.invalidateQueries({ queryKey: ['dashboard'] });
       setQqForm({
+        quotation_date: '',
+        valid_until: '',
         customer_name: '',
         business_name: '',
         customer_phone: '',
@@ -1095,6 +1101,28 @@ export function AppLayout({ children }: { children: ReactNode }) {
             </div>
             {quickErr && <p className="text-xs text-red-600 bg-red-50 p-2.5 rounded-xl mt-2 shrink-0">{quickErr}</p>}
             <form onSubmit={handleQuickQuotationSubmit} className="space-y-3 overflow-y-auto overscroll-contain pr-1 pt-3 flex-1 min-h-0">
+              {/* ISSUE & VALID DATES */}
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="block text-[10px] font-semibold text-slate-600 mb-0.5">Issue Date (optional)</label>
+                  <input
+                    type="date"
+                    value={qqForm.quotation_date}
+                    onChange={(e) => setQqForm({ ...qqForm, quotation_date: e.target.value })}
+                    className="input-field bg-white text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-semibold text-slate-600 mb-0.5">Valid Until (optional)</label>
+                  <input
+                    type="date"
+                    value={qqForm.valid_until}
+                    onChange={(e) => setQqForm({ ...qqForm, valid_until: e.target.value })}
+                    className="input-field bg-white text-xs"
+                  />
+                </div>
+              </div>
+
               {/* FROM DETAILS (saved as default when saved) */}
               <div className="p-3 rounded-xl border border-slate-200 bg-slate-50/60 space-y-2">
                 <div className="flex items-center justify-between gap-2">
