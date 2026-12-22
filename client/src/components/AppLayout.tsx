@@ -400,6 +400,9 @@ export function AppLayout({ children }: { children: ReactNode }) {
       setQqItems([{ item_name: '', quantity: 1, unit_price: 0, tax_rate: 18 }]);
       setQuickModal(null);
       setQuickMsg('Quotation created!');
+      void showOsNotification('Quotation Created', 'New quotation created successfully.', '/quotations', {
+        tag: `quote-${Date.now()}`,
+      });
       window.setTimeout(() => setQuickMsg(''), 3500);
     } catch (err: any) {
       setQuickErr(err.message || 'Could not create quotation');

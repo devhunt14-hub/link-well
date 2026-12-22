@@ -1,11 +1,15 @@
-import { FormEvent, useState } from 'react';
+import { FormEvent, useEffect, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CreditCard, Download, FileCheck2, Receipt, Trash2, X } from 'lucide-react';
+import { CheckCircle2, CreditCard, Download, FileCheck2, Receipt, Trash2, X } from 'lucide-react';
 import { api } from '../lib/api';
+import { showOsNotification } from '../lib/pushNotifications';
 import { ConfirmDeleteModal } from '../components/ConfirmDeleteModal';
 
 export function InvoicesPage() {
   const queryClient = useQueryClient();
+  const location = useLocation();
+  const [toastMsg, setToastMsg] = useState('');
   const [payInvoice, setPayInvoice] = useState<any>(null);
   const [showAllInvoices, setShowAllInvoices] = useState(false);
   const [confirmDeleteInvoice, setConfirmDeleteInvoice] = useState<{ id: string; number: string } | null>(null);
@@ -31,12 +35,29 @@ export function InvoicesPage() {
     },
   });
 
+  useEffect(() => {
+    const incomingToast = (location.state as { toast?: string } | null)?.toast;
+    if (incomingToast) {
+      setToastMsg(incomingToast);
+      window.history.replaceState({}, document.title);
+      const t = window.setTimeout(() => setToastMsg(''), 4000);
+      return () => window.clearTimeout(t);
+    }
+  }, [location.state]);
+
   const convertToInvoiceMut = useMutation({
-    mutationFn: (id: string) => api(`/invoices/${id}/convert-to-invoice`, { method: 'POST' }),
-    onSuccess: () => {
+    mutationFn: (id: string) => api<{ invoice: any }>(`/invoices/${id}/convert-to-invoice`, { method: 'POST' }),
+    onSuccess: (res) => {
       queryClient.invalidateQueries({ queryKey: ['invoices'] });
       queryClient.invalidateQueries({ queryKey: ['quotations'] });
       queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+      const num = res?.invoice?.invoice_number;
+      const msg = num ? `Invoice ${num} created!` : 'Invoice created!';
+      setToastMsg(msg);
+      void showOsNotification('Invoice Created', msg, '/invoices', {
+        tag: `invoice-${res?.invoice?.id || Date.now()}`,
+      });
+      window.setTimeout(() => setToastMsg(''), 4000);
     },
   });
 
@@ -62,6 +83,13 @@ export function InvoicesPage() {
         <h1 className="text-2xl font-bold text-slate-900">Invoices & Payment Tracking</h1>
         <p className="text-sm text-slate-500">Track issued invoices, partial payments, and outstanding balances</p>
       </div>
+
+      {toastMsg && (
+        <div className="px-4 py-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-semibold flex items-center gap-2">
+          <CheckCircle2 className="h-4 w-4 shrink-0" />
+          <span>{toastMsg}</span>
+        </div>
+      )}
 
       <div className="space-y-3">
         {invoices.length === 0 ? (

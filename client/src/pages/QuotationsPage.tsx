@@ -18,6 +18,7 @@ import {
   X,
 } from 'lucide-react';
 import { api, getToken } from '../lib/api';
+import { showOsNotification } from '../lib/pushNotifications';
 import { useAuthStore } from '../store/authStore';
 import { formatFromDetails, loadSavedFromDetails, saveFromDetails } from '../lib/quotationDefaults';
 import { QuotationDocumentView } from '../components/QuotationDocumentView';
@@ -243,7 +244,9 @@ export function QuotationsPage() {
       void queryClient.invalidateQueries({ queryKey: ['quotation-stats'] });
       void queryClient.invalidateQueries({ queryKey: ['dashboard'] });
       const num = res?.quotation?.quotation_number;
-      setToastMsg(num ? `Quotation ${num} created!` : 'Quotation created!');
+      const msg = num ? `Quotation ${num} created!` : 'Quotation created!';
+      setToastMsg(msg);
+      void showOsNotification('Quotation Created', msg, '/quotations', { tag: `quote-${res?.quotation?.id || Date.now()}` });
       window.setTimeout(() => setToastMsg(''), 4000);
     },
     onError: (err: any) => {
@@ -264,19 +267,24 @@ export function QuotationsPage() {
 
   const convertToProformaMut = useMutation({
     mutationFn: ({ id, hsn_code }: { id: string; hsn_code?: string }) =>
-      api(`/invoices/from-quotation/${id}`, {
+      api<{ invoice: any }>(`/invoices/from-quotation/${id}`, {
         method: 'POST',
         body: JSON.stringify({
           document_type: 'proforma',
           hsn_code: hsn_code?.trim() || null,
         }),
       }),
-    onSuccess: () => {
+    onSuccess: (res) => {
       setProformaTarget(null);
       setHsnCode('');
       queryClient.invalidateQueries({ queryKey: ['quotations'] });
       queryClient.invalidateQueries({ queryKey: ['invoices'] });
-      navigate('/invoices');
+      const num = res?.invoice?.invoice_number;
+      const msg = num ? `ProForma Invoice ${num} created!` : 'ProForma Invoice created!';
+      void showOsNotification('ProForma Invoice Created', msg, '/invoices', {
+        tag: `proforma-${res?.invoice?.id || Date.now()}`,
+      });
+      navigate('/invoices', { state: { toast: msg } });
     },
     onError: (err: any) => {
       setErrMsg(err?.message || 'Could not convert quotation to ProForma Invoice');
@@ -285,14 +293,19 @@ export function QuotationsPage() {
 
   const convertToInvoiceMut = useMutation({
     mutationFn: (id: string) =>
-      api(`/invoices/from-quotation/${id}`, {
+      api<{ invoice: any }>(`/invoices/from-quotation/${id}`, {
         method: 'POST',
         body: JSON.stringify({ document_type: 'invoice' }),
       }),
-    onSuccess: () => {
+    onSuccess: (res) => {
       queryClient.invalidateQueries({ queryKey: ['quotations'] });
       queryClient.invalidateQueries({ queryKey: ['invoices'] });
-      navigate('/invoices');
+      const num = res?.invoice?.invoice_number;
+      const msg = num ? `Invoice ${num} created!` : 'Invoice created!';
+      void showOsNotification('Invoice Created', msg, '/invoices', {
+        tag: `invoice-${res?.invoice?.id || Date.now()}`,
+      });
+      navigate('/invoices', { state: { toast: msg } });
     },
     onError: (err: any) => {
       setErrMsg(err?.message || 'Could not convert quotation to Invoice');
