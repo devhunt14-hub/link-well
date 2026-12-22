@@ -78,7 +78,7 @@ export function streamCommercialPdf(res: Response, opts: CommercialPdfOptions): 
   const contentWidth = pageWidth - 72;
   const bottomLimit = pageHeight - 72;
   const cur = opts.currency || 'INR';
-  const curSym = cur === 'INR' ? '₹' : `${cur} `;
+  const curSym = cur === 'INR' ? 'Rs. ' : `${cur} `;
 
   const fmtMoney = (val: unknown) =>
     `${curSym}${Number(val || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -150,13 +150,19 @@ export function streamCommercialPdf(res: Response, opts: CommercialPdfOptions): 
 
   const fromLines: string[] = [];
   if (opts.fromDetails && String(opts.fromDetails).trim()) {
-    fromLines.push(String(opts.fromDetails).trim());
+    const normalizedFrom = String(opts.fromDetails)
+      .trim()
+      .split('\n')
+      .flatMap((line) => line.split(' | '))
+      .map((s) => s.trim())
+      .filter(Boolean);
+    fromLines.push(...normalizedFrom);
   } else {
     const biz = opts.business;
     if (biz?.business_name || opts.preparedBy) fromLines.push(String(biz?.business_name || opts.preparedBy));
     if (biz?.address) fromLines.push(String(biz.address));
-    const bizContact = [biz?.business_phone, biz?.business_email].filter(Boolean).join(' | ');
-    if (bizContact) fromLines.push(bizContact);
+    if (biz?.business_phone) fromLines.push(String(biz.business_phone));
+    if (biz?.business_email) fromLines.push(String(biz.business_email));
     if (biz?.gstin) fromLines.push(`GSTIN: ${biz.gstin}`);
   }
 
@@ -164,8 +170,8 @@ export function streamCommercialPdf(res: Response, opts: CommercialPdfOptions): 
   if (opts.customerName) billToLines.push(String(opts.customerName));
   if (opts.businessName) billToLines.push(String(opts.businessName));
   if (opts.billingAddress) billToLines.push(String(opts.billingAddress));
-  const custContact = [opts.phone, opts.email].filter(Boolean).join(' | ');
-  if (custContact) billToLines.push(custContact);
+  if (opts.phone) billToLines.push(String(opts.phone));
+  if (opts.email) billToLines.push(String(opts.email));
   if (opts.customerGstin) billToLines.push(`GSTIN: ${opts.customerGstin}`);
 
   const fromText = fromLines.join('\n');

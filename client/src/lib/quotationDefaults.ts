@@ -59,7 +59,8 @@ export function formatFromDetails(details: QuotationFromDetails): string {
     details.from_name,
     details.from_business,
     details.from_address,
-    [details.from_phone, details.from_email].filter(Boolean).join(' | '),
+    details.from_phone,
+    details.from_email,
     details.from_gstin ? `GSTIN: ${details.from_gstin}` : '',
   ]
     .map((s) => s.trim())

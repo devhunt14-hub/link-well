@@ -111,7 +111,8 @@ export function QuotationDocumentView({
     billToName,
     billToBusiness,
     billToAddress,
-    [billToPhone, billToEmail].filter(Boolean).join(' | '),
+    billToPhone,
+    billToEmail,
     billToGstin ? `GSTIN: ${billToGstin}` : '',
   ].filter((x) => Boolean(x && String(x).trim()));
 
