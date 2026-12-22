@@ -180,6 +180,12 @@ function AppRoutes() {
     const handleVisibility = () => {
       setScreenShield(document.hidden);
     };
+    const handlePageHide = () => {
+      setScreenShield(true);
+    };
+    const handlePageShow = () => {
+      setScreenShield(document.hidden);
+    };
 
     document.addEventListener('copy', blockCopyCut);
     document.addEventListener('cut', blockCopyCut);
@@ -188,6 +194,8 @@ function AppRoutes() {
     window.addEventListener('keydown', blockKeys, true);
     window.addEventListener('keyup', blockKeys, true);
     document.addEventListener('visibilitychange', handleVisibility);
+    window.addEventListener('pagehide', handlePageHide);
+    window.addEventListener('pageshow', handlePageShow);
     return () => {
       document.removeEventListener('copy', blockCopyCut);
       document.removeEventListener('cut', blockCopyCut);
@@ -196,6 +204,8 @@ function AppRoutes() {
       window.removeEventListener('keydown', blockKeys, true);
       window.removeEventListener('keyup', blockKeys, true);
       document.removeEventListener('visibilitychange', handleVisibility);
+      window.removeEventListener('pagehide', handlePageHide);
+      window.removeEventListener('pageshow', handlePageShow);
     };
   }, []);
 
@@ -259,11 +269,8 @@ function AppRoutes() {
       {screenShield && (
         <div
           aria-hidden="true"
-          className="fixed inset-0 z-[9999] bg-slate-950 flex flex-col items-center justify-center text-white select-none"
-        >
-          <p className="text-sm font-bold tracking-wide">Protected Content</p>
-          <p className="text-xs text-slate-400 mt-1">Screenshots and copying are restricted.</p>
-        </div>
+          className="fixed inset-0 z-[9999] bg-black select-none"
+        />
       )}
       <RealtimeBridge />
       <HeadsUpNotification />
