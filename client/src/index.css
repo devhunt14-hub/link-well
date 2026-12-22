@@ -45,6 +45,26 @@
     display: none;
   }
 
+  /* Restrict copying / text selection across the app (keep form inputs editable) */
+  html, body, #root {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+
+  input, textarea, select, [contenteditable="true"] {
+    -webkit-user-select: text;
+    user-select: text;
+    -webkit-touch-callout: default;
+  }
+
+  @media print {
+    html, body {
+      display: none !important;
+      visibility: hidden !important;
+    }
+  }
+
   /* Prevent iOS Safari auto-zoom and normalize native form controls on mobile/tablet */
   @media (max-width: 1023px) {
     input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),

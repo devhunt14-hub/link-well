@@ -130,6 +130,74 @@ function AppRoutes() {
   // and verify/refresh the session in the background. Only block on splash if we need to check cookie recovery.
   const [bootstrapping, setBootstrapping] = useState(!(token && user));
   const [showSplash, setShowSplash] = useState(true);
+  const [screenShield, setScreenShield] = useState(false);
+
+  // Restrict copying, context menu, drag, print, and screenshot key combinations
+  useEffect(() => {
+    const isEditable = (target: EventTarget | null) => {
+      if (!(target instanceof HTMLElement)) return false;
+      const tag = target.tagName;
+      return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable;
+    };
+
+    const blockCopyCut = (e: ClipboardEvent) => {
+      if (isEditable(e.target)) return;
+      e.preventDefault();
+    };
+    const blockContext = (e: MouseEvent) => {
+      if (isEditable(e.target)) return;
+      e.preventDefault();
+    };
+    const blockDrag = (e: DragEvent) => {
+      if (isEditable(e.target)) return;
+      e.preventDefault();
+    };
+    const triggerShield = () => {
+      setScreenShield(true);
+      try {
+        if (navigator.clipboard?.writeText) {
+          void navigator.clipboard.writeText('');
+        }
+      } catch {}
+      window.setTimeout(() => setScreenShield(false), 1800);
+    };
+    const blockKeys = (e: KeyboardEvent) => {
+      const k = e.key?.toLowerCase();
+      const mod = e.ctrlKey || e.metaKey;
+      if (e.key === 'PrintScreen' || (e.metaKey && e.shiftKey && (k === '3' || k === '4' || k === '5' || k === 's')) || (e.ctrlKey && e.shiftKey && k === 's')) {
+        e.preventDefault();
+        triggerShield();
+        return;
+      }
+      if (mod && (k === 'p' || k === 's' || k === 'u')) {
+        e.preventDefault();
+        return;
+      }
+      if (mod && (k === 'c' || k === 'x') && !isEditable(e.target)) {
+        e.preventDefault();
+      }
+    };
+    const handleVisibility = () => {
+      setScreenShield(document.hidden);
+    };
+
+    document.addEventListener('copy', blockCopyCut);
+    document.addEventListener('cut', blockCopyCut);
+    document.addEventListener('contextmenu', blockContext);
+    document.addEventListener('dragstart', blockDrag);
+    window.addEventListener('keydown', blockKeys, true);
+    window.addEventListener('keyup', blockKeys, true);
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => {
+      document.removeEventListener('copy', blockCopyCut);
+      document.removeEventListener('cut', blockCopyCut);
+      document.removeEventListener('contextmenu', blockContext);
+      document.removeEventListener('dragstart', blockDrag);
+      window.removeEventListener('keydown', blockKeys, true);
+      window.removeEventListener('keyup', blockKeys, true);
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
+  }, []);
 
   useEffect(() => {
     const t = setTimeout(() => setShowSplash(false), 350);
@@ -188,6 +256,15 @@ function AppRoutes() {
 
   return (
     <>
+      {screenShield && (
+        <div
+          aria-hidden="true"
+          className="fixed inset-0 z-[9999] bg-slate-950 flex flex-col items-center justify-center text-white select-none"
+        >
+          <p className="text-sm font-bold tracking-wide">Protected Content</p>
+          <p className="text-xs text-slate-400 mt-1">Screenshots and copying are restricted.</p>
+        </div>
+      )}
       <RealtimeBridge />
       <HeadsUpNotification />
       <AlarmModal />

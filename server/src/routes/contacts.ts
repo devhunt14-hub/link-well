@@ -84,7 +84,7 @@ router.get('/', requireAuth, async (req: Request, res: Response) => {
   let rows = await queryAll<Record<string, unknown>>(sql, args);
   if (search) {
     rows = rows.filter((r) =>
-      [r.full_name, r.phone, r.email, r.business_name, r.designation, r.event_name, r.category]
+      [r.full_name, r.phone, r.email, r.business_name, r.designation, r.event_name, r.where_we_met, r.meeting_location, r.business_category, r.category]
         .some((v) => String(v || '').toLowerCase().includes(search))
     );
   }

@@ -1,7 +1,7 @@
 import { FormEvent, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CalendarDays, Check, Clock, Download, ExternalLink, ImagePlus, MapPin, MessageCircle, Plus, Send, Trash2, UserPlus, Users, X } from 'lucide-react';
+import { CalendarDays, Check, Clock, ExternalLink, ImagePlus, MapPin, MessageCircle, Plus, Send, Trash2, UserPlus, Users, X } from 'lucide-react';
 import { api } from '../lib/api';
 import { getCurrentTimeStr, getTodayDateStr } from '../lib/countryCodes';
 import { fileToCompressedDataUrl } from '../lib/pushNotifications';
@@ -425,9 +425,6 @@ export function EventsPage() {
                   >
                     <UserPlus className="h-3.5 w-3.5" /> Invite
                   </button>
-                  <a href={`/api/events/${selectedEventId}/export`} className="p-2 rounded-xl bg-blue-50 text-blue-700" title="Export Event Contacts">
-                    <Download className="h-4 w-4" />
-                  </a>
                 </div>
               </div>
 
