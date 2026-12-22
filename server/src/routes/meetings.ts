@@ -1,7 +1,7 @@
 import { Router, Request, Response } from 'express';
 import { z } from 'zod';
 import { v4 as uuidv4 } from 'uuid';
-import { execute, queryAll, queryOne } from '../db/client.js';
+import { batchWrite, execute, queryAll, queryOne } from '../db/client.js';
 import { requireAuth } from '../middleware/auth.js';
 import { emitToUser } from '../services/realtime.js';
 import { logActivity } from '../services/activity.js';
@@ -99,54 +99,68 @@ router.post('/', requireAuth, async (req: Request, res: Response) => {
     const id = uuidv4();
     const scheduledAt = computeScheduledIso(d.meeting_date, d.meeting_time, d.scheduled_at);
 
-    await execute(
-      `INSERT INTO meetings (
-        id, user_id, contact_id, contact_name, business_name, contact_phone, contact_email,
-        purpose, meeting_type, meeting_date, meeting_time, scheduled_at, duration_minutes,
-        location, meeting_link, notes, status, timezone
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [
-        id,
-        userId,
-        d.contact_id || null,
-        d.contact_name,
-        d.business_name || null,
-        d.contact_phone || null,
-        d.contact_email || null,
-        d.purpose,
-        d.meeting_type,
-        d.meeting_date,
-        d.meeting_time,
-        scheduledAt,
-        d.duration_minutes,
-        d.location || null,
-        d.meeting_link || null,
-        d.notes || null,
-        d.status,
-        d.timezone,
-      ]
-    );
+    const writes: Array<{ sql: string; args?: any[] }> = [
+      {
+        sql: `INSERT INTO meetings (
+          id, user_id, contact_id, contact_name, business_name, contact_phone, contact_email,
+          purpose, meeting_type, meeting_date, meeting_time, scheduled_at, duration_minutes,
+          location, meeting_link, notes, status, timezone
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        args: [
+          id,
+          userId,
+          d.contact_id || null,
+          d.contact_name,
+          d.business_name || null,
+          d.contact_phone || null,
+          d.contact_email || null,
+          d.purpose,
+          d.meeting_type,
+          d.meeting_date,
+          d.meeting_time,
+          scheduledAt,
+          d.duration_minutes,
+          d.location || null,
+          d.meeting_link || null,
+          d.notes || null,
+          d.status,
+          d.timezone,
+        ],
+      },
+    ];
 
     const uniqueMinutes = [...new Set(d.reminder_minutes)];
     const scheduledMs = new Date(scheduledAt).getTime();
     for (const mins of uniqueMinutes) {
       const triggerAt = new Date(scheduledMs - mins * 60 * 1000).toISOString();
-      await execute(
-        `INSERT INTO meeting_reminders (id, user_id, meeting_id, minutes_before, label, trigger_at, status)
-         VALUES (?, ?, ?, ?, ?, ?, 'scheduled')`,
-        [uuidv4(), userId, id, mins, formatReminderLabel(mins), triggerAt]
-      );
+      writes.push({
+        sql: `INSERT INTO meeting_reminders (id, user_id, meeting_id, minutes_before, label, trigger_at, status)
+              VALUES (?, ?, ?, ?, ?, ?, 'scheduled')`,
+        args: [uuidv4(), userId, id, mins, formatReminderLabel(mins), triggerAt],
+      });
     }
 
-    const created = await queryOne(`SELECT * FROM meetings WHERE id = ?`, [id]);
-    const reminders = await queryAll(`SELECT * FROM meeting_reminders WHERE meeting_id = ?`, [id]);
+    const activityId = uuidv4();
+    const activityDesc = `Scheduled ${d.meeting_type} with ${d.contact_name} on ${d.meeting_date} at ${d.meeting_time}`;
+    writes.push({
+      sql: `INSERT INTO activity_logs (id, user_id, entity_type, entity_id, action, description, metadata) VALUES (?, ?, 'meeting', ?, 'scheduled', ?, NULL)`,
+      args: [activityId, userId, id, activityDesc],
+    });
+
+    await batchWrite(writes);
+
+    const [created, reminders] = await Promise.all([
+      queryOne(`SELECT * FROM meetings WHERE id = ?`, [id]),
+      queryAll(`SELECT * FROM meeting_reminders WHERE meeting_id = ?`, [id]),
+    ]);
     emitToUser(userId, 'meetings:changed', { action: 'created', meeting: { ...created, reminders } });
-    await logActivity({
-      userId,
-      entityType: 'meeting',
-      entityId: id,
+    emitToUser(userId, 'activity:new', {
+      id: activityId,
+      entity_type: 'meeting',
+      entity_id: id,
       action: 'scheduled',
-      description: `Scheduled ${d.meeting_type} with ${d.contact_name} on ${d.meeting_date} at ${d.meeting_time}`,
+      description: activityDesc,
+      created_at: new Date().toISOString(),
     });
 
     res.status(201).json({ meeting: { ...created, reminders } });
@@ -180,72 +194,80 @@ router.put('/:id', requireAuth, async (req: Request, res: Response) => {
     ? computeScheduledIso(nextDate, nextTime, d.scheduled_at)
     : existing.scheduled_at;
 
-  await execute(
-    `UPDATE meetings SET
-      contact_name = COALESCE(?, contact_name),
-      business_name = COALESCE(?, business_name),
-      contact_phone = COALESCE(?, contact_phone),
-      purpose = COALESCE(?, purpose),
-      meeting_type = COALESCE(?, meeting_type),
-      meeting_date = ?,
-      meeting_time = ?,
-      scheduled_at = ?,
-      duration_minutes = COALESCE(?, duration_minutes),
-      location = COALESCE(?, location),
-      notes = COALESCE(?, notes),
-      status = COALESCE(?, status),
-      updated_at = datetime('now')
-     WHERE id = ? AND user_id = ?`,
-    [
-      d.contact_name ?? null,
-      d.business_name ?? null,
-      d.contact_phone ?? null,
-      d.purpose ?? null,
-      d.meeting_type ?? null,
-      nextDate,
-      nextTime,
-      scheduledAt,
-      d.duration_minutes ?? null,
-      d.location ?? null,
-      d.notes ?? null,
-      d.status ?? null,
-      String(req.params.id),
-      userId,
-    ]
-  );
+  const writes: Array<{ sql: string; args?: any[] }> = [
+    {
+      sql: `UPDATE meetings SET
+        contact_name = COALESCE(?, contact_name),
+        business_name = COALESCE(?, business_name),
+        contact_phone = COALESCE(?, contact_phone),
+        purpose = COALESCE(?, purpose),
+        meeting_type = COALESCE(?, meeting_type),
+        meeting_date = ?,
+        meeting_time = ?,
+        scheduled_at = ?,
+        duration_minutes = COALESCE(?, duration_minutes),
+        location = COALESCE(?, location),
+        notes = COALESCE(?, notes),
+        status = COALESCE(?, status),
+        updated_at = datetime('now')
+       WHERE id = ? AND user_id = ?`,
+      args: [
+        d.contact_name ?? null,
+        d.business_name ?? null,
+        d.contact_phone ?? null,
+        d.purpose ?? null,
+        d.meeting_type ?? null,
+        nextDate,
+        nextTime,
+        scheduledAt,
+        d.duration_minutes ?? null,
+        d.location ?? null,
+        d.notes ?? null,
+        d.status ?? null,
+        String(req.params.id),
+        userId,
+      ],
+    },
+  ];
 
   // Prevent old reminders from triggering after meeting cancellation or completion
   if (d.status && ['cancelled', 'completed', 'missed'].includes(d.status)) {
-    await execute(
-      `UPDATE meeting_reminders SET status = 'cancelled' WHERE meeting_id = ? AND status IN ('scheduled', 'snoozed')`,
-      [String(req.params.id)]
-    );
-    await execute(
-      `UPDATE alarm_events SET status = 'dismissed', resolved_at = datetime('now') WHERE meeting_id = ? AND status = 'ringing'`,
-      [String(req.params.id)]
+    writes.push(
+      {
+        sql: `UPDATE meeting_reminders SET status = 'cancelled' WHERE meeting_id = ? AND status IN ('scheduled', 'snoozed')`,
+        args: [String(req.params.id)],
+      },
+      {
+        sql: `UPDATE alarm_events SET status = 'dismissed', resolved_at = datetime('now') WHERE meeting_id = ? AND status = 'ringing'`,
+        args: [String(req.params.id)],
+      }
     );
   } else if (d.meeting_date || d.meeting_time || d.reminder_minutes !== undefined) {
-    await execute(
-      `UPDATE meeting_reminders SET status = 'cancelled' WHERE meeting_id = ? AND status IN ('scheduled', 'snoozed')`,
-      [String(req.params.id)]
-    );
+    writes.push({
+      sql: `UPDATE meeting_reminders SET status = 'cancelled' WHERE meeting_id = ? AND status IN ('scheduled', 'snoozed')`,
+      args: [String(req.params.id)],
+    });
     const intervals = d.reminder_minutes && d.reminder_minutes.length > 0 ? d.reminder_minutes : [];
     const meetingMs = new Date(scheduledAt).getTime();
     for (const mins of intervals) {
       const triggerAt = new Date(meetingMs - mins * 60 * 1000).toISOString();
-      await execute(
-        `INSERT INTO meeting_reminders (id, user_id, meeting_id, minutes_before, label, trigger_at, status)
-         VALUES (?, ?, ?, ?, ?, ?, 'scheduled')`,
-        [uuidv4(), userId, String(req.params.id), mins, formatReminderLabel(mins), triggerAt]
-      );
+      writes.push({
+        sql: `INSERT INTO meeting_reminders (id, user_id, meeting_id, minutes_before, label, trigger_at, status)
+              VALUES (?, ?, ?, ?, ?, ?, 'scheduled')`,
+        args: [uuidv4(), userId, String(req.params.id), mins, formatReminderLabel(mins), triggerAt],
+      });
     }
   }
 
-  const updated = await queryOne(`SELECT * FROM meetings WHERE id = ?`, [String(req.params.id)]);
-  const updatedReminders = await queryAll(
-    `SELECT id, meeting_id, minutes_before, label, trigger_at, status FROM meeting_reminders WHERE meeting_id = ?`,
-    [String(req.params.id)]
-  );
+  await batchWrite(writes);
+
+  const [updated, updatedReminders] = await Promise.all([
+    queryOne(`SELECT * FROM meetings WHERE id = ?`, [String(req.params.id)]),
+    queryAll(
+      `SELECT id, meeting_id, minutes_before, label, trigger_at, status FROM meeting_reminders WHERE meeting_id = ?`,
+      [String(req.params.id)]
+    ),
+  ]);
   emitToUser(userId, 'meetings:changed', { action: 'updated', meeting: { ...updated, reminders: updatedReminders } });
   res.json({ meeting: { ...updated, reminders: updatedReminders } });
 });

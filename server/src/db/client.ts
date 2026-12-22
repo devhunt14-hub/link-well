@@ -43,3 +43,12 @@ export async function execute(sql: string, args: InValue[] = []) {
   const db = getDb();
   return db.execute({ sql, args });
 }
+
+export async function batchWrite(statements: Array<{ sql: string; args?: InValue[] }>) {
+  if (statements.length === 0) return [];
+  const db = getDb();
+  return db.batch(
+    statements.map((s) => ({ sql: s.sql, args: s.args ?? [] })),
+    'write'
+  );
+}

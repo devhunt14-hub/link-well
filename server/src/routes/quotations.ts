@@ -1,7 +1,7 @@
 import { Router, Request, Response } from 'express';
 import { z } from 'zod';
 import { v4 as uuidv4 } from 'uuid';
-import { execute, queryAll, queryOne } from '../db/client.js';
+import { batchWrite, execute, queryAll, queryOne } from '../db/client.js';
 import { requireAuth } from '../middleware/auth.js';
 import { calculateGstTotals } from '../utils/gst.js';
 import { generateSecureToken } from '../utils/crypto.js';
@@ -90,16 +90,18 @@ function amountToRupeesWords(amount: number): string {
 }
 
 async function nextQuotationBaseNumber(userId: string): Promise<string> {
-  const biz = await queryOne<{ quotation_prefix: string | null }>(
-    `SELECT quotation_prefix FROM business_profiles WHERE user_id = ?`,
-    [userId]
-  );
+  const [biz, existing] = await Promise.all([
+    queryOne<{ quotation_prefix: string | null }>(
+      `SELECT quotation_prefix FROM business_profiles WHERE user_id = ?`,
+      [userId]
+    ),
+    queryAll<{ quotation_number: string }>(
+      `SELECT quotation_number FROM quotations WHERE user_id = ?`,
+      [userId]
+    ),
+  ]);
   const prefix = biz?.quotation_prefix || 'QT';
   const year = new Date().getFullYear();
-  const existing = await queryAll<{ quotation_number: string }>(
-    `SELECT quotation_number FROM quotations WHERE user_id = ?`,
-    [userId]
-  );
   const usedSet = new Set(existing.map((r) => r.quotation_number));
   let seqNum = existing.length + 1;
   while (usedSet.has(`${prefix}-${year}-${String(seqNum).padStart(3, '0')}`)) {
@@ -175,77 +177,124 @@ router.post('/', requireAuth, async (req: Request, res: Response) => {
     const shareToken = `qt_${generateSecureToken(16)}`;
     const sentAt = d.status === 'sent' ? new Date().toISOString() : null;
 
-    await execute(
-      `INSERT INTO quotations (
-        id, user_id, quotation_number, base_number, version, contact_id, lead_id, customer_id,
-        customer_name, business_name, phone, email, billing_address, customer_gstin,
-        customer_state, supplier_state, quotation_date, valid_until, prepared_by, from_details, currency,
-        gst_mode, subtotal, item_discount_total, overall_discount, taxable_amount,
-        cgst_amount, sgst_amount, igst_amount, additional_charges, grand_total,
-        payment_terms, terms_and_conditions, notes, status, share_token, sent_at
-      ) VALUES (?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [
-        id,
-        userId,
-        baseNumber,
-        baseNumber,
-        d.contact_id || null,
-        d.lead_id || null,
-        d.customer_id || null,
-        d.customer_name || '',
-        d.business_name || null,
-        d.phone || null,
-        d.email || null,
-        d.billing_address || null,
-        d.customer_gstin || null,
-        d.customer_state || null,
-        d.supplier_state || null,
-        d.quotation_date || '',
-        d.valid_until || '',
-        d.prepared_by || null,
-        d.from_details || null,
-        d.currency,
-        d.gst_mode,
-        calc.subtotal,
-        calc.itemDiscountTotal,
-        calc.overallDiscount,
-        calc.taxableAmount,
-        calc.cgstAmount,
-        calc.sgstAmount,
-        calc.igstAmount,
-        calc.additionalCharges,
-        calc.grandTotal,
-        d.payment_terms || '',
-        d.terms_and_conditions || null,
-        d.notes || null,
-        d.status,
-        shareToken,
-        sentAt,
-      ]
-    );
+    const createdPayload = {
+      id,
+      user_id: userId,
+      quotation_number: baseNumber,
+      base_number: baseNumber,
+      version: 1,
+      contact_id: d.contact_id || null,
+      lead_id: d.lead_id || null,
+      customer_id: d.customer_id || null,
+      customer_name: d.customer_name || '',
+      business_name: d.business_name || null,
+      phone: d.phone || null,
+      email: d.email || null,
+      billing_address: d.billing_address || null,
+      customer_gstin: d.customer_gstin || null,
+      customer_state: d.customer_state || null,
+      supplier_state: d.supplier_state || null,
+      quotation_date: d.quotation_date || '',
+      valid_until: d.valid_until || '',
+      prepared_by: d.prepared_by || null,
+      from_details: d.from_details || null,
+      currency: d.currency,
+      gst_mode: d.gst_mode,
+      subtotal: calc.subtotal,
+      item_discount_total: calc.itemDiscountTotal,
+      overall_discount: calc.overallDiscount,
+      taxable_amount: calc.taxableAmount,
+      cgst_amount: calc.cgstAmount,
+      sgst_amount: calc.sgstAmount,
+      igst_amount: calc.igstAmount,
+      additional_charges: calc.additionalCharges,
+      grand_total: calc.grandTotal,
+      payment_terms: d.payment_terms || '',
+      terms_and_conditions: d.terms_and_conditions || null,
+      notes: d.notes || null,
+      status: d.status,
+      share_token: shareToken,
+      sent_at: sentAt,
+    };
 
-    for (let i = 0; i < calc.items.length; i++) {
-      const it = calc.items[i];
-      await execute(
-        `INSERT INTO quotation_items (id, quotation_id, product_id, item_name, description, quantity, unit_price, discount_amount, tax_rate, tax_amount, line_total, sort_order)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        [uuidv4(), id, it.product_id || null, it.item_name, it.description || null, it.quantity, it.unit_price, it.discount_amount, it.tax_rate, it.tax_amount, it.line_total, i]
-      );
-    }
+    const activityId = uuidv4();
+    const activityDesc = `Created quotation ${baseNumber} for ${d.customer_name} (${d.currency} ${calc.grandTotal})`;
 
+    const writes: Array<{ sql: string; args?: any[] }> = [
+      {
+        sql: `INSERT INTO quotations (
+          id, user_id, quotation_number, base_number, version, contact_id, lead_id, customer_id,
+          customer_name, business_name, phone, email, billing_address, customer_gstin,
+          customer_state, supplier_state, quotation_date, valid_until, prepared_by, from_details, currency,
+          gst_mode, subtotal, item_discount_total, overall_discount, taxable_amount,
+          cgst_amount, sgst_amount, igst_amount, additional_charges, grand_total,
+          payment_terms, terms_and_conditions, notes, status, share_token, sent_at
+        ) VALUES (?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        args: [
+          id,
+          userId,
+          baseNumber,
+          baseNumber,
+          d.contact_id || null,
+          d.lead_id || null,
+          d.customer_id || null,
+          d.customer_name || '',
+          d.business_name || null,
+          d.phone || null,
+          d.email || null,
+          d.billing_address || null,
+          d.customer_gstin || null,
+          d.customer_state || null,
+          d.supplier_state || null,
+          d.quotation_date || '',
+          d.valid_until || '',
+          d.prepared_by || null,
+          d.from_details || null,
+          d.currency,
+          d.gst_mode,
+          calc.subtotal,
+          calc.itemDiscountTotal,
+          calc.overallDiscount,
+          calc.taxableAmount,
+          calc.cgstAmount,
+          calc.sgstAmount,
+          calc.igstAmount,
+          calc.additionalCharges,
+          calc.grandTotal,
+          d.payment_terms || '',
+          d.terms_and_conditions || null,
+          d.notes || null,
+          d.status,
+          shareToken,
+          sentAt,
+        ],
+      },
+      ...calc.items.map((it, i) => ({
+        sql: `INSERT INTO quotation_items (id, quotation_id, product_id, item_name, description, quantity, unit_price, discount_amount, tax_rate, tax_amount, line_total, sort_order)
+              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        args: [uuidv4(), id, it.product_id || null, it.item_name, it.description || null, it.quantity, it.unit_price, it.discount_amount, it.tax_rate, it.tax_amount, it.line_total, i],
+      })),
+      {
+        sql: `INSERT INTO quotation_revisions (id, quotation_id, base_number, version, snapshot_json, created_by) VALUES (?, ?, ?, 1, ?, ?)`,
+        args: [uuidv4(), id, baseNumber, JSON.stringify({ quotation: createdPayload, items: calc.items }), userId],
+      },
+      {
+        sql: `INSERT INTO activity_logs (id, user_id, entity_type, entity_id, action, description, metadata) VALUES (?, ?, 'quotation', ?, 'created', ?, NULL)`,
+        args: [activityId, userId, id, activityDesc],
+      },
+    ];
+
+    await batchWrite(writes);
     const created = await queryOne(`SELECT * FROM quotations WHERE id = ?`, [id]);
-    await execute(
-      `INSERT INTO quotation_revisions (id, quotation_id, base_number, version, snapshot_json, created_by) VALUES (?, ?, ?, 1, ?, ?)`,
-      [uuidv4(), id, baseNumber, JSON.stringify({ quotation: created, items: calc.items }), userId]
-    );
 
     emitToUser(userId, 'quotations:changed', { action: 'created', quotation: created });
-    await logActivity({
-      userId,
-      entityType: 'quotation',
-      entityId: id,
+    emitToUser(userId, 'activity:new', {
+      id: activityId,
+      entity_type: 'quotation',
+      entity_id: id,
       action: 'created',
-      description: `Created quotation ${baseNumber} for ${d.customer_name} (${d.currency} ${calc.grandTotal})`,
+      description: activityDesc,
+      created_at: new Date().toISOString(),
     });
 
     res.status(201).json({ quotation: created, items: calc.items });

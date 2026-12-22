@@ -1,7 +1,7 @@
 import { Router, Request, Response } from 'express';
 import { z } from 'zod';
 import { v4 as uuidv4 } from 'uuid';
-import { execute, queryAll, queryOne } from '../db/client.js';
+import { batchWrite, execute, queryAll, queryOne } from '../db/client.js';
 import { requireAuth } from '../middleware/auth.js';
 import { emitToUser } from '../services/realtime.js';
 import { logActivity } from '../services/activity.js';
@@ -53,25 +53,34 @@ async function convertLeadToCustomer(userId: string, leadId: string) {
 
   const customerId = uuidv4();
   const nowIso = new Date().toISOString();
-  await execute(
-    `INSERT INTO customers (id, user_id, contact_id, lead_id, full_name, business_name, phone, email, total_revenue, converted_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    [customerId, userId, lead.contact_id, lead.id, lead.lead_name, lead.business_name, lead.phone, lead.email, lead.estimated_value || 0, nowIso]
-  );
+  const activityId = uuidv4();
+  const activityDesc = `Lead "${lead.lead_name}" won and converted to customer`;
 
-  await execute(
-    `UPDATE leads SET status = 'won', converted_customer_id = ?, converted_at = ?, updated_at = datetime('now') WHERE id = ?`,
-    [customerId, nowIso, lead.id]
-  );
+  await batchWrite([
+    {
+      sql: `INSERT INTO customers (id, user_id, contact_id, lead_id, full_name, business_name, phone, email, total_revenue, converted_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      args: [customerId, userId, lead.contact_id, lead.id, lead.lead_name, lead.business_name, lead.phone, lead.email, lead.estimated_value || 0, nowIso],
+    },
+    {
+      sql: `UPDATE leads SET status = 'won', converted_customer_id = ?, converted_at = ?, updated_at = datetime('now') WHERE id = ?`,
+      args: [customerId, nowIso, lead.id],
+    },
+    {
+      sql: `INSERT INTO activity_logs (id, user_id, entity_type, entity_id, action, description, metadata) VALUES (?, ?, 'lead', ?, 'converted_to_customer', ?, NULL)`,
+      args: [activityId, userId, lead.id, activityDesc],
+    },
+  ]);
 
   const customer = await queryOne(`SELECT * FROM customers WHERE id = ?`, [customerId]);
   emitToUser(userId, 'customers:changed', { action: 'created', customer });
-  await logActivity({
-    userId,
-    entityType: 'lead',
-    entityId: lead.id,
+  emitToUser(userId, 'activity:new', {
+    id: activityId,
+    entity_type: 'lead',
+    entity_id: lead.id,
     action: 'converted_to_customer',
-    description: `Lead "${lead.lead_name}" won and converted to customer`,
+    description: activityDesc,
+    created_at: nowIso,
   });
   return customer;
 }
@@ -146,13 +155,13 @@ router.post('/', requireAuth, async (req: Request, res: Response) => {
 
   const created = await queryOne(`SELECT * FROM leads WHERE id = ?`, [id]);
   emitToUser(userId, 'leads:changed', { action: 'created', lead: created });
-  await logActivity({
+  void logActivity({
     userId,
     entityType: 'lead',
     entityId: id,
     action: 'created',
     description: `Created lead "${d.lead_name}" (${d.required_service || 'General'})`,
-  });
+  }).catch(() => {});
   res.status(201).json({ lead: created });
 });
 

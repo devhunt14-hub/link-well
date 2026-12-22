@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { v4 as uuidv4 } from 'uuid';
 import multer from 'multer';
 import * as XLSX from 'xlsx';
-import { execute, queryAll, queryOne } from '../db/client.js';
+import { batchWrite, execute, queryAll, queryOne } from '../db/client.js';
 import { requireAuth } from '../middleware/auth.js';
 import { emitToUser } from '../services/realtime.js';
 import { logActivity } from '../services/activity.js';
@@ -107,67 +107,69 @@ router.post('/', requireAuth, async (req: Request, res: Response) => {
     const d = parsed.data;
     const userId = req.user!.id;
 
-    if (!d.forceDuplicate) {
-      const duplicates = await findDuplicates(userId, d.phone, d.email);
-      if (duplicates.length > 0) {
-        res.status(409).json({
-          error: 'Potential duplicate contact found',
-          code: 'DUPLICATE_CONTACT',
-          duplicates,
-        });
-        return;
-      }
+    const [duplicates, ev] = await Promise.all([
+      d.forceDuplicate ? Promise.resolve([]) : findDuplicates(userId, d.phone, d.email),
+      d.event_id
+        ? queryOne<{ name: string }>(`SELECT name FROM networking_events WHERE id = ? AND user_id = ?`, [d.event_id, userId])
+        : Promise.resolve(null),
+    ]);
+
+    if (duplicates.length > 0) {
+      res.status(409).json({
+        error: 'Potential duplicate contact found',
+        code: 'DUPLICATE_CONTACT',
+        duplicates,
+      });
+      return;
     }
 
-    let resolvedEventName = d.event_name || null;
-    if (d.event_id) {
-      const ev = await queryOne<{ name: string }>(`SELECT name FROM networking_events WHERE id = ? AND user_id = ?`, [d.event_id, userId]);
-      if (ev) resolvedEventName = ev.name;
-    }
+    const resolvedEventName = ev?.name || d.event_name || null;
 
     const id = uuidv4();
     const contactName = (d.full_name || '').trim() || (d.business_name || '').trim() || (d.phone || '').trim() || 'Contact';
-    await execute(
-      `INSERT INTO contacts (
-        id, user_id, full_name, phone, email, designation, profile_picture,
-        business_name, business_category, business_website, services_required, business_requirements,
-        where_we_met, event_id, event_name, meeting_location, meeting_date, meeting_notes,
-        followup_date, followup_time, reminder_preferences, category, tags, is_favorite, source
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [
-        id,
-        userId,
-        contactName,
-        d.phone || null,
-        d.email || null,
-        d.designation || null,
-        d.profile_picture || null,
-        d.business_name || null,
-        d.business_category || null,
-        d.business_website || null,
-        d.services_required || null,
-        d.business_requirements || null,
-        d.where_we_met || null,
-        d.event_id || null,
-        resolvedEventName,
-        d.meeting_location || null,
-        d.meeting_date || null,
-        d.meeting_notes || null,
-        d.followup_date || null,
-        d.followup_time || null,
-        d.reminder_preferences || null,
-        d.category,
-        d.tags || null,
-        d.is_favorite ? 1 : 0,
-        d.source,
-      ]
-    );
+    const writes: Array<{ sql: string; args?: any[] }> = [
+      {
+        sql: `INSERT INTO contacts (
+          id, user_id, full_name, phone, email, designation, profile_picture,
+          business_name, business_category, business_website, services_required, business_requirements,
+          where_we_met, event_id, event_name, meeting_location, meeting_date, meeting_notes,
+          followup_date, followup_time, reminder_preferences, category, tags, is_favorite, source
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        args: [
+          id,
+          userId,
+          contactName,
+          d.phone || null,
+          d.email || null,
+          d.designation || null,
+          d.profile_picture || null,
+          d.business_name || null,
+          d.business_category || null,
+          d.business_website || null,
+          d.services_required || null,
+          d.business_requirements || null,
+          d.where_we_met || null,
+          d.event_id || null,
+          resolvedEventName,
+          d.meeting_location || null,
+          d.meeting_date || null,
+          d.meeting_notes || null,
+          d.followup_date || null,
+          d.followup_time || null,
+          d.reminder_preferences || null,
+          d.category,
+          d.tags || null,
+          d.is_favorite ? 1 : 0,
+          d.source,
+        ],
+      },
+    ];
 
     if (d.event_id) {
-      await execute(
-        `INSERT OR IGNORE INTO event_contacts (id, event_id, contact_id, user_id) VALUES (?, ?, ?, ?)`,
-        [uuidv4(), d.event_id, id, userId]
-      );
+      writes.push({
+        sql: `INSERT OR IGNORE INTO event_contacts (id, event_id, contact_id, user_id) VALUES (?, ?, ?, ?)`,
+        args: [uuidv4(), d.event_id, id, userId],
+      });
     }
 
     // Auto-create followup record + 2-day & 1-day ringing alarm reminders automatically when contact is added
@@ -176,19 +178,19 @@ router.post('/', requireAuth, async (req: Request, res: Response) => {
     const fTime = (d.followup_time || '10:00').slice(0, 5);
     const fPurpose = d.business_requirements || d.services_required || 'Follow-up Reminder';
 
-    await execute(
-      `INSERT INTO followups (id, user_id, contact_id, contact_name, purpose, followup_date, followup_time, notes)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-      [uuidv4(), userId, id, contactName, fPurpose, effectiveFollowupDate, fTime, d.meeting_notes || null]
-    );
+    writes.push({
+      sql: `INSERT INTO followups (id, user_id, contact_id, contact_name, purpose, followup_date, followup_time, notes)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      args: [uuidv4(), userId, id, contactName, fPurpose, effectiveFollowupDate, fTime, d.meeting_notes || null],
+    });
 
     const baseDate = new Date(`${effectiveFollowupDate}T${fTime}:00+05:30`);
     if (!Number.isNaN(baseDate.getTime())) {
       const meetingId = uuidv4();
-      await execute(
-        `INSERT INTO meetings (id, user_id, contact_id, contact_name, business_name, contact_phone, purpose, meeting_type, meeting_date, meeting_time, scheduled_at, location, notes, status)
-         VALUES (?, ?, ?, ?, ?, ?, ?, 'Follow-up Meeting', ?, ?, ?, ?, ?, 'upcoming')`,
-        [
+      writes.push({
+        sql: `INSERT INTO meetings (id, user_id, contact_id, contact_name, business_name, contact_phone, purpose, meeting_type, meeting_date, meeting_time, scheduled_at, location, notes, status)
+              VALUES (?, ?, ?, ?, ?, ?, ?, 'Follow-up Meeting', ?, ?, ?, ?, ?, 'upcoming')`,
+        args: [
           meetingId,
           userId,
           id,
@@ -201,8 +203,8 @@ router.post('/', requireAuth, async (req: Request, res: Response) => {
           baseDate.toISOString(),
           d.where_we_met || 'Follow-up Call',
           d.meeting_notes || null,
-        ]
-      );
+        ],
+      });
 
       const nowMs = Date.now();
       const twoDaysBefore = new Date(baseDate.getTime() - 2 * 24 * 60 * 60 * 1000);
@@ -213,23 +215,23 @@ router.post('/', requireAuth, async (req: Request, res: Response) => {
         { dt: oneDayBefore, mins: 1440, label: '1 Day Before Follow-up' },
       ]) {
         const triggerIso = (rem.dt.getTime() > nowMs ? rem.dt : new Date(nowMs + 60 * 1000)).toISOString();
-        await execute(
-          `INSERT INTO meeting_reminders (id, user_id, meeting_id, minutes_before, label, trigger_at, status)
-           VALUES (?, ?, ?, ?, ?, ?, 'scheduled')`,
-          [uuidv4(), userId, meetingId, rem.mins, rem.label, triggerIso]
-        );
+        writes.push({
+          sql: `INSERT INTO meeting_reminders (id, user_id, meeting_id, minutes_before, label, trigger_at, status)
+                VALUES (?, ?, ?, ?, ?, ?, 'scheduled')`,
+          args: [uuidv4(), userId, meetingId, rem.mins, rem.label, triggerIso],
+        });
       }
     }
 
     // Auto-create lead record when a contact is added
     const leadId = uuidv4();
-    await execute(
-      `INSERT INTO leads (
-        id, user_id, contact_id, lead_name, business_name, phone, email,
-        required_service, business_requirements, estimated_value, lead_source,
-        event_id, event_name, followup_date, status
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, 'new_lead')`,
-      [
+    writes.push({
+      sql: `INSERT INTO leads (
+              id, user_id, contact_id, lead_name, business_name, phone, email,
+              required_service, business_requirements, estimated_value, lead_source,
+              event_id, event_name, followup_date, status
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, 'new_lead')`,
+      args: [
         leadId,
         userId,
         id,
@@ -243,19 +245,31 @@ router.post('/', requireAuth, async (req: Request, res: Response) => {
         d.event_id || null,
         resolvedEventName,
         d.followup_date || null,
-      ]
-    );
-    const createdLead = await queryOne(`SELECT * FROM leads WHERE id = ?`, [leadId]);
-    emitToUser(userId, 'leads:changed', { action: 'created', lead: createdLead });
+      ],
+    });
 
-    const created = await queryOne(`SELECT * FROM contacts WHERE id = ?`, [id]);
+    const activityId = uuidv4();
+    const activityDesc = `Added contact ${d.full_name}${d.business_name ? ` (${d.business_name})` : ''} & created lead`;
+    writes.push({
+      sql: `INSERT INTO activity_logs (id, user_id, entity_type, entity_id, action, description, metadata) VALUES (?, ?, 'contact', ?, 'created', ?, NULL)`,
+      args: [activityId, userId, id, activityDesc],
+    });
+
+    await batchWrite(writes);
+
+    const [created, createdLead] = await Promise.all([
+      queryOne(`SELECT * FROM contacts WHERE id = ?`, [id]),
+      queryOne(`SELECT * FROM leads WHERE id = ?`, [leadId]),
+    ]);
+    emitToUser(userId, 'leads:changed', { action: 'created', lead: createdLead });
     emitToUser(userId, 'contacts:changed', { action: 'created', contact: created });
-    await logActivity({
-      userId,
-      entityType: 'contact',
-      entityId: id,
+    emitToUser(userId, 'activity:new', {
+      id: activityId,
+      entity_type: 'contact',
+      entity_id: id,
       action: 'created',
-      description: `Added contact ${d.full_name}${d.business_name ? ` (${d.business_name})` : ''} & created lead`,
+      description: activityDesc,
+      created_at: new Date().toISOString(),
     });
 
     res.status(201).json({ contact: created, lead: createdLead });

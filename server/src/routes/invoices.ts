@@ -1,7 +1,7 @@
 import { Router, Request, Response } from 'express';
 import { z } from 'zod';
 import { v4 as uuidv4 } from 'uuid';
-import { execute, queryAll, queryOne } from '../db/client.js';
+import { batchWrite, execute, queryAll, queryOne } from '../db/client.js';
 import { requireAuth } from '../middleware/auth.js';
 import { calculateGstTotals } from '../utils/gst.js';
 import { streamCommercialPdf } from '../utils/pdfDocument.js';
@@ -42,16 +42,18 @@ const invoiceSchema = z.object({
 });
 
 async function nextInvoiceNumber(userId: string, documentType: 'proforma' | 'invoice' = 'invoice'): Promise<string> {
-  const biz = await queryOne<{ invoice_prefix: string | null }>(
-    `SELECT invoice_prefix FROM business_profiles WHERE user_id = ?`,
-    [userId]
-  );
+  const [biz, countRow] = await Promise.all([
+    queryOne<{ invoice_prefix: string | null }>(
+      `SELECT invoice_prefix FROM business_profiles WHERE user_id = ?`,
+      [userId]
+    ),
+    queryOne<{ cnt: number }>(
+      `SELECT COUNT(*) as cnt FROM invoices WHERE user_id = ? AND COALESCE(document_type, 'invoice') = ?`,
+      [userId, documentType]
+    ),
+  ]);
   const prefix = documentType === 'proforma' ? 'PI' : (biz?.invoice_prefix || 'INV');
   const year = new Date().getFullYear();
-  const countRow = await queryOne<{ cnt: number }>(
-    `SELECT COUNT(*) as cnt FROM invoices WHERE user_id = ? AND COALESCE(document_type, 'invoice') = ?`,
-    [userId, documentType]
-  );
   const seq = String(Number(countRow?.cnt ?? 0) + 1).padStart(3, '0');
   return `${prefix}-${year}-${seq}`;
 }
@@ -77,61 +79,66 @@ router.post('/', requireAuth, async (req: Request, res: Response) => {
 
   const id = uuidv4();
   const invoiceNumber = await nextInvoiceNumber(userId);
-  await execute(
-    `INSERT INTO invoices (
-      id, user_id, invoice_number, customer_id, contact_id, customer_name, business_name,
-      phone, email, billing_address, customer_gstin, invoice_date, due_date, currency, gst_mode,
-      subtotal, discount_total, taxable_amount, cgst_amount, sgst_amount, igst_amount,
-      additional_charges, grand_total, paid_amount, balance_due, payment_terms, notes, status
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?)`,
-    [
-      id,
-      userId,
-      invoiceNumber,
-      d.customer_id || null,
-      d.contact_id || null,
-      d.customer_name,
-      d.business_name || null,
-      d.phone || null,
-      d.email || null,
-      d.billing_address || null,
-      d.customer_gstin || null,
-      d.invoice_date,
-      d.due_date,
-      d.currency,
-      d.gst_mode,
-      calc.subtotal,
-      calc.itemDiscountTotal + calc.overallDiscount,
-      calc.taxableAmount,
-      calc.cgstAmount,
-      calc.sgstAmount,
-      calc.igstAmount,
-      calc.additionalCharges,
-      calc.grandTotal,
-      calc.grandTotal,
-      d.payment_terms || 'Net 15 Days',
-      d.notes || null,
-      d.status,
-    ]
-  );
-
-  for (let i = 0; i < calc.items.length; i++) {
-    const it = calc.items[i];
-    await execute(
-      `INSERT INTO invoice_items (id, invoice_id, product_id, item_name, description, quantity, unit_price, discount_amount, tax_rate, tax_amount, line_total, sort_order)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [uuidv4(), id, it.product_id || null, it.item_name, it.description || null, it.quantity, it.unit_price, it.discount_amount, it.tax_rate, it.tax_amount, it.line_total, i]
-    );
-  }
+  const activityId = uuidv4();
+  const activityDesc = `Created invoice ${invoiceNumber} for ${d.customer_name} (${d.currency} ${calc.grandTotal})`;
+  await batchWrite([
+    {
+      sql: `INSERT INTO invoices (
+        id, user_id, invoice_number, customer_id, contact_id, customer_name, business_name,
+        phone, email, billing_address, customer_gstin, invoice_date, due_date, currency, gst_mode,
+        subtotal, discount_total, taxable_amount, cgst_amount, sgst_amount, igst_amount,
+        additional_charges, grand_total, paid_amount, balance_due, payment_terms, notes, status
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?)`,
+      args: [
+        id,
+        userId,
+        invoiceNumber,
+        d.customer_id || null,
+        d.contact_id || null,
+        d.customer_name,
+        d.business_name || null,
+        d.phone || null,
+        d.email || null,
+        d.billing_address || null,
+        d.customer_gstin || null,
+        d.invoice_date,
+        d.due_date,
+        d.currency,
+        d.gst_mode,
+        calc.subtotal,
+        calc.itemDiscountTotal + calc.overallDiscount,
+        calc.taxableAmount,
+        calc.cgstAmount,
+        calc.sgstAmount,
+        calc.igstAmount,
+        calc.additionalCharges,
+        calc.grandTotal,
+        calc.grandTotal,
+        d.payment_terms || 'Net 15 Days',
+        d.notes || null,
+        d.status,
+      ],
+    },
+    ...calc.items.map((it, i) => ({
+      sql: `INSERT INTO invoice_items (id, invoice_id, product_id, item_name, description, quantity, unit_price, discount_amount, tax_rate, tax_amount, line_total, sort_order)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      args: [uuidv4(), id, it.product_id || null, it.item_name, it.description || null, it.quantity, it.unit_price, it.discount_amount, it.tax_rate, it.tax_amount, it.line_total, i],
+    })),
+    {
+      sql: `INSERT INTO activity_logs (id, user_id, entity_type, entity_id, action, description, metadata) VALUES (?, ?, 'invoice', ?, 'created', ?, NULL)`,
+      args: [activityId, userId, id, activityDesc],
+    },
+  ]);
 
   const created = await queryOne(`SELECT * FROM invoices WHERE id = ?`, [id]);
   emitToUser(userId, 'invoices:changed', { action: 'created', invoice: created });
-  await logActivity({
-    userId,
-    entityType: 'invoice',
-    entityId: id,
+  emitToUser(userId, 'activity:new', {
+    id: activityId,
+    entity_type: 'invoice',
+    entity_id: id,
     action: 'created',
-    description: `Created invoice ${invoiceNumber} for ${d.customer_name} (${d.currency} ${calc.grandTotal})`,
+    description: activityDesc,
+    created_at: new Date().toISOString(),
   });
 
   res.status(201).json({ invoice: created, items: calc.items });
@@ -157,10 +164,17 @@ router.post('/from-quotation/:quotationId', requireAuth, async (req: Request, re
     return;
   }
 
-  const existingInvoice = await queryOne<{ id: string; invoice_number: string; document_type: string }>(
-    `SELECT id, invoice_number, COALESCE(document_type, 'invoice') AS document_type FROM invoices WHERE quotation_id = ? AND user_id = ?`,
-    [q.id, userId]
-  );
+  const [existingInvoice, qItems, invoiceNumber] = await Promise.all([
+    queryOne<{ id: string; invoice_number: string; document_type: string }>(
+      `SELECT id, invoice_number, COALESCE(document_type, 'invoice') AS document_type FROM invoices WHERE quotation_id = ? AND user_id = ?`,
+      [q.id, userId]
+    ),
+    queryAll<Record<string, any>>(
+      `SELECT * FROM quotation_items WHERE quotation_id = ? ORDER BY sort_order ASC`,
+      [q.id]
+    ),
+    nextInvoiceNumber(userId, documentType),
+  ]);
   if (existingInvoice) {
     res.status(409).json({
       error: `${existingInvoice.document_type === 'proforma' ? 'ProForma Invoice' : 'Invoice'} ${existingInvoice.invoice_number} has already been created for this quotation.`,
@@ -169,74 +183,75 @@ router.post('/from-quotation/:quotationId', requireAuth, async (req: Request, re
     return;
   }
 
-  const qItems = await queryAll<Record<string, any>>(
-    `SELECT * FROM quotation_items WHERE quotation_id = ? ORDER BY sort_order ASC`,
-    [q.id]
-  );
-
   const invoiceId = uuidv4();
-  const invoiceNumber = await nextInvoiceNumber(userId, documentType);
   const today = new Date().toISOString().slice(0, 10);
   const due = new Date(Date.now() + 15 * 86400000).toISOString().slice(0, 10);
+  const convActId = uuidv4();
+  const convAction = documentType === 'proforma' ? 'converted_from_quotation_to_proforma' : 'converted_from_quotation';
+  const convDesc = `Converted quotation ${q.quotation_number} to ${documentType === 'proforma' ? 'ProForma Invoice' : 'Invoice'} ${invoiceNumber}`;
 
-  await execute(
-    `INSERT INTO invoices (
-      id, user_id, invoice_number, quotation_id, customer_id, contact_id,
-      customer_name, business_name, phone, email, billing_address, customer_gstin,
-      invoice_date, due_date, currency, gst_mode, subtotal, discount_total,
-      taxable_amount, cgst_amount, sgst_amount, igst_amount, additional_charges,
-      grand_total, paid_amount, balance_due, payment_terms, notes, from_details, document_type, hsn_code, status
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, 'issued')`,
-    [
-      invoiceId,
-      userId,
-      invoiceNumber,
-      q.id,
-      q.customer_id,
-      q.contact_id,
-      q.customer_name,
-      q.business_name,
-      q.phone,
-      q.email,
-      q.billing_address,
-      q.customer_gstin,
-      today,
-      due,
-      q.currency,
-      q.gst_mode,
-      q.subtotal,
-      Number(q.item_discount_total || 0) + Number(q.overall_discount || 0),
-      q.taxable_amount,
-      q.cgst_amount,
-      q.sgst_amount,
-      q.igst_amount,
-      q.additional_charges,
-      q.grand_total,
-      q.grand_total,
-      q.payment_terms,
-      `Converted from Quotation ${q.quotation_number}`,
-      q.from_details || null,
-      documentType,
-      hsnCode,
-    ]
-  );
-
-  for (const it of qItems) {
-    await execute(
-      `INSERT INTO invoice_items (id, invoice_id, product_id, item_name, description, quantity, unit_price, discount_amount, tax_rate, tax_amount, line_total, sort_order)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [uuidv4(), invoiceId, it.product_id, it.item_name, it.description, it.quantity, it.unit_price, it.discount_amount, it.tax_rate, it.tax_amount, it.line_total, it.sort_order]
-    );
-  }
+  await batchWrite([
+    {
+      sql: `INSERT INTO invoices (
+        id, user_id, invoice_number, quotation_id, customer_id, contact_id,
+        customer_name, business_name, phone, email, billing_address, customer_gstin,
+        invoice_date, due_date, currency, gst_mode, subtotal, discount_total,
+        taxable_amount, cgst_amount, sgst_amount, igst_amount, additional_charges,
+        grand_total, paid_amount, balance_due, payment_terms, notes, from_details, document_type, hsn_code, status
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, 'issued')`,
+      args: [
+        invoiceId,
+        userId,
+        invoiceNumber,
+        q.id,
+        q.customer_id,
+        q.contact_id,
+        q.customer_name,
+        q.business_name,
+        q.phone,
+        q.email,
+        q.billing_address,
+        q.customer_gstin,
+        today,
+        due,
+        q.currency,
+        q.gst_mode,
+        q.subtotal,
+        Number(q.item_discount_total || 0) + Number(q.overall_discount || 0),
+        q.taxable_amount,
+        q.cgst_amount,
+        q.sgst_amount,
+        q.igst_amount,
+        q.additional_charges,
+        q.grand_total,
+        q.grand_total,
+        q.payment_terms,
+        `Converted from Quotation ${q.quotation_number}`,
+        q.from_details || null,
+        documentType,
+        hsnCode,
+      ],
+    },
+    ...qItems.map((it) => ({
+      sql: `INSERT INTO invoice_items (id, invoice_id, product_id, item_name, description, quantity, unit_price, discount_amount, tax_rate, tax_amount, line_total, sort_order)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      args: [uuidv4(), invoiceId, it.product_id, it.item_name, it.description, it.quantity, it.unit_price, it.discount_amount, it.tax_rate, it.tax_amount, it.line_total, it.sort_order],
+    })),
+    {
+      sql: `INSERT INTO activity_logs (id, user_id, entity_type, entity_id, action, description, metadata) VALUES (?, ?, 'invoice', ?, ?, ?, NULL)`,
+      args: [convActId, userId, invoiceId, convAction, convDesc],
+    },
+  ]);
 
   const created = await queryOne(`SELECT * FROM invoices WHERE id = ?`, [invoiceId]);
   emitToUser(userId, 'invoices:changed', { action: 'converted', invoice: created });
-  await logActivity({
-    userId,
-    entityType: 'invoice',
-    entityId: invoiceId,
-    action: documentType === 'proforma' ? 'converted_from_quotation_to_proforma' : 'converted_from_quotation',
-    description: `Converted quotation ${q.quotation_number} to ${documentType === 'proforma' ? 'ProForma Invoice' : 'Invoice'} ${invoiceNumber}`,
+  emitToUser(userId, 'activity:new', {
+    id: convActId,
+    entity_type: 'invoice',
+    entity_id: invoiceId,
+    action: convAction,
+    description: convDesc,
+    created_at: new Date().toISOString(),
   });
 
   res.status(201).json({ invoice: created });
