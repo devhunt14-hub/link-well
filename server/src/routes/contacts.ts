@@ -223,33 +223,8 @@ router.post('/', requireAuth, async (req: Request, res: Response) => {
       }
     }
 
-    // Auto-create lead record when a contact is added
-    const leadId = uuidv4();
-    writes.push({
-      sql: `INSERT INTO leads (
-              id, user_id, contact_id, lead_name, business_name, phone, email,
-              required_service, business_requirements, estimated_value, lead_source,
-              event_id, event_name, followup_date, status
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, 'new_lead')`,
-      args: [
-        leadId,
-        userId,
-        id,
-        contactName,
-        d.business_name || null,
-        d.phone || null,
-        d.email || null,
-        d.business_requirements || d.services_required || null,
-        d.meeting_notes || d.business_requirements || null,
-        d.where_we_met || 'Networking',
-        d.event_id || null,
-        resolvedEventName,
-        d.followup_date || null,
-      ],
-    });
-
     const activityId = uuidv4();
-    const activityDesc = `Added contact ${d.full_name}${d.business_name ? ` (${d.business_name})` : ''} & created lead`;
+    const activityDesc = `Added contact ${d.full_name}${d.business_name ? ` (${d.business_name})` : ''}`;
     writes.push({
       sql: `INSERT INTO activity_logs (id, user_id, entity_type, entity_id, action, description, metadata) VALUES (?, ?, 'contact', ?, 'created', ?, NULL)`,
       args: [activityId, userId, id, activityDesc],
@@ -257,11 +232,7 @@ router.post('/', requireAuth, async (req: Request, res: Response) => {
 
     await batchWrite(writes);
 
-    const [created, createdLead] = await Promise.all([
-      queryOne(`SELECT * FROM contacts WHERE id = ?`, [id]),
-      queryOne(`SELECT * FROM leads WHERE id = ?`, [leadId]),
-    ]);
-    emitToUser(userId, 'leads:changed', { action: 'created', lead: createdLead });
+    const created = await queryOne(`SELECT * FROM contacts WHERE id = ?`, [id]);
     emitToUser(userId, 'contacts:changed', { action: 'created', contact: created });
     emitToUser(userId, 'activity:new', {
       id: activityId,
@@ -272,7 +243,7 @@ router.post('/', requireAuth, async (req: Request, res: Response) => {
       created_at: new Date().toISOString(),
     });
 
-    res.status(201).json({ contact: created, lead: createdLead });
+    res.status(201).json({ contact: created });
   } catch (err) {
     console.error('Create contact error:', err);
     res.status(500).json({ error: 'Failed to create contact' });

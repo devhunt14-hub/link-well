@@ -6,10 +6,23 @@ import { getTodayDateStr } from '../lib/countryCodes';
 import { ConfirmDeleteModal } from '../components/ConfirmDeleteModal';
 
 export function CrmPage() {
+  const queryClient = useQueryClient();
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [confirmDeleteCustomer, setConfirmDeleteCustomer] = useState<{ id: string; name: string } | null>(null);
   const { data } = useQuery({
     queryKey: ['customers'],
     queryFn: () => api<{ customers: any[] }>('/crm/customers'),
+  });
+
+  const deleteCustomerMut = useMutation({
+    mutationFn: (id: string) => api(`/crm/customers/${id}`, { method: 'DELETE' }),
+    onSuccess: (_res, deletedId) => {
+      setConfirmDeleteCustomer(null);
+      if (selectedId === deletedId) setSelectedId(null);
+      queryClient.invalidateQueries({ queryKey: ['customers'] });
+      queryClient.invalidateQueries({ queryKey: ['customer-detail'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+    },
   });
 
   const { data: detail } = useQuery({
@@ -40,14 +53,28 @@ export function CrmPage() {
                 onClick={() => setSelectedId(c.id)}
                 className={`card p-5 cursor-pointer transition ${selectedId === c.id ? 'border-2 border-blue-700' : 'hover:border-blue-300'}`}
               >
-                <div className="flex items-center gap-2.5">
-                  <div className="h-10 w-10 rounded-xl bg-blue-100 text-blue-700 flex items-center justify-center">
-                    <Briefcase className="h-5 w-5" />
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="h-10 w-10 rounded-xl bg-blue-100 text-blue-700 flex items-center justify-center shrink-0">
+                      <Briefcase className="h-5 w-5" />
+                    </div>
+                    <div className="min-w-0">
+                      <h3 className="font-bold text-base text-slate-900 truncate">{c.full_name}</h3>
+                      <p className="text-xs text-slate-500 truncate">{c.business_name || c.email || c.phone}</p>
+                    </div>
                   </div>
-                  <div>
-                    <h3 className="font-bold text-base text-slate-900">{c.full_name}</h3>
-                    <p className="text-xs text-slate-500">{c.business_name || c.email || c.phone}</p>
-                  </div>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setConfirmDeleteCustomer({ id: c.id, name: c.full_name });
+                    }}
+                    title="Delete Customer"
+                    aria-label="Delete Customer"
+                    className="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 cursor-pointer shrink-0"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
                 </div>
                 <p className="mt-3 text-xs font-semibold text-emerald-700">
                   Revenue: ₹{Number(c.total_revenue || 0).toLocaleString()}
@@ -62,10 +89,21 @@ export function CrmPage() {
             <p className="text-sm text-slate-500 py-8 text-center">Select a customer to inspect full CRM history</p>
           ) : (
             <>
-              <div>
-                <h2 className="font-bold text-lg text-slate-900">{detail.customer.full_name}</h2>
-                <p className="text-xs text-slate-500">{detail.customer.business_name}</p>
-                <p className="text-xs text-slate-500">{detail.customer.phone} • {detail.customer.email}</p>
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <h2 className="font-bold text-lg text-slate-900 truncate">{detail.customer.full_name}</h2>
+                  <p className="text-xs text-slate-500 truncate">{detail.customer.business_name}</p>
+                  <p className="text-xs text-slate-500 truncate">{[detail.customer.phone, detail.customer.email].filter(Boolean).join(' | ')}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setConfirmDeleteCustomer({ id: detail.customer.id, name: detail.customer.full_name })}
+                  title="Delete Customer"
+                  aria-label="Delete Customer"
+                  className="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 cursor-pointer shrink-0"
+                >
+                  <Trash2 className="h-4 w-4" />
+                </button>
               </div>
               <div className="grid grid-cols-3 gap-2 text-center">
                 <div className="p-2.5 rounded-xl bg-slate-50">
@@ -85,6 +123,15 @@ export function CrmPage() {
           )}
         </div>
       </div>
+
+      <ConfirmDeleteModal
+        open={Boolean(confirmDeleteCustomer)}
+        title="Delete Customer"
+        itemName={confirmDeleteCustomer?.name}
+        loading={deleteCustomerMut.isPending}
+        onCancel={() => setConfirmDeleteCustomer(null)}
+        onConfirm={() => confirmDeleteCustomer && deleteCustomerMut.mutate(confirmDeleteCustomer.id)}
+      />
     </div>
   );
 }

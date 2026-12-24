@@ -67,6 +67,15 @@ router.get('/customers/:id', requireAuth, async (req: Request, res: Response) =>
   res.json({ customer, quotations, invoices, tasks, meetings, notes });
 });
 
+router.delete('/customers/:id', requireAuth, async (req: Request, res: Response) => {
+  const userId = req.user!.id;
+  const customerId = String(req.params.id);
+  await execute(`UPDATE leads SET converted_customer_id = NULL WHERE converted_customer_id = ? AND user_id = ?`, [customerId, userId]);
+  await execute(`DELETE FROM customers WHERE id = ? AND user_id = ?`, [customerId, userId]);
+  emitToUser(userId, 'customers:changed', { action: 'deleted', id: customerId });
+  res.json({ message: 'Customer deleted' });
+});
+
 // Tasks
 router.get('/tasks', requireAuth, async (req: Request, res: Response) => {
   const tasks = await queryAll(`SELECT * FROM tasks WHERE user_id = ? ORDER BY created_at DESC`, [req.user!.id]);

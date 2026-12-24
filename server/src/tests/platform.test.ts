@@ -121,9 +121,9 @@ describe('Lead Note Platform End-to-End & Unit Tests', () => {
           event_id: eventIdA,
         });
       expect(c.status).toBe(201);
-      expect(c.body.lead).toBeTruthy();
-      expect(c.body.lead.lead_name).toBe('Rajesh Kumar');
-      expect(c.body.lead.status).toBe('new_lead');
+      expect(c.body.contact).toBeTruthy();
+      expect(c.body.contact.full_name).toBe('Rajesh Kumar');
+      expect(c.body.lead).toBeUndefined();
       contactIdA = c.body.contact.id;
 
       // Duplicate check
