@@ -271,10 +271,8 @@ export function streamCommercialPdf(res: Response, opts: CommercialPdfOptions): 
         ]),
     [`Total GST (${avgTaxPct}%)`, fmtMoney(totalTax)],
     ['Discount', `- ${fmtMoney(totalDisc)}`],
+    ['Extra Charges', fmtMoney(addCharges)],
   ];
-  if (addCharges > 0) {
-    summaryRows.push(['Additional Charges', fmtMoney(addCharges)]);
-  }
 
   const summaryHeight = 18 + summaryRows.length * 22 + 38 + 20;
   ensureSpace(summaryHeight);

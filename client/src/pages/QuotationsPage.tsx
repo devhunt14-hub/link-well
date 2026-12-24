@@ -369,22 +369,43 @@ export function QuotationsPage() {
   const quotations = quotesData?.quotations || [];
   const stats = statsData || {};
 
-  // Live preview calculation
-  const previewSubtotal = form.items.reduce((s, it) => s + Number(it.quantity || 0) * Number(it.unit_price || 0), 0);
-  const previewItemDisc = form.items.reduce((s, it) => s + Number(it.discount_amount || 0), 0);
-  const totalDiscount = previewItemDisc + Number(form.overall_discount || 0);
-  const previewTaxable = Math.max(0, previewSubtotal - totalDiscount);
+  // Live preview calculation (exact match with server calculateGstTotals)
+  const round2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
+  const previewBaseItems = form.items.map((it) => {
+    const qty = Math.max(0, Number(it.quantity || 0));
+    const price = Math.max(0, Number(it.unit_price || 0));
+    const gross = round2(qty * price);
+    const itemDisc = Math.min(gross, Math.max(0, Number(it.discount_amount || 0)));
+    const netBeforeOverall = round2(gross - itemDisc);
+    const taxRate = form.gst_mode === 'none' ? 0 : Math.max(0, Number(it.tax_rate || 0));
+    return { gross, itemDisc, netBeforeOverall, taxRate };
+  });
+  const previewSubtotal = round2(previewBaseItems.reduce((s, it) => s + it.gross, 0));
+  const previewItemDisc = round2(previewBaseItems.reduce((s, it) => s + it.itemDisc, 0));
+  const totalNetBeforeOverall = round2(previewBaseItems.reduce((s, it) => s + it.netBeforeOverall, 0));
+  const appliedOverallDiscount = Math.min(totalNetBeforeOverall, Math.max(0, Number(form.overall_discount || 0)));
+  const totalDiscount = round2(previewItemDisc + appliedOverallDiscount);
+  const previewTaxable = round2(
+    previewBaseItems.reduce((s, it) => {
+      const share = totalNetBeforeOverall > 0 ? (it.netBeforeOverall / totalNetBeforeOverall) * appliedOverallDiscount : 0;
+      return s + round2(Math.max(0, it.netBeforeOverall - share));
+    }, 0)
+  );
   const previewTax =
     form.gst_mode === 'none'
       ? 0
-      : form.items.reduce((s, it) => {
-          const lineNet = Math.max(0, Number(it.quantity || 0) * Number(it.unit_price || 0) - Number(it.discount_amount || 0));
-          return s + (lineNet * Number(it.tax_rate || 0)) / 100;
-        }, 0);
-  const previewCgst = form.gst_mode === 'cgst_sgst' ? previewTax / 2 : 0;
-  const previewSgst = form.gst_mode === 'cgst_sgst' ? previewTax / 2 : 0;
+      : round2(
+          previewBaseItems.reduce((s, it) => {
+            const share = totalNetBeforeOverall > 0 ? (it.netBeforeOverall / totalNetBeforeOverall) * appliedOverallDiscount : 0;
+            const itemTaxable = round2(Math.max(0, it.netBeforeOverall - share));
+            return s + round2((itemTaxable * it.taxRate) / 100);
+          }, 0)
+        );
+  const previewCgst = form.gst_mode === 'cgst_sgst' ? round2(previewTax / 2) : 0;
+  const previewSgst = form.gst_mode === 'cgst_sgst' ? round2(previewTax - previewCgst) : 0;
   const previewIgst = form.gst_mode === 'igst' ? previewTax : 0;
-  const previewGrandTotal = previewTaxable + previewTax + Number(form.additional_charges || 0);
+  const previewAdditionalCharges = Math.max(0, round2(Number(form.additional_charges || 0)));
+  const previewGrandTotal = round2(previewTaxable + previewTax + previewAdditionalCharges);
 
   return (
     <div className="space-y-5">
@@ -779,8 +800,9 @@ export function QuotationsPage() {
                     </button>
                   </div>
                   {form.items.map((it, idx) => (
-                    <div key={idx} className="grid grid-cols-12 gap-2 items-start bg-slate-50 p-3 rounded-xl border border-slate-100">
-                      <div className="col-span-12 sm:col-span-4 space-y-1.5">
+                    <div key={idx} className="grid grid-cols-12 gap-2 items-end bg-slate-50 p-3 rounded-xl border border-slate-100">
+                      <div className="col-span-12 sm:col-span-4">
+                        <label className="block text-[10px] font-medium text-slate-500 mb-1">Service / Item Name</label>
                         <input
                           value={it.item_name}
                           onChange={(e) => updateItem(idx, { item_name: e.target.value })}
@@ -789,7 +811,7 @@ export function QuotationsPage() {
                         />
                       </div>
                       <div className="col-span-12 sm:col-span-3">
-                        <label className="text-[10px] text-slate-500">Deliverables</label>
+                        <label className="block text-[10px] font-medium text-slate-500 mb-1">Deliverables</label>
                         <input
                           value={it.description}
                           onChange={(e) => updateItem(idx, { description: e.target.value })}
@@ -798,7 +820,7 @@ export function QuotationsPage() {
                         />
                       </div>
                       <div className="col-span-4 sm:col-span-1">
-                        <label className="text-[10px] text-slate-500">Qty</label>
+                        <label className="block text-[10px] font-medium text-slate-500 mb-1">Qty</label>
                         <input
                           type="number"
                           min={0}
@@ -809,7 +831,7 @@ export function QuotationsPage() {
                         />
                       </div>
                       <div className="col-span-4 sm:col-span-2">
-                        <label className="text-[10px] text-slate-500">Amount / Price</label>
+                        <label className="block text-[10px] font-medium text-slate-500 mb-1">Amount / Price</label>
                         <input
                           type="number"
                           min={0}
@@ -820,7 +842,7 @@ export function QuotationsPage() {
                         />
                       </div>
                       <div className="col-span-4 sm:col-span-1">
-                        <label className="text-[10px] text-slate-500">GST %</label>
+                        <label className="block text-[10px] font-medium text-slate-500 mb-1">GST %</label>
                         <input
                           type="number"
                           min={0}
@@ -831,11 +853,11 @@ export function QuotationsPage() {
                           className="input-field text-xs"
                         />
                       </div>
-                      <div className="col-span-12 sm:col-span-1 flex sm:justify-end sm:pt-5">
+                      <div className="col-span-12 sm:col-span-1 flex justify-end">
                         <button
                           type="button"
                           onClick={() => removeItemRow(idx)}
-                          className="p-2 rounded-lg bg-white border border-slate-200 text-slate-500 hover:text-red-600 hover:border-red-200 cursor-pointer"
+                          className="h-[38px] w-full sm:w-[38px] flex items-center justify-center rounded-lg bg-white border border-slate-200 text-slate-500 hover:text-red-600 hover:border-red-200 cursor-pointer"
                           title="Remove line item"
                         >
                           <Minus className="h-4 w-4" />
@@ -867,7 +889,7 @@ export function QuotationsPage() {
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold mb-1 text-slate-700">Additional Charges (₹)</label>
+                    <label className="block text-xs font-semibold mb-1 text-slate-700">Extra Charges (₹)</label>
                     <input
                       type="number"
                       min={0}
@@ -916,8 +938,15 @@ export function QuotationsPage() {
 
                 <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 pt-3 border-t border-slate-200">
                   <div className="text-sm space-y-0.5">
-                    <p className="text-xs text-slate-500">Subtotal: ₹{previewSubtotal.toLocaleString()}</p>
-                    <p className="text-lg font-extrabold text-blue-800">Total Price: ₹{Math.round(previewGrandTotal).toLocaleString()}</p>
+                    <p className="text-xs text-slate-500">
+                      Subtotal: ₹{previewSubtotal.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                      {totalDiscount > 0 && ` • Disc: -₹${totalDiscount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+                      {previewTax > 0 && ` • GST: ₹${previewTax.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+                      {previewAdditionalCharges > 0 && ` • Extra: ₹${previewAdditionalCharges.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+                    </p>
+                    <p className="text-lg font-extrabold text-blue-800">
+                      Total Price: ₹{previewGrandTotal.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    </p>
                   </div>
                   <div className="flex flex-wrap gap-2 w-full sm:w-auto justify-end">
                     <button type="button" onClick={() => setShowBuilder(false)} className="px-4 py-2.5 rounded-xl border text-xs font-semibold cursor-pointer">

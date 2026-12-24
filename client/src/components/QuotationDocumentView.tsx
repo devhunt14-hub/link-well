@@ -258,12 +258,10 @@ export function QuotationDocumentView({
                 <span className="text-slate-600">Discount</span>
                 <span className="font-medium text-slate-900 tabular-nums">- {fmt(discountAmount)}</span>
               </div>
-              {Number(additionalCharges || 0) > 0 && (
-                <div className="py-1.5 flex justify-between gap-3">
-                  <span className="text-slate-600">Additional Charges</span>
-                  <span className="font-medium text-slate-900 tabular-nums">{fmt(additionalCharges)}</span>
-                </div>
-              )}
+              <div className="py-1.5 flex justify-between gap-3">
+                <span className="text-slate-600">Extra Charges</span>
+                <span className="font-medium text-slate-900 tabular-nums">{fmt(additionalCharges)}</span>
+              </div>
             </div>
 
             <div className="rounded-lg bg-blue-700 text-white px-4 py-2.5 flex items-center justify-between gap-3 font-bold text-sm">
