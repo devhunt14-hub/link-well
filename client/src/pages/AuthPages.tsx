@@ -1,4 +1,5 @@
 import { FormEvent, ReactNode, useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '../lib/api';
 import { useAuthStore } from '../store/authStore';
@@ -327,95 +328,98 @@ export function LoginPage() {
         </button>
       </div>
 
-      {downloadOpen && (
-        <div className="fixed inset-0 z-[95] bg-slate-950/50 flex items-center justify-center p-4 ios-modal-overlay" onClick={() => setDownloadOpen(false)}>
-          <div
-            className="w-[min(92vw,410px)] bg-white rounded-3xl p-5 text-left text-slate-900 shadow-xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <header className="flex items-center gap-3">
-              <img src="/leadnote-logo.png" alt="Lead Note" className="size-11 rounded-xl" />
-              <h2 className="flex-1 text-lg font-bold text-slate-900">Install Lead Note</h2>
-              <button
-                type="button"
-                onClick={() => setDownloadOpen(false)}
-                aria-label="Close"
-                className="p-2 text-slate-600 hover:text-slate-900 cursor-pointer"
-              >
-                <X size={19} />
-              </button>
-            </header>
+      {downloadOpen &&
+        createPortal(
+          <div className="fixed inset-0 z-[95] bg-slate-200/70 backdrop-blur-sm flex items-center justify-center p-4 ios-modal-overlay" onClick={() => setDownloadOpen(false)}>
+            <div
+              className="w-[min(92vw,410px)] bg-white border border-slate-200 rounded-3xl p-5 text-left text-slate-900 shadow-2xl"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <header className="flex items-center gap-3">
+                <img src="/leadnote-logo.png" alt="Lead Note" className="size-11 rounded-xl" />
+                <h2 className="flex-1 text-lg font-bold text-slate-900">Install Lead Note</h2>
+                <button
+                  type="button"
+                  onClick={() => setDownloadOpen(false)}
+                  aria-label="Close"
+                  className="p-2 text-slate-600 hover:text-slate-900 cursor-pointer"
+                >
+                  <X size={19} />
+                </button>
+              </header>
 
-            <div className="my-5 flex rounded-xl bg-slate-100 p-1 text-sm font-semibold">
-              <button
-                type="button"
-                aria-pressed={downloadTab === 'ios'}
-                onClick={() => setDownloadTab('ios')}
-                className={`flex-1 rounded-lg py-2 cursor-pointer transition ${
-                  downloadTab === 'ios' ? 'bg-white text-blue-700 shadow-sm ring-1 ring-blue-500/60' : 'text-slate-700'
-                }`}
-              >
-                iPhone &amp; iPad
-              </button>
-              <button
-                type="button"
-                aria-pressed={downloadTab === 'chrome'}
-                onClick={() => setDownloadTab('chrome')}
-                className={`flex-1 rounded-lg py-2 cursor-pointer transition ${
-                  downloadTab === 'chrome' ? 'bg-white text-blue-700 shadow-sm ring-1 ring-blue-500/60' : 'text-slate-700'
-                }`}
-              >
-                Android &amp; Chrome
-              </button>
+              <div className="my-5 flex rounded-xl bg-slate-100 p-1 text-sm font-semibold">
+                <button
+                  type="button"
+                  aria-pressed={downloadTab === 'ios'}
+                  onClick={() => setDownloadTab('ios')}
+                  className={`flex-1 rounded-lg py-2 cursor-pointer transition ${
+                    downloadTab === 'ios' ? 'bg-white text-blue-700 shadow-sm ring-1 ring-blue-500/60' : 'text-slate-700'
+                  }`}
+                >
+                  iPhone &amp; iPad
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={downloadTab === 'chrome'}
+                  onClick={() => setDownloadTab('chrome')}
+                  className={`flex-1 rounded-lg py-2 cursor-pointer transition ${
+                    downloadTab === 'chrome' ? 'bg-white text-blue-700 shadow-sm ring-1 ring-blue-500/60' : 'text-slate-700'
+                  }`}
+                >
+                  Android &amp; Chrome
+                </button>
+              </div>
+
+              {downloadTab === 'chrome' && installPrompt && (
+                <button
+                  type="button"
+                  onClick={async () => {
+                    try {
+                      await installPrompt.prompt();
+                      setInstallPrompt(null);
+                    } catch {}
+                  }}
+                  className="btn-primary mb-4 w-full py-2.5 cursor-pointer"
+                >
+                  Install now
+                </button>
+              )}
+
+              <ol className="space-y-4 text-sm leading-6 text-slate-800">
+                {(downloadTab === 'ios' ? [
+                  <>Open this page in <b>Safari</b>. Tap <Share size={17} className="inline text-blue-700" /> <b>Share</b> in the toolbar or under More.</>,
+                  <>Scroll down to <b>Add to Home Screen</b>. If missing, check Edit Actions.</>,
+                  <>Turn on <b>Open as Web App</b> if shown, then tap <b>Add</b>.</>,
+                ] : [
+                  <>Open this page in <b>Chrome</b> and tap the <b>⋮</b> menu.</>,
+                  <>Choose <b>Install app</b>, <b>Install and create shortcut</b> or <b>Add to Home screen</b>.</>,
+                  <>Tap <b>Install</b> or <b>Add</b> to confirm.</>,
+                ]).map((text, i) => (
+                  <li key={i} className="flex gap-3">
+                    <span className="size-6 shrink-0 rounded-full bg-blue-100 text-center font-bold text-blue-800">
+                      {i + 1}
+                    </span>
+                    <span>{text}</span>
+                  </li>
+                ))}
+              </ol>
+
+              <p className="mt-5 rounded-xl bg-slate-50 p-3 text-xs leading-5 text-slate-600">
+                Launch Lead Note from its new icon. You can enable reminders in Settings. An internet connection is required.
+              </p>
             </div>
+          </div>,
+          document.body
+        )}
 
-            {downloadTab === 'chrome' && installPrompt && (
-              <button
-                type="button"
-                onClick={async () => {
-                  try {
-                    await installPrompt.prompt();
-                    setInstallPrompt(null);
-                  } catch {}
-                }}
-                className="btn-primary mb-4 w-full py-2.5 cursor-pointer"
-              >
-                Install now
-              </button>
-            )}
-
-            <ol className="space-y-4 text-sm leading-6 text-slate-800">
-              {(downloadTab === 'ios' ? [
-                <>Open this page in <b>Safari</b>. Tap <Share size={17} className="inline text-blue-700" /> <b>Share</b> in the toolbar or under More.</>,
-                <>Scroll down to <b>Add to Home Screen</b>. If missing, check Edit Actions.</>,
-                <>Turn on <b>Open as Web App</b> if shown, then tap <b>Add</b>.</>,
-              ] : [
-                <>Open this page in <b>Chrome</b> and tap the <b>⋮</b> menu.</>,
-                <>Choose <b>Install app</b>, <b>Install and create shortcut</b> or <b>Add to Home screen</b>.</>,
-                <>Tap <b>Install</b> or <b>Add</b> to confirm.</>,
-              ]).map((text, i) => (
-                <li key={i} className="flex gap-3">
-                  <span className="size-6 shrink-0 rounded-full bg-blue-100 text-center font-bold text-blue-800">
-                    {i + 1}
-                  </span>
-                  <span>{text}</span>
-                </li>
-              ))}
-            </ol>
-
-            <p className="mt-5 rounded-xl bg-slate-50 p-3 text-xs leading-5 text-slate-600">
-              Launch Lead Note from its new icon. You can enable reminders in Settings. An internet connection is required.
-            </p>
-          </div>
-        </div>
-      )}
-
-      {guideOpen && (
-        <div className="fixed inset-0 z-[95] bg-slate-950/55 flex items-center justify-center p-4 ios-modal-overlay" onClick={() => setGuideOpen(false)}>
-          <div
-            className="w-full max-w-lg bg-white rounded-3xl p-5 sm:p-6 shadow-2xl max-h-[88dvh] flex flex-col space-y-4"
-            onClick={(e) => e.stopPropagation()}
-          >
+      {guideOpen &&
+        createPortal(
+          <div className="fixed inset-0 z-[95] bg-slate-200/70 backdrop-blur-sm flex items-center justify-center p-4 ios-modal-overlay" onClick={() => setGuideOpen(false)}>
+            <div
+              className="w-full max-w-lg bg-white border border-slate-200 rounded-3xl p-5 sm:p-6 shadow-2xl max-h-[88dvh] flex flex-col space-y-4"
+              onClick={(e) => e.stopPropagation()}
+            >
             <div className="flex items-center justify-between border-b border-slate-100 pb-3 shrink-0">
               <div>
                 <h2 className="text-base sm:text-lg font-bold text-slate-900">How to Use Lead Note</h2>
@@ -519,9 +523,10 @@ export function LoginPage() {
                 </>
               )}
             </div>
-          </div>
-        </div>
-      )}
+            </div>
+          </div>,
+          document.body
+        )}
     </AuthSplitShell>
   );
 }
