@@ -418,10 +418,10 @@
 
 @keyframes lnAvatarGlow {
   0%, 100% {
-    box-shadow: 0 0 0 4px rgba(29, 78, 216, 0.14), 0 8px 20px rgba(15, 23, 42, 0.14);
+    box-shadow: 0 0 0 4px rgba(29, 78, 216, 0.22), 0 8px 20px rgba(29, 78, 216, 0.2);
   }
   50% {
-    box-shadow: 0 0 0 6px rgba(29, 78, 216, 0.22), 0 10px 24px rgba(29, 78, 216, 0.2);
+    box-shadow: 0 0 0 6px rgba(220, 38, 38, 0.22), 0 10px 24px rgba(220, 38, 38, 0.2);
   }
 }
 
@@ -437,21 +437,21 @@
 }
 
 .ln-digital-card-bg {
-  background: linear-gradient(135deg, #f8fafc, #eff6ff, #f1f5f9, #f8fafc);
+  background: linear-gradient(135deg, #eff6ff, #fef2f2, #eff6ff, #fee2e2);
   background-size: 280% 280%;
-  animation: lnCardGradientShift 14s ease infinite;
+  animation: lnCardGradientShift 12s ease infinite;
 }
 
 .ln-digital-card-border {
-  background: linear-gradient(135deg, #cbd5e1, #93c5fd, #e2e8f0, #cbd5e1);
+  background: linear-gradient(135deg, #1d4ed8, #dc2626, #1d4ed8);
   background-size: 260% 260%;
-  animation: lnCardGradientShift 10s ease infinite, lnCardFloatIn 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: lnCardGradientShift 8s ease infinite, lnCardFloatIn 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .ln-digital-card-banner {
-  background: linear-gradient(125deg, #0f172a, #1e3a8a, #1d4ed8, #1e3a8a, #0f172a);
+  background: linear-gradient(120deg, #1d4ed8, #1e40af, #dc2626, #1d4ed8);
   background-size: 260% 260%;
-  animation: lnCardGradientShift 12s ease infinite;
+  animation: lnCardGradientShift 10s ease infinite;
   position: relative;
   overflow: hidden;
 }
