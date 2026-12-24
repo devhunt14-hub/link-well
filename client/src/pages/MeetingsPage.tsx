@@ -1,7 +1,7 @@
 import { FormEvent, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { BellRing, Calendar, Clock, MapPin, MessageCircle, Pencil, Plus, Trash2, X } from 'lucide-react';
+import { BellRing, Calendar, Clock, Eye, MapPin, MessageCircle, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { api } from '../lib/api';
 import { COUNTRY_CODES, getCurrentTimeStr, getTodayDateStr } from '../lib/countryCodes';
 import { buildMeetingWhatsAppUrl, formatMinutesAsHoursMinutes } from '../lib/share';
@@ -21,6 +21,7 @@ export function MeetingsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [view, setView] = useState<'list' | 'overdue' | 'daily' | 'weekly' | 'monthly' | 'alarms'>('list');
   const [showModal, setShowModal] = useState(searchParams.get('add') === '1');
+  const [viewMeeting, setViewMeeting] = useState<any | null>(null);
 
   useEffect(() => {
     if (searchParams.get('add') === '1') {
@@ -360,6 +361,14 @@ export function MeetingsPage() {
                 <div className="flex items-center gap-1 shrink-0">
                   <button
                     type="button"
+                    onClick={() => setViewMeeting(m)}
+                    className="p-1.5 rounded-lg text-slate-400 hover:text-blue-700 hover:bg-blue-50 cursor-pointer"
+                    title="View Meeting"
+                  >
+                    <Eye className="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => openEditModal(m)}
                     className="p-1.5 rounded-lg text-slate-400 hover:text-blue-700 hover:bg-blue-50 cursor-pointer"
                     title="Edit Alarm"
@@ -419,6 +428,79 @@ export function MeetingsPage() {
             </div>
             );
           })}
+        </div>
+      )}
+
+      {viewMeeting && (
+        <div className="fixed inset-0 z-[90] bg-slate-900/60 flex items-start sm:items-center justify-center ios-modal-overlay" onClick={() => setViewMeeting(null)}>
+          <div className="w-full max-w-md bg-white rounded-2xl my-auto p-4 sm:p-6 ios-modal-card space-y-4" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+              <div>
+                <h2 className="font-bold text-lg text-slate-900">{viewMeeting.contact_name}</h2>
+                {viewMeeting.business_name && <p className="text-xs text-slate-500">{viewMeeting.business_name}</p>}
+              </div>
+              <button type="button" onClick={() => setViewMeeting(null)} className="p-1.5 rounded-lg bg-slate-100 cursor-pointer" aria-label="Close">
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="space-y-2.5 text-xs text-slate-700">
+              <div className="p-3 rounded-xl bg-slate-50 space-y-1">
+                <p className="text-[11px] font-bold uppercase text-slate-500">Purpose &amp; Type</p>
+                <p className="text-sm font-semibold text-slate-900">{viewMeeting.purpose}</p>
+                {viewMeeting.meeting_type && <p className="text-slate-600">{viewMeeting.meeting_type}</p>}
+              </div>
+              <div className="grid grid-cols-2 gap-2.5">
+                <div className="p-3 rounded-xl bg-slate-50">
+                  <p className="text-[11px] font-bold uppercase text-slate-500">Date &amp; Time</p>
+                  <p className="font-semibold text-slate-900 mt-0.5">{viewMeeting.meeting_date} | {viewMeeting.meeting_time}</p>
+                </div>
+                <div className="p-3 rounded-xl bg-slate-50">
+                  <p className="text-[11px] font-bold uppercase text-slate-500">Duration</p>
+                  <p className="font-semibold text-slate-900 mt-0.5">{viewMeeting.duration_minutes || 30} mins</p>
+                </div>
+              </div>
+              {viewMeeting.location && (
+                <div className="p-3 rounded-xl bg-slate-50">
+                  <p className="text-[11px] font-bold uppercase text-slate-500">Location / Link</p>
+                  <p className="font-medium text-slate-900 mt-0.5 break-words">{viewMeeting.location}</p>
+                </div>
+              )}
+              {(viewMeeting.contact_phone || viewMeeting.contact_email) && (
+                <div className="p-3 rounded-xl bg-slate-50 space-y-0.5">
+                  <p className="text-[11px] font-bold uppercase text-slate-500">Contact</p>
+                  {viewMeeting.contact_phone && <p className="font-medium text-slate-900">{viewMeeting.contact_phone}</p>}
+                  {viewMeeting.contact_email && <p className="font-medium text-slate-700 break-all">{viewMeeting.contact_email}</p>}
+                </div>
+              )}
+              {viewMeeting.notes && (
+                <div className="p-3 rounded-xl bg-slate-50">
+                  <p className="text-[11px] font-bold uppercase text-slate-500">Notes</p>
+                  <p className="text-slate-700 mt-0.5 whitespace-pre-wrap">{viewMeeting.notes}</p>
+                </div>
+              )}
+            </div>
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+              <a
+                href={buildMeetingWhatsAppUrl(viewMeeting)}
+                target="_blank"
+                rel="noreferrer"
+                className="px-3.5 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-semibold inline-flex items-center gap-1.5"
+              >
+                <MessageCircle className="h-3.5 w-3.5" /> WhatsApp
+              </a>
+              <button
+                type="button"
+                onClick={() => {
+                  const target = viewMeeting;
+                  setViewMeeting(null);
+                  openEditModal(target);
+                }}
+                className="btn-primary px-4 py-2 text-xs inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <Pencil className="h-3.5 w-3.5" /> Edit
+              </button>
+            </div>
+          </div>
         </div>
       )}
 

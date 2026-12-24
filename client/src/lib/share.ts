@@ -73,6 +73,32 @@ export function buildMeetingWhatsAppUrl(meeting: {
     : `https://wa.me/?text=${encoded}`;
 }
 
+export function buildContactWhatsAppUrl(
+  contact: {
+    full_name?: string | null;
+    business_name?: string | null;
+    phone?: string | null;
+    where_we_met?: string | null;
+    event_name?: string | null;
+  },
+  senderName?: string | null
+): string {
+  const metAt = contact.where_we_met || contact.event_name;
+  const lines = [
+    `Hi ${contact.full_name || 'there'},`,
+    '',
+    `Great connecting with you${metAt ? ` at ${metAt}` : ''}${contact.business_name ? ` (${contact.business_name})` : ''}!`,
+    senderName ? `- ${senderName}` : '',
+    `Connect on Lead Note: ${getAppBaseUrl()}/register`,
+  ].filter((line, idx, arr) => line !== '' || (idx > 0 && arr[idx - 1] !== ''));
+
+  const encoded = encodeURIComponent(lines.join('\n'));
+  const digits = normalizeWhatsAppDigits(contact.phone);
+  return digits
+    ? `https://wa.me/${digits}?text=${encoded}`
+    : `https://wa.me/?text=${encoded}`;
+}
+
 export function normalizeExternalUrl(raw?: string | null): string {
   const value = String(raw || '').trim();
   if (!value) return '';

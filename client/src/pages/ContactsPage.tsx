@@ -18,6 +18,8 @@ import {
   AlertTriangle,
 } from 'lucide-react';
 import { api, ApiError } from '../lib/api';
+import { useAuthStore } from '../store/authStore';
+import { buildContactWhatsAppUrl } from '../lib/share';
 import { ConfirmDeleteModal } from '../components/ConfirmDeleteModal';
 import { COUNTRY_CODES, getCurrentTimeStr, getTodayDateStr } from '../lib/countryCodes';
 import { CameraOcrModal } from '../components/CameraOcrModal';
@@ -39,6 +41,7 @@ function parseBusinessCardText(text: string) {
 }
 
 export function ContactsPage() {
+  const user = useAuthStore((s) => s.user);
   const [searchParams] = useSearchParams();
   const [search, setSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('all');
@@ -342,7 +345,7 @@ export function ContactsPage() {
                       <Phone className="h-3.5 w-3.5" />
                     </a>
                     <a
-                      href={`https://wa.me/${c.phone.replace(/\D/g, '')}`}
+                      href={buildContactWhatsAppUrl(c, user?.full_name)}
                       target="_blank"
                       rel="noreferrer"
                       className="p-2 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700"
@@ -569,7 +572,7 @@ export function ContactsPage() {
                     <a href={`tel:${viewContact.phone}`} className="px-3 py-2 rounded-xl bg-slate-100 hover:bg-blue-50 text-slate-800 text-xs font-semibold inline-flex items-center gap-1.5">
                       <Phone className="h-3.5 w-3.5" /> Call
                     </a>
-                    <a href={`https://wa.me/${viewContact.phone.replace(/\D/g, '')}`} target="_blank" rel="noreferrer" className="px-3 py-2 rounded-xl bg-emerald-50 text-emerald-700 text-xs font-semibold inline-flex items-center gap-1.5">
+                    <a href={buildContactWhatsAppUrl(viewContact, user?.full_name)} target="_blank" rel="noreferrer" className="px-3 py-2 rounded-xl bg-emerald-50 text-emerald-700 text-xs font-semibold inline-flex items-center gap-1.5">
                       <MessageCircle className="h-3.5 w-3.5" /> WhatsApp
                     </a>
                   </>
