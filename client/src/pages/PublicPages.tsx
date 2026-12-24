@@ -126,8 +126,16 @@ export function PublicQrProfilePage() {
         ) : (
           <>
             <div className="text-center space-y-2">
-              <div className="h-20 w-20 rounded-2xl bg-blue-700 text-white text-3xl font-bold flex items-center justify-center mx-auto">
-                {profile.name?.charAt(0)?.toUpperCase()}
+              <div className="h-24 w-24 rounded-full bg-blue-700 text-white text-3xl font-bold flex items-center justify-center mx-auto overflow-hidden border-4 border-white shadow-md">
+                {profile.avatar_url ? (
+                  <img
+                    src={profile.avatar_url}
+                    alt={profile.name || 'Profile photo'}
+                    className="h-full w-full object-cover"
+                  />
+                ) : (
+                  profile.name?.charAt(0)?.toUpperCase()
+                )}
               </div>
               <h1 className="text-2xl font-bold text-slate-900">{profile.name}</h1>
               {profile.designation && <p className="text-sm font-medium text-blue-700">{profile.designation}</p>}
