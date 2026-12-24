@@ -23,6 +23,7 @@ export function LeadsPage() {
   const [showModal, setShowModal] = useState(false);
   const [confirmDeleteLead, setConfirmDeleteLead] = useState<{ id: string; lead_name: string } | null>(null);
   const [form, setForm] = useState({
+    contact_id: '',
     lead_name: '',
     business_name: '',
     phone: '',
@@ -39,13 +40,19 @@ export function LeadsPage() {
     queryFn: () => api<{ leads: any[] }>(`/leads?search=${encodeURIComponent(search)}`),
   });
 
+  const { data: contactsData } = useQuery({
+    queryKey: ['contacts'],
+    queryFn: () => api<{ contacts: any[] }>('/contacts'),
+    enabled: showModal,
+  });
+
   const createMut = useMutation({
     mutationFn: (payload: any) => api('/leads', { method: 'POST', body: JSON.stringify(payload) }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['leads'] });
       queryClient.invalidateQueries({ queryKey: ['dashboard'] });
       setShowModal(false);
-      setForm({ lead_name: '', business_name: '', phone: '', email: '', required_service: '', business_requirements: '', estimated_value: 0, lead_source: 'Networking', followup_date: '' });
+      setForm({ contact_id: '', lead_name: '', business_name: '', phone: '', email: '', required_service: '', business_requirements: '', estimated_value: 0, lead_source: 'Networking', followup_date: '' });
     },
   });
 
@@ -86,7 +93,11 @@ export function LeadsPage() {
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
-    createMut.mutate({ ...form, estimated_value: Number(form.estimated_value || 0) });
+    createMut.mutate({
+      ...form,
+      contact_id: form.contact_id || null,
+      estimated_value: Number(form.estimated_value || 0),
+    });
   };
 
   return (
@@ -318,6 +329,39 @@ export function LeadsPage() {
               <button type="button" onClick={() => setShowModal(false)} className="p-1.5 rounded-lg bg-slate-100"><X className="h-4 w-4" /></button>
             </div>
             <form onSubmit={handleSubmit} className="grid sm:grid-cols-2 gap-3">
+              <div className="sm:col-span-2">
+                <label className="block text-xs font-semibold mb-1">Add From Existing Contact (Optional)</label>
+                <select
+                  value={form.contact_id}
+                  onChange={(e) => {
+                    const selectedId = e.target.value;
+                    const c = (contactsData?.contacts || []).find((x: any) => x.id === selectedId);
+                    if (!c) {
+                      setForm({ ...form, contact_id: '' });
+                      return;
+                    }
+                    setForm({
+                      ...form,
+                      contact_id: c.id,
+                      lead_name: c.full_name || '',
+                      business_name: c.business_name || '',
+                      phone: c.phone || '',
+                      email: c.email || '',
+                      required_service: c.services_required || form.required_service,
+                      business_requirements: c.business_requirements || form.business_requirements,
+                      lead_source: c.where_we_met || c.event_name || 'Networking',
+                    });
+                  }}
+                  className="input-field"
+                >
+                  <option value="">-- Select a contact or enter manually --</option>
+                  {(contactsData?.contacts || []).map((c: any) => (
+                    <option key={c.id} value={c.id}>
+                      {c.full_name}{c.business_name ? ` (${c.business_name})` : ''}{c.phone ? ` - ${c.phone}` : ''}
+                    </option>
+                  ))}
+                </select>
+              </div>
               <div>
                 <label className="block text-xs font-semibold mb-1">Lead Name *</label>
                 <input required value={form.lead_name} onChange={(e) => setForm({ ...form, lead_name: e.target.value })} className="input-field" />

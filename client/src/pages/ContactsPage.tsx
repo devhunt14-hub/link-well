@@ -583,17 +583,30 @@ export function ContactsPage() {
                   </a>
                 )}
               </div>
-              <button
-                type="button"
-                onClick={() => {
-                  const target = viewContact;
-                  setViewContact(null);
-                  openEditModal(target);
-                }}
-                className="btn-primary px-4 py-2 text-xs inline-flex items-center gap-1.5 cursor-pointer"
-              >
-                <Pencil className="h-3.5 w-3.5" /> Edit Contact
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const target = viewContact;
+                    setViewContact(null);
+                    void convertToLead(target);
+                  }}
+                  className="px-3.5 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-800 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <TrendingUp className="h-3.5 w-3.5" /> Add to Leads
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const target = viewContact;
+                    setViewContact(null);
+                    openEditModal(target);
+                  }}
+                  className="btn-primary px-4 py-2 text-xs inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Pencil className="h-3.5 w-3.5" /> Edit Contact
+                </button>
+              </div>
             </div>
           </div>
         </div>
