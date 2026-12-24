@@ -8,6 +8,25 @@ import { env } from '../config/env.js';
 
 const router = Router();
 
+function resolvePublicOrigin(req: Request): string {
+  const configured = (process.env.CLIENT_URL || '').trim().replace(/\/+$/, '');
+  const originHeader = String(req.headers.origin || '').trim().replace(/\/+$/, '');
+  const fwdProto = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim();
+  const fwdHost = String(req.headers['x-forwarded-host'] || req.headers.host || '').split(',')[0].trim();
+  const requestOrigin = fwdHost ? `${fwdProto || req.protocol || 'https'}://${fwdHost}` : '';
+
+  if (configured && !/localhost|127\.0\.0\.1/i.test(configured)) {
+    return configured;
+  }
+  if (originHeader && /^https?:\/\//i.test(originHeader)) {
+    return originHeader;
+  }
+  if (requestOrigin && !/localhost|127\.0\.0\.1/i.test(requestOrigin)) {
+    return requestOrigin;
+  }
+  return configured || requestOrigin || env.CLIENT_URL.replace(/\/+$/, '');
+}
+
 async function getActiveQrToken(userId: string) {
   let row = await queryOne<{ id: string; token: string; scan_count: number; created_at: string }>(
     `SELECT id, token, scan_count, created_at FROM qr_tokens WHERE user_id = ? AND is_active = 1 ORDER BY created_at DESC LIMIT 1`,
@@ -26,7 +45,7 @@ router.get('/my-code', requireAuth, async (req: Request, res: Response) => {
   const userId = req.user!.id;
   const qr = await getActiveQrToken(userId);
   const publicProfile = await queryOne(`SELECT * FROM public_profiles WHERE user_id = ?`, [userId]);
-  const profileUrl = `${env.CLIENT_URL}/p/${qr.token}`;
+  const profileUrl = `${resolvePublicOrigin(req)}/p/${qr.token}`;
   const qrDataUrl = await QRCode.toDataURL(profileUrl, {
     width: 360,
     margin: 2,
@@ -47,7 +66,7 @@ router.post('/regenerate', requireAuth, async (req: Request, res: Response) => {
   const id = uuidv4();
   const token = `lw_${generateSecureToken(18)}`;
   await execute(`INSERT INTO qr_tokens (id, user_id, token, is_active) VALUES (?, ?, ?, 1)`, [id, userId, token]);
-  const profileUrl = `${env.CLIENT_URL}/p/${token}`;
+  const profileUrl = `${resolvePublicOrigin(req)}/p/${token}`;
   const qrDataUrl = await QRCode.toDataURL(profileUrl, {
     width: 360,
     margin: 2,

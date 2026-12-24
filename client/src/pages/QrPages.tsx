@@ -1,12 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Html5Qrcode } from 'html5-qrcode';
-import { Copy, Download, Flashlight, RefreshCw, ScanLine, Upload, UserPlus, CheckCircle2, Camera } from 'lucide-react';
+import { Download, Flashlight, RefreshCw, ScanLine, Upload, UserPlus, CheckCircle2, Camera } from 'lucide-react';
 import { api } from '../lib/api';
 
 export function MyQrPage() {
   const queryClient = useQueryClient();
-  const [copied, setCopied] = useState(false);
 
   const { data, isLoading } = useQuery({
     queryKey: ['my-qr'],
@@ -17,13 +16,6 @@ export function MyQrPage() {
     if (!confirm('Regenerating your QR code will revoke the previous QR token. Continue?')) return;
     await api('/qr/regenerate', { method: 'POST' });
     queryClient.invalidateQueries({ queryKey: ['my-qr'] });
-  };
-
-  const copyLink = () => {
-    if (!data?.profileUrl) return;
-    navigator.clipboard.writeText(data.profileUrl);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
   };
 
   return (
@@ -44,13 +36,6 @@ export function MyQrPage() {
 
             <div className="text-xs text-slate-500">
               Total Profile Scans: <strong className="text-blue-800">{data.scanCount}</strong>
-            </div>
-
-            <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2 text-xs">
-              <span className="truncate text-slate-700 font-mono">{data.profileUrl}</span>
-              <button type="button" onClick={copyLink} className="px-2.5 py-1.5 rounded-lg bg-blue-100 text-blue-800 font-semibold shrink-0 cursor-pointer">
-                {copied ? 'Copied!' : <Copy className="h-3.5 w-3.5" />}
-              </button>
             </div>
 
             <div className="grid grid-cols-2 gap-3">
