@@ -86,6 +86,7 @@ export function PricingPage() {
 export function PublicQrProfilePage() {
   const { token } = useParams();
   const user = useAuthStore((s) => s.user);
+  const siteConfig = useSiteConfig();
   const [profile, setProfile] = useState<any>(null);
   const [error, setError] = useState('');
   const [sent, setSent] = useState(false);
@@ -114,7 +115,15 @@ export function PublicQrProfilePage() {
 
   return (
     <div className="min-h-dvh bg-slate-50 flex items-center justify-center p-4">
-      <div className="w-full max-w-md card p-7 space-y-5">
+      <div className="relative overflow-hidden w-full max-w-md card p-7">
+        {/* Background Lead Note logo watermark */}
+        <img
+          src={siteConfig.app_logo_url || '/leadnote-logo.png'}
+          alt=""
+          aria-hidden="true"
+          className="pointer-events-none select-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-64 h-64 object-contain opacity-[0.07] grayscale-[15%]"
+        />
+        <div className="relative z-10 space-y-5">
         <div className="flex items-center justify-between">
           <span className="text-xs font-bold uppercase text-blue-700">Lead Note Digital Card</span>
           <Link to="/" className="text-xs text-slate-500 hover:text-blue-700">Lead Note</Link>
@@ -198,6 +207,7 @@ export function PublicQrProfilePage() {
             )}
               </>
             )}
+        </div>
       </div>
     </div>
   );
