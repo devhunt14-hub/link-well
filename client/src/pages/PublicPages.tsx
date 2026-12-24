@@ -113,51 +113,79 @@ export function PublicQrProfilePage() {
   };
 
   return (
-    <div className="min-h-dvh bg-slate-50 flex items-center justify-center p-4">
-      <div className="w-full max-w-md card p-7 space-y-5">
-        <div className="flex items-center justify-between">
-          <span className="text-xs font-bold uppercase text-blue-700">Lead Note Digital Card</span>
-          <Link to="/" className="text-xs text-slate-500 hover:text-blue-700">Lead Note</Link>
-        </div>
-        {error ? (
-          <div className="p-4 rounded-xl bg-red-50 text-red-700 text-sm">{error}</div>
-        ) : !profile ? (
-          <p className="text-sm text-slate-500 py-8 text-center">Loading profile...</p>
-        ) : (
-          <>
-            <div className="text-center space-y-2">
-              <div className="h-24 w-24 rounded-full bg-blue-700 text-white text-3xl font-bold flex items-center justify-center mx-auto overflow-hidden border-4 border-white shadow-md">
-                {profile.avatar_url ? (
-                  <img
-                    src={profile.avatar_url}
-                    alt={profile.name || 'Profile photo'}
-                    className="h-full w-full object-cover"
-                  />
-                ) : (
-                  profile.name?.charAt(0)?.toUpperCase()
+    <div className="min-h-dvh ln-digital-card-bg flex items-center justify-center p-4">
+      <div className="w-full max-w-md p-[2px] rounded-3xl ln-digital-card-border shadow-2xl shadow-blue-900/15">
+        <div className="bg-white rounded-[22px] overflow-hidden">
+          <div className="ln-digital-card-banner px-6 pt-5 pb-12 text-white flex items-center justify-between">
+            <span className="text-[11px] font-bold uppercase tracking-widest text-white/95 relative z-10">
+              Lead Note Digital Card
+            </span>
+            <Link to="/" className="text-xs font-semibold text-white/85 hover:text-white relative z-10 transition">
+              Lead Note
+            </Link>
+          </div>
+
+          <div className="px-6 pb-7 -mt-10 space-y-5 relative z-10">
+            {error ? (
+              <div className="p-4 rounded-xl bg-red-50 text-red-700 text-sm mt-12">{error}</div>
+            ) : !profile ? (
+              <p className="text-sm text-slate-500 py-12 text-center">Loading profile...</p>
+            ) : (
+              <>
+                <div className="text-center space-y-2">
+                  <div className="h-24 w-24 rounded-full bg-gradient-to-br from-blue-600 via-indigo-600 to-pink-500 text-white text-3xl font-bold flex items-center justify-center mx-auto overflow-hidden border-4 border-white ln-digital-avatar-ring transition-transform duration-300 hover:scale-105">
+                    {profile.avatar_url ? (
+                      <img
+                        src={profile.avatar_url}
+                        alt={profile.name || 'Profile photo'}
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      profile.name?.charAt(0)?.toUpperCase()
+                    )}
+                  </div>
+                  <h1 className="text-2xl font-bold text-slate-900">{profile.name}</h1>
+                  {profile.designation && (
+                    <p className="text-sm font-semibold bg-gradient-to-r from-blue-700 via-indigo-600 to-pink-600 bg-clip-text text-transparent">
+                      {profile.designation}
+                    </p>
+                  )}
+                  {profile.business_name && (
+                    <p className="inline-flex items-center gap-1.5 text-sm text-slate-600">
+                      <Building2 className="h-4 w-4 text-indigo-600" /> {profile.business_name}
+                    </p>
+                  )}
+                </div>
+
+                {profile.services_offered && (
+                  <div className="p-3.5 rounded-xl bg-gradient-to-r from-blue-50 via-indigo-50 to-pink-50 border border-indigo-100 text-xs text-slate-800">
+                    <strong className="block mb-1 text-indigo-800">Services Offered</strong>
+                    {profile.services_offered}
+                  </div>
                 )}
-              </div>
-              <h1 className="text-2xl font-bold text-slate-900">{profile.name}</h1>
-              {profile.designation && <p className="text-sm font-medium text-blue-700">{profile.designation}</p>}
-              {profile.business_name && (
-                <p className="inline-flex items-center gap-1.5 text-sm text-slate-600">
-                  <Building2 className="h-4 w-4" /> {profile.business_name}
-                </p>
-              )}
-            </div>
 
-            {profile.services_offered && (
-              <div className="p-3.5 rounded-xl bg-blue-50 text-xs text-blue-900">
-                <strong className="block mb-1">Services Offered</strong>
-                {profile.services_offered}
-              </div>
-            )}
-
-            <div className="space-y-2 text-sm text-slate-700">
-              {profile.email && <div className="flex items-center gap-2"><Mail className="h-4 w-4 text-blue-700" /> {profile.email}</div>}
-              {profile.phone && <div className="flex items-center gap-2"><Phone className="h-4 w-4 text-blue-700" /> {profile.phone}</div>}
-              {profile.website && <div className="flex items-center gap-2"><Globe className="h-4 w-4 text-blue-700" /> <a href={profile.website} target="_blank" rel="noreferrer" className="text-blue-700 underline">{profile.website}</a></div>}
-            </div>
+                <div className="space-y-2 text-sm text-slate-700">
+                  {profile.email && (
+                    <div className="flex items-center gap-2.5 p-2.5 rounded-xl bg-slate-50 hover:bg-blue-50/60 transition">
+                      <Mail className="h-4 w-4 text-blue-700 shrink-0" />
+                      <span className="truncate">{profile.email}</span>
+                    </div>
+                  )}
+                  {profile.phone && (
+                    <div className="flex items-center gap-2.5 p-2.5 rounded-xl bg-slate-50 hover:bg-blue-50/60 transition">
+                      <Phone className="h-4 w-4 text-indigo-600 shrink-0" />
+                      <span className="truncate">{profile.phone}</span>
+                    </div>
+                  )}
+                  {profile.website && (
+                    <div className="flex items-center gap-2.5 p-2.5 rounded-xl bg-slate-50 hover:bg-blue-50/60 transition">
+                      <Globe className="h-4 w-4 text-pink-600 shrink-0" />
+                      <a href={profile.website} target="_blank" rel="noreferrer" className="text-blue-700 underline truncate">
+                        {profile.website}
+                      </a>
+                    </div>
+                  )}
+                </div>
 
             {user ? (
               user.id !== profile.user_id && (
@@ -196,8 +224,10 @@ export function PublicQrProfilePage() {
                 <UserPlus className="h-4 w-4" /> Join Lead Note to Connect
               </Link>
             )}
-          </>
-        )}
+              </>
+            )}
+          </div>
+        </div>
       </div>
     </div>
   );

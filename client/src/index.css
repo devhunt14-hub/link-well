@@ -403,3 +403,79 @@
 .animate-orbit {
   animation: orbitSpin 22s linear infinite;
 }
+
+/* Lead Note Digital Card — Animated Color Effects */
+@keyframes lnCardGradientShift {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+
+@keyframes lnCardShimmer {
+  0% { transform: translateX(-120%) skewX(-20deg); }
+  65%, 100% { transform: translateX(220%) skewX(-20deg); }
+}
+
+@keyframes lnAvatarGlow {
+  0%, 100% {
+    box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.28), 0 10px 26px rgba(37, 99, 235, 0.26);
+  }
+  50% {
+    box-shadow: 0 0 0 6px rgba(236, 72, 153, 0.28), 0 12px 30px rgba(79, 70, 229, 0.34);
+  }
+}
+
+@keyframes lnCardFloatIn {
+  0% {
+    opacity: 0;
+    transform: translateY(18px) scale(0.97);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.ln-digital-card-bg {
+  background: linear-gradient(125deg, #eff6ff, #e0e7ff, #f5f3ff, #fce7f3, #ecfeff, #eff6ff);
+  background-size: 360% 360%;
+  animation: lnCardGradientShift 12s ease infinite;
+}
+
+.ln-digital-card-border {
+  background: linear-gradient(135deg, #2563eb, #6366f1, #ec4899, #06b6d4, #2563eb);
+  background-size: 300% 300%;
+  animation: lnCardGradientShift 7s ease infinite, lnCardFloatIn 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.ln-digital-card-banner {
+  background: linear-gradient(120deg, #1d4ed8, #4f46e5, #db2777, #0284c7, #1d4ed8);
+  background-size: 320% 320%;
+  animation: lnCardGradientShift 9s ease infinite;
+  position: relative;
+  overflow: hidden;
+}
+
+.ln-digital-card-banner::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.28), transparent);
+  animation: lnCardShimmer 4.5s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.ln-digital-avatar-ring {
+  animation: lnAvatarGlow 3.6s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ln-digital-card-bg,
+  .ln-digital-card-border,
+  .ln-digital-card-banner,
+  .ln-digital-card-banner::after,
+  .ln-digital-avatar-ring {
+    animation: none;
+  }
+}
