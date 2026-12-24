@@ -126,10 +126,11 @@ function AppRoutes() {
   const setAuth = useAuthStore((s) => s.setAuth);
   const logout = useAuthStore((s) => s.logout);
   const siteConfig = useSiteConfig();
-  // If we already have cached user + token in localStorage, open immediately like Instagram/Facebook
-  // and verify/refresh the session in the background. Only block on splash if we need to check cookie recovery.
-  const [bootstrapping, setBootstrapping] = useState(!(token && user));
-  const [showSplash, setShowSplash] = useState(true);
+  const isPublicDigitalCard = typeof window !== 'undefined' && window.location.pathname.startsWith('/p/');
+  // If we already have cached user + token in localStorage (or visiting a public digital card /p/:token),
+  // open immediately without blocking on splash or /auth/me.
+  const [bootstrapping, setBootstrapping] = useState(!(token && user) && !isPublicDigitalCard);
+  const [showSplash, setShowSplash] = useState(!isPublicDigitalCard);
   const [screenShield, setScreenShield] = useState(false);
 
   // Restrict copying, context menu, drag, print, and screenshot key combinations
@@ -215,6 +216,9 @@ function AppRoutes() {
   }, []);
 
   useEffect(() => {
+    if (isPublicDigitalCard && !useAuthStore.getState().token) {
+      return;
+    }
     let active = true;
     api<{ user: any; token?: string }>('/auth/me')
       .then((res) => {

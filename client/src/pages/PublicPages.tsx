@@ -86,7 +86,15 @@ export function PricingPage() {
 export function PublicQrProfilePage() {
   const { token } = useParams();
   const user = useAuthStore((s) => s.user);
-  const [profile, setProfile] = useState<any>(null);
+  const [profile, setProfile] = useState<any>(() => {
+    if (!token) return null;
+    try {
+      const cached = sessionStorage.getItem(`lw_qr_${token}`);
+      return cached ? JSON.parse(cached) : null;
+    } catch {
+      return null;
+    }
+  });
   const [error, setError] = useState('');
   const [sent, setSent] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
@@ -94,9 +102,23 @@ export function PublicQrProfilePage() {
 
   useEffect(() => {
     if (!token) return;
+    let active = true;
     api<{ profile: any }>(`/qr/public/${token}`)
-      .then((res) => setProfile(res.profile))
-      .catch((err) => setError(err.message || 'Profile unavailable'));
+      .then((res) => {
+        if (!active) return;
+        setProfile(res.profile);
+        setError('');
+        try {
+          sessionStorage.setItem(`lw_qr_${token}`, JSON.stringify(res.profile));
+        } catch {}
+      })
+      .catch((err) => {
+        if (!active) return;
+        setError((prev) => (prev ? prev : err.message || 'Profile unavailable'));
+      });
+    return () => {
+      active = false;
+    };
   }, [token]);
 
   const handleConnect = async () => {
@@ -120,6 +142,7 @@ export function PublicQrProfilePage() {
           src="/leadnote-watermark.png"
           alt=""
           aria-hidden="true"
+          decoding="async"
           className="pointer-events-none select-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-64 h-64 object-contain opacity-[0.09]"
         />
         <div className="relative z-10 space-y-5">
@@ -127,10 +150,20 @@ export function PublicQrProfilePage() {
           <span className="text-xs font-bold uppercase text-blue-700">Lead Note Digital Card</span>
           <Link to="/" className="text-xs text-slate-500 hover:text-blue-700">Lead Note</Link>
         </div>
-        {error ? (
+        {error && !profile ? (
           <div className="p-4 rounded-xl bg-red-50 text-red-700 text-sm">{error}</div>
         ) : !profile ? (
-          <p className="text-sm text-slate-500 py-8 text-center">Loading profile...</p>
+          <div className="py-4 space-y-4 animate-pulse">
+            <div className="h-24 w-24 rounded-full bg-slate-200 mx-auto" />
+            <div className="h-6 w-44 rounded-lg bg-slate-200 mx-auto" />
+            <div className="h-4 w-32 rounded-lg bg-slate-100 mx-auto" />
+            <div className="h-14 w-full rounded-xl bg-slate-100 mt-4" />
+            <div className="space-y-2.5 pt-2">
+              <div className="h-4 w-3/4 rounded bg-slate-100" />
+              <div className="h-4 w-2/3 rounded bg-slate-100" />
+            </div>
+            <div className="h-11 w-full rounded-xl bg-slate-200 mt-4" />
+          </div>
         ) : (
           <>
             <div className="text-center space-y-2">
@@ -139,6 +172,8 @@ export function PublicQrProfilePage() {
                   <img
                     src={profile.avatar_url}
                     alt={profile.name || 'Profile photo'}
+                    decoding="async"
+                    fetchPriority="high"
                     className="h-full w-full object-cover"
                   />
                 ) : (

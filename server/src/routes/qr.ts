@@ -75,16 +75,22 @@ router.post('/regenerate', requireAuth, async (req: Request, res: Response) => {
   res.json({ token, profileUrl, qrDataUrl });
 });
 
+const publicProfileCache = new Map<string, { data: any; expiresAt: number }>();
+const PUBLIC_PROFILE_TTL_MS = 30_000;
+
 async function buildPublicProfileByToken(token: string) {
-  const qrRow = await queryOne<{ id: string; user_id: string; is_active: number }>(
-    `SELECT id, user_id, is_active FROM qr_tokens WHERE token = ?`,
-    [token]
-  );
-  if (!qrRow || !qrRow.is_active) {
-    return null;
+  const now = Date.now();
+  const cached = publicProfileCache.get(token);
+  if (cached && cached.expiresAt > now) {
+    if (cached.data && !cached.data.privateProfile && cached.data._qrId) {
+      void execute(`UPDATE qr_tokens SET scan_count = scan_count + 1 WHERE id = ?`, [cached.data._qrId]).catch(() => {});
+    }
+    return cached.data;
   }
 
   const row = await queryOne<{
+    qr_id: string;
+    is_active: number;
     user_id: string;
     full_name: string;
     username: string | null;
@@ -107,26 +113,36 @@ async function buildPublicProfileByToken(token: string) {
     headline: string | null;
     bio: string | null;
   }>(
-    `SELECT u.id as user_id, u.full_name, u.username, u.user_code, u.email, u.mobile,
+    `SELECT qt.id as qr_id, qt.is_active,
+            u.id as user_id, u.full_name, u.username, u.user_code, u.email, u.mobile,
             up.designation, up.avatar_url,
             bp.business_name, bp.business_category, bp.website, bp.services_offered,
             pp.is_public, pp.qr_visible, pp.show_phone, pp.show_email, pp.show_website, pp.show_services,
             pp.display_name, pp.headline, pp.bio
-     FROM users u
+     FROM qr_tokens qt
+     INNER JOIN users u ON u.id = qt.user_id AND u.is_suspended = 0
      LEFT JOIN user_profiles up ON up.user_id = u.id
      LEFT JOIN business_profiles bp ON bp.user_id = u.id
      LEFT JOIN public_profiles pp ON pp.user_id = u.id
-     WHERE u.id = ? AND u.is_suspended = 0`,
-    [qrRow.user_id]
+     WHERE qt.token = ?`,
+    [token]
   );
 
-  if (!row || !row.is_public || !row.qr_visible) {
-    return { privateProfile: true, user_id: qrRow.user_id };
+  if (!row || !row.is_active) {
+    return null;
   }
 
-  await execute(`UPDATE qr_tokens SET scan_count = scan_count + 1 WHERE id = ?`, [qrRow.id]);
+  if (!row.is_public || !row.qr_visible) {
+    const privateRes = { privateProfile: true, user_id: row.user_id };
+    publicProfileCache.set(token, { data: privateRes, expiresAt: now + PUBLIC_PROFILE_TTL_MS });
+    return privateRes;
+  }
 
-  return {
+  // Increment scan count without blocking the response
+  void execute(`UPDATE qr_tokens SET scan_count = scan_count + 1 WHERE id = ?`, [row.qr_id]).catch(() => {});
+
+  const result = {
+    _qrId: row.qr_id,
     privateProfile: false,
     user_id: row.user_id,
     name: row.display_name || row.full_name,
@@ -142,6 +158,14 @@ async function buildPublicProfileByToken(token: string) {
     email: row.show_email ? row.email : null,
     phone: row.show_phone ? row.mobile : null,
   };
+
+  // Cap cache size to prevent unbounded memory growth
+  if (publicProfileCache.size > 500) {
+    const firstKey = publicProfileCache.keys().next().value;
+    if (firstKey) publicProfileCache.delete(firstKey);
+  }
+  publicProfileCache.set(token, { data: result, expiresAt: now + PUBLIC_PROFILE_TTL_MS });
+  return result;
 }
 
 router.get('/public/:token', async (req: Request, res: Response) => {
@@ -154,7 +178,9 @@ router.get('/public/:token', async (req: Request, res: Response) => {
     res.status(403).json({ error: 'This networking profile is currently private' });
     return;
   }
-  res.json({ profile });
+  const { _qrId: _, ...publicData } = profile;
+  res.setHeader('Cache-Control', 'public, max-age=30, stale-while-revalidate=120');
+  res.json({ profile: publicData });
 });
 
 router.post('/scan-resolve', requireAuth, async (req: Request, res: Response) => {
