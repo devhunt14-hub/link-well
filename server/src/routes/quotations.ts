@@ -140,9 +140,11 @@ router.get('/stats', requireAuth, async (req: Request, res: Response) => {
 router.get('/', requireAuth, async (req: Request, res: Response) => {
   const quotations = await queryAll(
     `SELECT q.*,
-            (SELECT i.id FROM invoices i WHERE i.quotation_id = q.id AND i.user_id = q.user_id LIMIT 1) AS invoice_id,
-            (SELECT i.invoice_number FROM invoices i WHERE i.quotation_id = q.id AND i.user_id = q.user_id LIMIT 1) AS invoice_number,
-            (SELECT i.document_type FROM invoices i WHERE i.quotation_id = q.id AND i.user_id = q.user_id LIMIT 1) AS invoice_document_type
+            (SELECT COUNT(*) FROM invoices i WHERE i.quotation_id = q.id AND i.user_id = q.user_id AND COALESCE(i.document_type, 'invoice') = 'proforma') AS proforma_count,
+            (SELECT COUNT(*) FROM invoices i WHERE i.quotation_id = q.id AND i.user_id = q.user_id AND COALESCE(i.document_type, 'invoice') = 'invoice') AS invoice_count,
+            (SELECT i.id FROM invoices i WHERE i.quotation_id = q.id AND i.user_id = q.user_id ORDER BY i.created_at DESC LIMIT 1) AS invoice_id,
+            (SELECT i.invoice_number FROM invoices i WHERE i.quotation_id = q.id AND i.user_id = q.user_id ORDER BY i.created_at DESC LIMIT 1) AS invoice_number,
+            (SELECT i.document_type FROM invoices i WHERE i.quotation_id = q.id AND i.user_id = q.user_id ORDER BY i.created_at DESC LIMIT 1) AS invoice_document_type
      FROM quotations q
      WHERE q.user_id = ?
      ORDER BY q.created_at DESC`,

@@ -476,6 +476,24 @@ export function QuotationsPage() {
                     <FileText className="h-4 w-4 text-blue-700 shrink-0" />
                     <span className="font-bold text-base text-slate-900">{q.quotation_number}</span>
                     <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase bg-blue-100 text-blue-800">{q.status}</span>
+                    {Number(q.proforma_count || 0) > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => navigate(`/invoices?type=proforma&quotationId=${encodeURIComponent(q.id)}`)}
+                        className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-100 text-indigo-800 hover:bg-indigo-200 cursor-pointer transition-colors"
+                      >
+                        {q.proforma_count} ProForma
+                      </button>
+                    )}
+                    {Number(q.invoice_count || 0) > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => navigate(`/invoices?type=invoice&quotationId=${encodeURIComponent(q.id)}`)}
+                        className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 hover:bg-emerald-200 cursor-pointer transition-colors"
+                      >
+                        {q.invoice_count} Invoice{Number(q.invoice_count) > 1 ? 's' : ''}
+                      </button>
+                    )}
                   </div>
                   {(q.customer_name || q.business_name) && (
                     <p className="text-sm font-medium text-slate-700 truncate">
@@ -510,39 +528,23 @@ export function QuotationsPage() {
                     <Copy className="h-4 w-4" />
                   </IconActionBtn>
 
-                  {q.invoice_id ? (
-                    <IconActionBtn
-                      label={
-                        q.invoice_document_type === 'proforma'
-                          ? `ProForma Created (${q.invoice_number || 'View'})`
-                          : `Invoice Created (${q.invoice_number || 'View'})`
-                      }
-                      onClick={() => navigate('/invoices')}
-                      className="bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
-                    >
-                      <Receipt className="h-4 w-4" />
-                    </IconActionBtn>
-                  ) : (
-                    <>
-                      <IconActionBtn
-                        label="Convert to ProForma Invoice"
-                        onClick={() => {
-                          setProformaTarget({ id: q.id, number: q.quotation_number });
-                          setHsnCode('');
-                        }}
-                        className="bg-indigo-600 text-white hover:bg-indigo-700"
-                      >
-                        <FileSpreadsheet className="h-4 w-4" />
-                      </IconActionBtn>
-                      <IconActionBtn
-                        label="Convert to Invoice"
-                        onClick={() => convertToInvoiceMut.mutate(q.id)}
-                        className="bg-blue-700 text-white hover:bg-blue-800"
-                      >
-                        <Receipt className="h-4 w-4" />
-                      </IconActionBtn>
-                    </>
-                  )}
+                  <IconActionBtn
+                    label="Convert to ProForma Invoice (multiple allowed)"
+                    onClick={() => {
+                      setProformaTarget({ id: q.id, number: q.quotation_number });
+                      setHsnCode('');
+                    }}
+                    className="bg-indigo-600 text-white hover:bg-indigo-700"
+                  >
+                    <FileSpreadsheet className="h-4 w-4" />
+                  </IconActionBtn>
+                  <IconActionBtn
+                    label="Convert to Invoice (multiple allowed)"
+                    onClick={() => convertToInvoiceMut.mutate(q.id)}
+                    className="bg-blue-700 text-white hover:bg-blue-800"
+                  >
+                    <Receipt className="h-4 w-4" />
+                  </IconActionBtn>
 
                   <IconActionBtn
                     label="Share via WhatsApp"

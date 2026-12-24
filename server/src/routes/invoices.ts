@@ -42,24 +42,58 @@ const invoiceSchema = z.object({
 });
 
 async function nextInvoiceNumber(userId: string, documentType: 'proforma' | 'invoice' = 'invoice'): Promise<string> {
-  const [biz, countRow] = await Promise.all([
+  const [biz, existingRows] = await Promise.all([
     queryOne<{ invoice_prefix: string | null }>(
       `SELECT invoice_prefix FROM business_profiles WHERE user_id = ?`,
       [userId]
     ),
-    queryOne<{ cnt: number }>(
-      `SELECT COUNT(*) as cnt FROM invoices WHERE user_id = ? AND COALESCE(document_type, 'invoice') = ?`,
-      [userId, documentType]
+    queryAll<{ invoice_number: string }>(
+      `SELECT invoice_number FROM invoices WHERE user_id = ?`,
+      [userId]
     ),
   ]);
   const prefix = documentType === 'proforma' ? 'PI' : (biz?.invoice_prefix || 'INV');
   const year = new Date().getFullYear();
-  const seq = String(Number(countRow?.cnt ?? 0) + 1).padStart(3, '0');
-  return `${prefix}-${year}-${seq}`;
+  const used = new Set(existingRows.map((r) => r.invoice_number));
+  let seqNum = existingRows.length + 1;
+  // Find first unused sequential number for this prefix+year
+  const prefixStart = `${prefix}-${year}-`;
+  const maxForPrefix = existingRows
+    .filter((r) => r.invoice_number?.startsWith(prefixStart))
+    .reduce((max, r) => {
+      const n = parseInt(r.invoice_number.slice(prefixStart.length), 10);
+      return Number.isFinite(n) && n > max ? n : max;
+    }, 0);
+  seqNum = maxForPrefix + 1;
+  while (used.has(`${prefixStart}${String(seqNum).padStart(3, '0')}`)) {
+    seqNum += 1;
+  }
+  return `${prefixStart}${String(seqNum).padStart(3, '0')}`;
 }
 
 router.get('/', requireAuth, async (req: Request, res: Response) => {
-  const invoices = await queryAll(`SELECT * FROM invoices WHERE user_id = ? ORDER BY created_at DESC`, [req.user!.id]);
+  const typeFilter = String(req.query.type || '').toLowerCase();
+  const quotationId = String(req.query.quotationId || '').trim();
+  const conditions = [`i.user_id = ?`];
+  const args: any[] = [req.user!.id];
+
+  if (typeFilter === 'proforma' || typeFilter === 'invoice') {
+    conditions.push(`COALESCE(i.document_type, 'invoice') = ?`);
+    args.push(typeFilter);
+  }
+  if (quotationId) {
+    conditions.push(`i.quotation_id = ?`);
+    args.push(quotationId);
+  }
+
+  const invoices = await queryAll(
+    `SELECT i.*, q.quotation_number
+     FROM invoices i
+     LEFT JOIN quotations q ON q.id = i.quotation_id
+     WHERE ${conditions.join(' AND ')}
+     ORDER BY i.created_at DESC`,
+    args
+  );
   res.json({ invoices });
 });
 
@@ -164,24 +198,13 @@ router.post('/from-quotation/:quotationId', requireAuth, async (req: Request, re
     return;
   }
 
-  const [existingInvoice, qItems, invoiceNumber] = await Promise.all([
-    queryOne<{ id: string; invoice_number: string; document_type: string }>(
-      `SELECT id, invoice_number, COALESCE(document_type, 'invoice') AS document_type FROM invoices WHERE quotation_id = ? AND user_id = ?`,
-      [q.id, userId]
-    ),
+  const [qItems, invoiceNumber] = await Promise.all([
     queryAll<Record<string, any>>(
       `SELECT * FROM quotation_items WHERE quotation_id = ? ORDER BY sort_order ASC`,
       [q.id]
     ),
     nextInvoiceNumber(userId, documentType),
   ]);
-  if (existingInvoice) {
-    res.status(409).json({
-      error: `${existingInvoice.document_type === 'proforma' ? 'ProForma Invoice' : 'Invoice'} ${existingInvoice.invoice_number} has already been created for this quotation.`,
-      invoice: existingInvoice,
-    });
-    return;
-  }
 
   const invoiceId = uuidv4();
   const today = new Date().toISOString().slice(0, 10);

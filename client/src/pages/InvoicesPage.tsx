@@ -1,5 +1,5 @@
 import { FormEvent, useEffect, useState } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useLocation, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CheckCircle2, CreditCard, Download, Eye, FileCheck2, Receipt, Trash2, X } from 'lucide-react';
 import { api, getToken } from '../lib/api';
@@ -10,11 +10,17 @@ import { ConfirmDeleteModal } from '../components/ConfirmDeleteModal';
 export function InvoicesPage() {
   const queryClient = useQueryClient();
   const location = useLocation();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const initialType = searchParams.get('type');
+  const activeTab: 'all' | 'proforma' | 'invoice' =
+    initialType === 'proforma' || initialType === 'invoice' ? initialType : 'all';
+  const quotationIdFilter = searchParams.get('quotationId') || '';
+
   const [toastMsg, setToastMsg] = useState('');
   const [errMsg, setErrMsg] = useState('');
   const [previewInvoiceId, setPreviewInvoiceId] = useState<string | null>(null);
   const [payInvoice, setPayInvoice] = useState<any>(null);
-  const [showAllInvoices, setShowAllInvoices] = useState(false);
+  const [showAllInvoices, setShowAllInvoices] = useState(true);
   const [confirmDeleteInvoice, setConfirmDeleteInvoice] = useState<{ id: string; number: string } | null>(null);
   const [payForm, setPayForm] = useState({
     payment_date: new Date().toISOString().slice(0, 10),
@@ -22,6 +28,19 @@ export function InvoicesPage() {
     payment_method: 'UPI',
     transaction_ref: '',
   });
+
+  const setActiveTab = (tab: 'all' | 'proforma' | 'invoice') => {
+    const next = new URLSearchParams(searchParams);
+    if (tab === 'all') next.delete('type');
+    else next.set('type', tab);
+    setSearchParams(next, { replace: true });
+  };
+
+  const clearQuotationFilter = () => {
+    const next = new URLSearchParams(searchParams);
+    next.delete('quotationId');
+    setSearchParams(next, { replace: true });
+  };
 
   const { data } = useQuery({
     queryKey: ['invoices'],
@@ -107,13 +126,72 @@ export function InvoicesPage() {
     payMut.mutate({ id: payInvoice.id, payload: { ...payForm, amount: Number(payForm.amount) } });
   };
 
-  const invoices = data?.invoices || [];
+  const allInvoices = data?.invoices || [];
+  const quotationScoped = quotationIdFilter
+    ? allInvoices.filter((inv) => inv.quotation_id === quotationIdFilter)
+    : allInvoices;
+  const proformaCount = quotationScoped.filter((inv) => (inv.document_type || 'invoice') === 'proforma').length;
+  const invoiceCount = quotationScoped.filter((inv) => (inv.document_type || 'invoice') === 'invoice').length;
+  const invoices =
+    activeTab === 'all'
+      ? quotationScoped
+      : quotationScoped.filter((inv) => (inv.document_type || 'invoice') === activeTab);
+  const filteredQuoteNumber = quotationIdFilter
+    ? quotationScoped.find((inv) => inv.quotation_number)?.quotation_number || ''
+    : '';
 
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="text-2xl font-bold text-slate-900">Invoices & Payment Tracking</h1>
-        <p className="text-sm text-slate-500">Track issued invoices, partial payments, and outstanding balances</p>
+        <h1 className="text-2xl font-bold text-slate-900">ProForma Invoices & Invoices</h1>
+        <p className="text-sm text-slate-500">View all ProForma Invoices and Invoices, convert documents, and track payments</p>
+      </div>
+
+      {/* Tabs: All / ProForma Invoices / Invoices */}
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onClick={() => setActiveTab('all')}
+          className={`px-3.5 py-2 rounded-xl text-xs font-bold cursor-pointer transition-colors ${
+            activeTab === 'all'
+              ? 'bg-blue-700 text-white shadow-sm'
+              : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
+          }`}
+        >
+          All ({quotationScoped.length})
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab('proforma')}
+          className={`px-3.5 py-2 rounded-xl text-xs font-bold cursor-pointer transition-colors ${
+            activeTab === 'proforma'
+              ? 'bg-indigo-600 text-white shadow-sm'
+              : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
+          }`}
+        >
+          ProForma Invoices ({proformaCount})
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab('invoice')}
+          className={`px-3.5 py-2 rounded-xl text-xs font-bold cursor-pointer transition-colors ${
+            activeTab === 'invoice'
+              ? 'bg-emerald-600 text-white shadow-sm'
+              : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
+          }`}
+        >
+          Invoices ({invoiceCount})
+        </button>
+        {quotationIdFilter && (
+          <button
+            type="button"
+            onClick={clearQuotationFilter}
+            className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-amber-50 border border-amber-200 text-amber-800 hover:bg-amber-100 inline-flex items-center gap-1.5 cursor-pointer"
+          >
+            <span>Filtered: {filteredQuoteNumber || 'Quotation'}</span>
+            <X className="h-3.5 w-3.5" />
+          </button>
+        )}
       </div>
 
       {toastMsg && (
@@ -131,7 +209,11 @@ export function InvoicesPage() {
       <div className="space-y-3">
         {invoices.length === 0 ? (
           <div className="card p-10 text-center text-sm text-slate-500">
-            No invoices yet. Convert an accepted Quotation into an Invoice from the Quotations module!
+            {activeTab === 'proforma'
+              ? 'No ProForma Invoices yet. Convert a Quotation to a ProForma Invoice from the Quotations page!'
+              : activeTab === 'invoice'
+              ? 'No Invoices yet. Convert a Quotation or ProForma Invoice into an Invoice!'
+              : 'No ProForma Invoices or Invoices yet. Convert a Quotation from the Quotations module!'}
           </div>
         ) : (
           (showAllInvoices ? invoices : invoices.slice(0, 3)).map((inv) => (
@@ -149,6 +231,11 @@ export function InvoicesPage() {
                   >
                     {(inv.document_type || 'invoice') === 'proforma' ? 'ProForma' : 'Invoice'}
                   </span>
+                  {inv.quotation_number && (
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-blue-50 text-blue-700">
+                      From {inv.quotation_number}
+                    </span>
+                  )}
                   <span
                     className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase ${
                       inv.status === 'paid'
