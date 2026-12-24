@@ -1,11 +1,11 @@
-import { FormEvent, ReactNode, useState } from 'react';
+import { FormEvent, ReactNode, useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '../lib/api';
 import { useAuthStore } from '../store/authStore';
 import { COUNTRY_CODES } from '../lib/countryCodes';
 import { validateOriginalEmail } from '../lib/share';
 import { BrandLogo, useSiteConfig } from '../lib/siteConfig';
-import { ArrowRight, BellRing, Eye, EyeOff, Lock, Mail, Phone, QrCode, TrendingUp, User } from 'lucide-react';
+import { ArrowRight, BellRing, Camera, Compass, Download, Eye, EyeOff, Lock, Mail, Mic, Phone, QrCode, Share, ShieldCheck, TrendingUp, User, X } from 'lucide-react';
 
 const SHOWCASE_CARDS = [
   {
@@ -153,6 +153,22 @@ export function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [downloadOpen, setDownloadOpen] = useState(false);
+  const [downloadTab, setDownloadTab] = useState<'chrome' | 'ios'>(() =>
+    /iPad|iPhone|iPod/i.test(navigator.userAgent) ? 'ios' : 'chrome'
+  );
+  const [installPrompt, setInstallPrompt] = useState<any>(null);
+  const [guideOpen, setGuideOpen] = useState(false);
+  const [guideTab, setGuideTab] = useState<'tour' | 'permissions'>('tour');
+
+  useEffect(() => {
+    const onBeforeInstall = (e: Event) => {
+      e.preventDefault();
+      setInstallPrompt(e);
+    };
+    window.addEventListener('beforeinstallprompt', onBeforeInstall);
+    return () => window.removeEventListener('beforeinstallprompt', onBeforeInstall);
+  }, []);
   const [countryCode, setCountryCode] = useState('+91');
   const [showPass, setShowPass] = useState(false);
   const [showConfirmPass, setShowConfirmPass] = useState(false);
@@ -290,7 +306,222 @@ export function LoginPage() {
         >
           Create new account
         </Link>
+        <button
+          type="button"
+          onClick={() => setDownloadOpen(true)}
+          className="flex w-full items-center justify-center gap-2 rounded-xl bg-blue-50 px-4 py-3 text-sm font-semibold text-blue-800 hover:bg-blue-100 transition cursor-pointer"
+        >
+          <Download size={17} />
+          Install Lead Note
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setGuideTab('tour');
+            setGuideOpen(true);
+          }}
+          className="w-full py-3 rounded-full border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-bold flex items-center justify-center gap-2 transition cursor-pointer"
+        >
+          <Compass className="h-4 w-4 text-blue-700" />
+          App Tour &amp; Permissions Guide
+        </button>
       </div>
+
+      {downloadOpen && (
+        <div className="fixed inset-0 z-[95] bg-slate-950/50 flex items-center justify-center p-4 ios-modal-overlay" onClick={() => setDownloadOpen(false)}>
+          <div
+            className="w-[min(92vw,410px)] bg-white rounded-3xl p-5 text-left text-slate-900 shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <header className="flex items-center gap-3">
+              <img src="/leadnote-logo.png" alt="Lead Note" className="size-11 rounded-xl" />
+              <h2 className="flex-1 text-lg font-bold text-slate-900">Install Lead Note</h2>
+              <button
+                type="button"
+                onClick={() => setDownloadOpen(false)}
+                aria-label="Close"
+                className="p-2 text-slate-600 hover:text-slate-900 cursor-pointer"
+              >
+                <X size={19} />
+              </button>
+            </header>
+
+            <div className="my-5 flex rounded-xl bg-slate-100 p-1 text-sm font-semibold">
+              <button
+                type="button"
+                aria-pressed={downloadTab === 'ios'}
+                onClick={() => setDownloadTab('ios')}
+                className={`flex-1 rounded-lg py-2 cursor-pointer transition ${
+                  downloadTab === 'ios' ? 'bg-white text-blue-700 shadow-sm ring-1 ring-blue-500/60' : 'text-slate-700'
+                }`}
+              >
+                iPhone &amp; iPad
+              </button>
+              <button
+                type="button"
+                aria-pressed={downloadTab === 'chrome'}
+                onClick={() => setDownloadTab('chrome')}
+                className={`flex-1 rounded-lg py-2 cursor-pointer transition ${
+                  downloadTab === 'chrome' ? 'bg-white text-blue-700 shadow-sm ring-1 ring-blue-500/60' : 'text-slate-700'
+                }`}
+              >
+                Android &amp; Chrome
+              </button>
+            </div>
+
+            {downloadTab === 'chrome' && installPrompt && (
+              <button
+                type="button"
+                onClick={async () => {
+                  try {
+                    await installPrompt.prompt();
+                    setInstallPrompt(null);
+                  } catch {}
+                }}
+                className="btn-primary mb-4 w-full py-2.5 cursor-pointer"
+              >
+                Install now
+              </button>
+            )}
+
+            <ol className="space-y-4 text-sm leading-6 text-slate-800">
+              {(downloadTab === 'ios' ? [
+                <>Open this page in <b>Safari</b>. Tap <Share size={17} className="inline text-blue-700" /> <b>Share</b> in the toolbar or under More.</>,
+                <>Scroll down to <b>Add to Home Screen</b>. If missing, check Edit Actions.</>,
+                <>Turn on <b>Open as Web App</b> if shown, then tap <b>Add</b>.</>,
+              ] : [
+                <>Open this page in <b>Chrome</b> and tap the <b>⋮</b> menu.</>,
+                <>Choose <b>Install app</b>, <b>Install and create shortcut</b> or <b>Add to Home screen</b>.</>,
+                <>Tap <b>Install</b> or <b>Add</b> to confirm.</>,
+              ]).map((text, i) => (
+                <li key={i} className="flex gap-3">
+                  <span className="size-6 shrink-0 rounded-full bg-blue-100 text-center font-bold text-blue-800">
+                    {i + 1}
+                  </span>
+                  <span>{text}</span>
+                </li>
+              ))}
+            </ol>
+
+            <p className="mt-5 rounded-xl bg-slate-50 p-3 text-xs leading-5 text-slate-600">
+              Launch Lead Note from its new icon. You can enable reminders in Settings. An internet connection is required.
+            </p>
+          </div>
+        </div>
+      )}
+
+      {guideOpen && (
+        <div className="fixed inset-0 z-[95] bg-slate-950/55 flex items-center justify-center p-4 ios-modal-overlay" onClick={() => setGuideOpen(false)}>
+          <div
+            className="w-full max-w-lg bg-white rounded-3xl p-5 sm:p-6 shadow-2xl max-h-[88dvh] flex flex-col space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3 shrink-0">
+              <div>
+                <h2 className="text-base sm:text-lg font-bold text-slate-900">How to Use Lead Note</h2>
+                <p className="text-xs text-slate-500">Quick app tour &amp; required device permissions</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setGuideOpen(false)}
+                aria-label="Close guide"
+                className="p-2 rounded-xl bg-slate-100 text-slate-600 hover:bg-slate-200 cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="flex rounded-xl bg-slate-100 p-1 text-xs font-semibold shrink-0">
+              <button
+                type="button"
+                onClick={() => setGuideTab('tour')}
+                className={`flex-1 rounded-lg py-2 cursor-pointer transition ${
+                  guideTab === 'tour' ? 'bg-white text-blue-700 shadow-sm' : 'text-slate-600'
+                }`}
+              >
+                App Tour
+              </button>
+              <button
+                type="button"
+                onClick={() => setGuideTab('permissions')}
+                className={`flex-1 rounded-lg py-2 cursor-pointer transition ${
+                  guideTab === 'permissions' ? 'bg-white text-blue-700 shadow-sm' : 'text-slate-600'
+                }`}
+              >
+                Enable Permissions
+              </button>
+            </div>
+
+            <div className="overflow-y-auto overscroll-contain space-y-3 pr-1 text-xs sm:text-sm text-slate-700">
+              {guideTab === 'tour' ? (
+                <>
+                  <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-100 space-y-1">
+                    <p className="font-bold text-slate-900">1. Add &amp; Scan Contacts</p>
+                    <p className="text-xs text-slate-600 leading-5">
+                      Save contacts manually, scan visiting cards live with OCR, and search anytime by name, company, or where you met.
+                    </p>
+                  </div>
+                  <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-100 space-y-1">
+                    <p className="font-bold text-slate-900">2. QR Networking &amp; Messaging</p>
+                    <p className="text-xs text-slate-600 leading-5">
+                      Share your personal QR code or scan someone&apos;s QR code to connect, chat, and make in-app audio calls.
+                    </p>
+                  </div>
+                  <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-100 space-y-1">
+                    <p className="font-bold text-slate-900">3. Meetings, Follow-ups &amp; Alarms</p>
+                    <p className="text-xs text-slate-600 leading-5">
+                      Schedule meetings and follow-ups with custom ringing alarms and notifications so you never miss a client follow-up.
+                    </p>
+                  </div>
+                  <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-100 space-y-1">
+                    <p className="font-bold text-slate-900">4. Leads, Quotations &amp; Invoices</p>
+                    <p className="text-xs text-slate-600 leading-5">
+                      Manage your leads pipeline, create multi-item GST quotations, convert them to ProForma Invoices (optional HSN) or Invoices, and download/share PDFs.
+                    </p>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-100 space-y-1.5">
+                    <p className="font-bold text-slate-900 flex items-center gap-1.5">
+                      <Camera className="h-4 w-4 text-blue-700" /> Camera (QR Scanner &amp; Business Card OCR)
+                    </p>
+                    <p className="text-xs text-slate-600 leading-5">
+                      <b>Chrome / Android:</b> Tap the lock/settings icon in the address bar → <b>Permissions</b> → set <b>Camera</b> to <b>Allow</b>.<br />
+                      <b>iPhone / Safari:</b> Open iPhone <b>Settings → Safari → Camera → Allow</b> (or tap <b>aA / Page Settings</b> in Safari).
+                    </p>
+                  </div>
+                  <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-100 space-y-1.5">
+                    <p className="font-bold text-slate-900 flex items-center gap-1.5">
+                      <BellRing className="h-4 w-4 text-blue-700" /> Notifications &amp; Meeting Alarms
+                    </p>
+                    <p className="text-xs text-slate-600 leading-5">
+                      <b>Chrome / Android:</b> Tap <b>Allow</b> when prompted, or open address bar <b>Permissions → Notifications → Allow</b>.<br />
+                      <b>iPhone / iOS:</b> First add Lead Note to Home Screen via Safari <b>Share → Add to Home Screen</b>, open the installed app, and tap <b>Allow</b> for notifications (or check <b>Settings → Notifications → Lead Note</b>).
+                    </p>
+                  </div>
+                  <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-100 space-y-1.5">
+                    <p className="font-bold text-slate-900 flex items-center gap-1.5">
+                      <Mic className="h-4 w-4 text-blue-700" /> Microphone (Voice Calls &amp; Voice Notes)
+                    </p>
+                    <p className="text-xs text-slate-600 leading-5">
+                      Allow Microphone access when starting a call or voice message, or enable it under <b>Site Settings → Microphone → Allow</b>.
+                    </p>
+                  </div>
+                  <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-100 space-y-1.5">
+                    <p className="font-bold text-slate-900 flex items-center gap-1.5">
+                      <ShieldCheck className="h-4 w-4 text-blue-700" /> Photos / Storage (Profile, Cards &amp; Posters)
+                    </p>
+                    <p className="text-xs text-slate-600 leading-5">
+                      Grant Photos/Media access when uploading profile pictures, event posters, or visiting card photos from your gallery.
+                    </p>
+                  </div>
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </AuthSplitShell>
   );
 }

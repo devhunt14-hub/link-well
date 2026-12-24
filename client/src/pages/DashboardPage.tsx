@@ -34,7 +34,6 @@ export function DashboardPage() {
   const statCards = [
     { label: 'Total Contacts', value: stats.totalContacts ?? 0, icon: Users, to: '/contacts' },
     { label: 'Total Leads', value: stats.totalLeads ?? 0, icon: TrendingUp, to: '/leads' },
-    { label: 'Converted', value: stats.convertedLeads ?? 0, icon: CheckCircle2, to: '/leads' },
     { label: 'Customers', value: stats.totalCustomers ?? 0, icon: Briefcase, to: '/crm' },
     { label: 'Meetings', value: stats.upcomingMeetings ?? 0, icon: BellRing, to: '/meetings' },
     { label: "Today's Follow-ups", value: stats.todayFollowups ?? 0, icon: Clock, to: '/followups' },
