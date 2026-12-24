@@ -418,17 +418,17 @@
 
 @keyframes lnAvatarGlow {
   0%, 100% {
-    box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.28), 0 10px 26px rgba(37, 99, 235, 0.26);
+    box-shadow: 0 0 0 4px rgba(29, 78, 216, 0.14), 0 8px 20px rgba(15, 23, 42, 0.14);
   }
   50% {
-    box-shadow: 0 0 0 6px rgba(236, 72, 153, 0.28), 0 12px 30px rgba(79, 70, 229, 0.34);
+    box-shadow: 0 0 0 6px rgba(29, 78, 216, 0.22), 0 10px 24px rgba(29, 78, 216, 0.2);
   }
 }
 
 @keyframes lnCardFloatIn {
   0% {
     opacity: 0;
-    transform: translateY(18px) scale(0.97);
+    transform: translateY(14px) scale(0.985);
   }
   100% {
     opacity: 1;
@@ -437,21 +437,21 @@
 }
 
 .ln-digital-card-bg {
-  background: linear-gradient(125deg, #eff6ff, #e0e7ff, #f5f3ff, #fce7f3, #ecfeff, #eff6ff);
-  background-size: 360% 360%;
-  animation: lnCardGradientShift 12s ease infinite;
+  background: linear-gradient(135deg, #f8fafc, #eff6ff, #f1f5f9, #f8fafc);
+  background-size: 280% 280%;
+  animation: lnCardGradientShift 14s ease infinite;
 }
 
 .ln-digital-card-border {
-  background: linear-gradient(135deg, #2563eb, #6366f1, #ec4899, #06b6d4, #2563eb);
-  background-size: 300% 300%;
-  animation: lnCardGradientShift 7s ease infinite, lnCardFloatIn 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+  background: linear-gradient(135deg, #cbd5e1, #93c5fd, #e2e8f0, #cbd5e1);
+  background-size: 260% 260%;
+  animation: lnCardGradientShift 10s ease infinite, lnCardFloatIn 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .ln-digital-card-banner {
-  background: linear-gradient(120deg, #1d4ed8, #4f46e5, #db2777, #0284c7, #1d4ed8);
-  background-size: 320% 320%;
-  animation: lnCardGradientShift 9s ease infinite;
+  background: linear-gradient(125deg, #0f172a, #1e3a8a, #1d4ed8, #1e3a8a, #0f172a);
+  background-size: 260% 260%;
+  animation: lnCardGradientShift 12s ease infinite;
   position: relative;
   overflow: hidden;
 }
@@ -460,9 +460,9 @@
   content: '';
   position: absolute;
   inset: 0;
-  width: 45%;
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.28), transparent);
-  animation: lnCardShimmer 4.5s ease-in-out infinite;
+  width: 40%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.14), transparent);
+  animation: lnCardShimmer 5.5s ease-in-out infinite;
   pointer-events: none;
 }
 

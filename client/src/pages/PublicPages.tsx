@@ -133,7 +133,7 @@ export function PublicQrProfilePage() {
             ) : (
               <>
                 <div className="text-center space-y-2">
-                  <div className="h-24 w-24 rounded-full bg-gradient-to-br from-blue-600 via-indigo-600 to-pink-500 text-white text-3xl font-bold flex items-center justify-center mx-auto overflow-hidden border-4 border-white ln-digital-avatar-ring transition-transform duration-300 hover:scale-105">
+                  <div className="h-24 w-24 rounded-full bg-blue-700 text-white text-3xl font-bold flex items-center justify-center mx-auto overflow-hidden border-4 border-white ln-digital-avatar-ring transition-transform duration-300 hover:scale-105">
                     {profile.avatar_url ? (
                       <img
                         src={profile.avatar_url}
@@ -146,40 +146,40 @@ export function PublicQrProfilePage() {
                   </div>
                   <h1 className="text-2xl font-bold text-slate-900">{profile.name}</h1>
                   {profile.designation && (
-                    <p className="text-sm font-semibold bg-gradient-to-r from-blue-700 via-indigo-600 to-pink-600 bg-clip-text text-transparent">
+                    <p className="text-sm font-semibold text-blue-700">
                       {profile.designation}
                     </p>
                   )}
                   {profile.business_name && (
                     <p className="inline-flex items-center gap-1.5 text-sm text-slate-600">
-                      <Building2 className="h-4 w-4 text-indigo-600" /> {profile.business_name}
+                      <Building2 className="h-4 w-4 text-slate-500" /> {profile.business_name}
                     </p>
                   )}
                 </div>
 
                 {profile.services_offered && (
-                  <div className="p-3.5 rounded-xl bg-gradient-to-r from-blue-50 via-indigo-50 to-pink-50 border border-indigo-100 text-xs text-slate-800">
-                    <strong className="block mb-1 text-indigo-800">Services Offered</strong>
+                  <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700">
+                    <strong className="block mb-1 text-slate-900">Services Offered</strong>
                     {profile.services_offered}
                   </div>
                 )}
 
                 <div className="space-y-2 text-sm text-slate-700">
                   {profile.email && (
-                    <div className="flex items-center gap-2.5 p-2.5 rounded-xl bg-slate-50 hover:bg-blue-50/60 transition">
+                    <div className="flex items-center gap-2.5 p-2.5 rounded-xl bg-slate-50 border border-slate-100 hover:border-blue-200 transition">
                       <Mail className="h-4 w-4 text-blue-700 shrink-0" />
                       <span className="truncate">{profile.email}</span>
                     </div>
                   )}
                   {profile.phone && (
-                    <div className="flex items-center gap-2.5 p-2.5 rounded-xl bg-slate-50 hover:bg-blue-50/60 transition">
-                      <Phone className="h-4 w-4 text-indigo-600 shrink-0" />
+                    <div className="flex items-center gap-2.5 p-2.5 rounded-xl bg-slate-50 border border-slate-100 hover:border-blue-200 transition">
+                      <Phone className="h-4 w-4 text-blue-700 shrink-0" />
                       <span className="truncate">{profile.phone}</span>
                     </div>
                   )}
                   {profile.website && (
-                    <div className="flex items-center gap-2.5 p-2.5 rounded-xl bg-slate-50 hover:bg-blue-50/60 transition">
-                      <Globe className="h-4 w-4 text-pink-600 shrink-0" />
+                    <div className="flex items-center gap-2.5 p-2.5 rounded-xl bg-slate-50 border border-slate-100 hover:border-blue-200 transition">
+                      <Globe className="h-4 w-4 text-blue-700 shrink-0" />
                       <a href={profile.website} target="_blank" rel="noreferrer" className="text-blue-700 underline truncate">
                         {profile.website}
                       </a>
