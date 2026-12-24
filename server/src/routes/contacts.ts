@@ -184,9 +184,11 @@ router.post('/', requireAuth, async (req: Request, res: Response) => {
       args: [uuidv4(), userId, id, contactName, fPurpose, effectiveFollowupDate, fTime, d.meeting_notes || null],
     });
 
+    let createdMeetingId: string | null = null;
     const baseDate = new Date(`${effectiveFollowupDate}T${fTime}:00+05:30`);
     if (!Number.isNaN(baseDate.getTime())) {
       const meetingId = uuidv4();
+      createdMeetingId = meetingId;
       writes.push({
         sql: `INSERT INTO meetings (id, user_id, contact_id, contact_name, business_name, contact_phone, purpose, meeting_type, meeting_date, meeting_time, scheduled_at, location, notes, status)
               VALUES (?, ?, ?, ?, ?, ?, ?, 'Follow-up Meeting', ?, ?, ?, ?, ?, 'upcoming')`,
@@ -214,7 +216,8 @@ router.post('/', requireAuth, async (req: Request, res: Response) => {
         { dt: twoDaysBefore, mins: 2880, label: '2 Days Before Follow-up' },
         { dt: oneDayBefore, mins: 1440, label: '1 Day Before Follow-up' },
       ]) {
-        const triggerIso = (rem.dt.getTime() > nowMs ? rem.dt : new Date(nowMs + 60 * 1000)).toISOString();
+        if (rem.dt.getTime() <= nowMs) continue;
+        const triggerIso = rem.dt.toISOString();
         writes.push({
           sql: `INSERT INTO meeting_reminders (id, user_id, meeting_id, minutes_before, label, trigger_at, status)
                 VALUES (?, ?, ?, ?, ?, ?, 'scheduled')`,
@@ -243,7 +246,7 @@ router.post('/', requireAuth, async (req: Request, res: Response) => {
       created_at: new Date().toISOString(),
     });
 
-    res.status(201).json({ contact: created });
+    res.status(201).json({ contact: created, meetingId: createdMeetingId });
   } catch (err) {
     console.error('Create contact error:', err);
     res.status(500).json({ error: 'Failed to create contact' });

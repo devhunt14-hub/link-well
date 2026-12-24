@@ -13,6 +13,7 @@ export function AlarmModal() {
   const user = useAuthStore((s) => s.user);
   const activeAlarms = useAuthStore((s) => s.activeAlarms);
   const removeAlarm = useAuthStore((s) => s.removeAlarm);
+  const setAlarms = useAuthStore((s) => s.setAlarms);
   const navigate = useNavigate();
   const [selectedSnooze, setSelectedSnooze] = useState(10);
   const [busy, setBusy] = useState(false);
@@ -97,7 +98,7 @@ export function AlarmModal() {
       });
       stopAlarmSound();
       setAskNextClock(false);
-      removeAlarm(current.alarmId);
+      setAlarms(activeAlarms.filter((a) => a.alarmId !== current.alarmId && a.meetingId !== current.meetingId));
     } catch (err: any) {
       setError(err.message || 'Could not dismiss alarm');
     } finally {

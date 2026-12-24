@@ -123,8 +123,15 @@ router.post('/:alarmId/dismiss', requireAuth, async (req: Request, res: Response
     return;
   }
 
-  await execute(`UPDATE alarm_events SET status = 'dismissed', resolved_at = datetime('now') WHERE id = ?`, [alarm.id]);
-  await execute(`UPDATE meeting_reminders SET status = 'dismissed' WHERE id = ?`, [alarm.reminder_id]);
+  const nowIso = new Date().toISOString();
+  await execute(
+    `UPDATE alarm_events SET status = 'dismissed', resolved_at = datetime('now') WHERE (id = ? OR (meeting_id = ? AND status = 'ringing')) AND user_id = ?`,
+    [alarm.id, alarm.meeting_id, userId]
+  );
+  await execute(
+    `UPDATE meeting_reminders SET status = 'dismissed' WHERE (id = ? OR (meeting_id = ? AND status IN ('scheduled', 'snoozed') AND trigger_at <= ?)) AND user_id = ?`,
+    [alarm.reminder_id, alarm.meeting_id, nowIso, userId]
+  );
 
   if (nextTriggerAt && !Number.isNaN(new Date(nextTriggerAt).getTime())) {
     await execute(

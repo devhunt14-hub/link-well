@@ -114,7 +114,7 @@ export function ContactsPage() {
       setAlarmDate(payload.followup_date || getTodayDateStr());
       setAlarmTime(payload.followup_time || '');
       setAlarmErr('');
-      setAutoAlarmPrompt(created);
+      setAutoAlarmPrompt({ ...created, meeting_id: res?.meetingId || null });
     },
     onError: (err: any) => {
       if (err instanceof ApiError && err.code === 'DUPLICATE_CONTACT') {
@@ -663,22 +663,35 @@ export function ContactsPage() {
                 try {
                   const cleanTime = alarmTime.length === 5 ? `${alarmTime}:00` : alarmTime;
                   const scheduled_at = new Date(`${alarmDate}T${cleanTime}`).toISOString();
-                  await api('/meetings', {
-                    method: 'POST',
-                    body: JSON.stringify({
-                      contact_id: autoAlarmPrompt.id || '',
-                      contact_name: autoAlarmPrompt.full_name || 'Contact',
-                      business_name: autoAlarmPrompt.business_name || '',
-                      contact_phone: autoAlarmPrompt.phone || '',
-                      purpose: `Follow up with ${autoAlarmPrompt.full_name || 'contact'}`,
-                      meeting_type: 'Follow-up Meeting',
-                      meeting_date: alarmDate,
-                      meeting_time: alarmTime,
-                      scheduled_at,
-                      duration_minutes: 30,
-                      reminder_minutes: [0],
-                    }),
-                  });
+                  if (autoAlarmPrompt.meeting_id) {
+                    await api(`/meetings/${autoAlarmPrompt.meeting_id}`, {
+                      method: 'PUT',
+                      body: JSON.stringify({
+                        meeting_date: alarmDate,
+                        meeting_time: alarmTime,
+                        scheduled_at,
+                        reminder_minutes: [0],
+                        status: 'upcoming',
+                      }),
+                    });
+                  } else {
+                    await api('/meetings', {
+                      method: 'POST',
+                      body: JSON.stringify({
+                        contact_id: autoAlarmPrompt.id || '',
+                        contact_name: autoAlarmPrompt.full_name || 'Contact',
+                        business_name: autoAlarmPrompt.business_name || '',
+                        contact_phone: autoAlarmPrompt.phone || '',
+                        purpose: `Follow up with ${autoAlarmPrompt.full_name || 'contact'}`,
+                        meeting_type: 'Follow-up Meeting',
+                        meeting_date: alarmDate,
+                        meeting_time: alarmTime,
+                        scheduled_at,
+                        duration_minutes: 30,
+                        reminder_minutes: [0],
+                      }),
+                    });
+                  }
                   queryClient.invalidateQueries({ queryKey: ['meetings'] });
                   queryClient.invalidateQueries({ queryKey: ['dashboard'] });
                   setAutoAlarmPrompt(null);
