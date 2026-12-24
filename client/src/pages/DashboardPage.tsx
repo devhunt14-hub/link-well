@@ -37,7 +37,7 @@ export function DashboardPage() {
     { label: 'Customers', value: stats.totalCustomers ?? 0, icon: Briefcase, to: '/crm' },
     { label: 'Meetings', value: stats.upcomingMeetings ?? 0, icon: BellRing, to: '/meetings' },
     { label: "Today's Follow-ups", value: stats.todayFollowups ?? 0, icon: Clock, to: '/followups' },
-    { label: 'Overdue', value: stats.overdueFollowups ?? 0, icon: AlertCircle, to: '/followups', warn: (stats.overdueFollowups ?? 0) > 0 },
+    { label: 'Overdue', value: stats.overdueFollowups ?? 0, icon: AlertCircle, to: '/followups?tab=overdue', warn: (stats.overdueFollowups ?? 0) > 0 },
     { label: 'Quotations', value: stats.totalQuotations ?? 0, icon: FileText, to: '/quotations' },
     { label: 'Accepted Quotes', value: stats.acceptedQuotations ?? 0, icon: CheckCircle2, to: '/quotations' },
     { label: 'Invoices', value: stats.totalInvoices ?? 0, icon: Receipt, to: '/invoices' },

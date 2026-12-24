@@ -1,13 +1,38 @@
-import { FormEvent, useState } from 'react';
+import { FormEvent, useEffect, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CalendarPlus, CheckCircle2, Plus, Trash2, X } from 'lucide-react';
+import { CalendarPlus, CheckCircle2, Clock, Plus, Trash2, X } from 'lucide-react';
 import { api } from '../lib/api';
 import { ConfirmDeleteModal } from '../components/ConfirmDeleteModal';
 import { getCurrentTimeStr, getTodayDateStr } from '../lib/countryCodes';
 
+function isMeetingOverdue(m: any): boolean {
+  if (!m) return false;
+  if (m.status === 'missed') return true;
+  if (m.status === 'completed' || m.status === 'cancelled' || m.status === 'confirmed') return false;
+  const raw = m.scheduled_at || (m.meeting_date ? `${m.meeting_date}T${m.meeting_time || '23:59'}:00` : '');
+  if (!raw) return false;
+  const ts = new Date(raw).getTime();
+  return Number.isFinite(ts) && ts < Date.now();
+}
+
 export function FollowupsPage() {
   const queryClient = useQueryClient();
-  const [tab, setTab] = useState<'today' | 'upcoming' | 'overdue' | 'completed' | 'cancelled'>('today');
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const initialTab = searchParams.get('tab');
+  const [tab, setTab] = useState<'today' | 'upcoming' | 'overdue' | 'completed' | 'cancelled'>(
+    initialTab === 'overdue' || initialTab === 'upcoming' || initialTab === 'completed' || initialTab === 'cancelled'
+      ? initialTab
+      : 'today'
+  );
+
+  useEffect(() => {
+    const qTab = searchParams.get('tab');
+    if (qTab === 'overdue' || qTab === 'upcoming' || qTab === 'completed' || qTab === 'cancelled' || qTab === 'today') {
+      setTab(qTab);
+    }
+  }, [searchParams]);
   const [showModal, setShowModal] = useState(false);
   const [confirmDeleteFollowup, setConfirmDeleteFollowup] = useState<{ id: string; name: string } | null>(null);
   const [convertNotice, setConvertNotice] = useState('');
@@ -22,6 +47,20 @@ export function FollowupsPage() {
   const { data } = useQuery({
     queryKey: ['followups'],
     queryFn: () => api<{ followups: any[] }>('/followups'),
+  });
+
+  const { data: meetingsData } = useQuery({
+    queryKey: ['meetings'],
+    queryFn: () => api<{ meetings: any[] }>('/meetings'),
+  });
+
+  const markMeetingStatusMut = useMutation({
+    mutationFn: ({ id, status }: { id: string; status: string }) =>
+      api(`/meetings/${id}`, { method: 'PUT', body: JSON.stringify({ status }) }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['meetings'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+    },
   });
 
   const createMut = useMutation({
@@ -85,6 +124,7 @@ export function FollowupsPage() {
 
   const today = new Date().toISOString().slice(0, 10);
   const all = data?.followups || [];
+  const overdueMeetings = (meetingsData?.meetings || []).filter(isMeetingOverdue);
   const filtered = all.filter((f) => {
     if (tab === 'today') return f.status === 'pending' && f.followup_date === today;
     if (tab === 'upcoming') return f.status === 'pending' && f.followup_date > today;
@@ -130,10 +170,42 @@ export function FollowupsPage() {
         </div>
       )}
 
-      {filtered.length === 0 ? (
-        <div className="card p-10 text-center text-sm text-slate-500">No {tab} follow-ups.</div>
+      {filtered.length === 0 && (tab !== 'overdue' || overdueMeetings.length === 0) ? (
+        <div className="card p-10 text-center text-sm text-slate-500">No {tab} follow-ups{tab === 'overdue' ? ' or overdue meetings' : ''}.</div>
       ) : (
         <div className="space-y-3">
+          {tab === 'overdue' && overdueMeetings.map((m) => (
+            <div key={`m-${m.id}`} className="card p-4 border-red-300 bg-red-50/20 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="font-bold text-sm text-slate-900">{m.contact_name}</p>
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-red-600 text-white">
+                    Meeting Overdue
+                  </span>
+                </div>
+                <p className="text-xs text-slate-600">{m.purpose}</p>
+                <p className="text-xs text-red-700 font-medium mt-1 flex items-center gap-1">
+                  <Clock className="h-3.5 w-3.5" /> {m.meeting_date} at {m.meeting_time}
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => navigate('/meetings')}
+                  className="px-3 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-semibold cursor-pointer"
+                >
+                  Open Meetings
+                </button>
+                <button
+                  type="button"
+                  onClick={() => markMeetingStatusMut.mutate({ id: m.id, status: 'completed' })}
+                  className="px-3 py-1.5 rounded-xl bg-emerald-50 text-emerald-700 text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
+                >
+                  <CheckCircle2 className="h-3.5 w-3.5" /> Complete
+                </button>
+              </div>
+            </div>
+          ))}
           {filtered.map((f) => (
             <div key={f.id} className="card p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>

@@ -18,6 +18,7 @@ router.get('/', requireAuth, async (req: Request, res: Response) => {
     upcomingMeetingsCnt,
     todayFollowupsCnt,
     overdueFollowupsCnt,
+    allUserMeetings,
     quotationsCnt,
     acceptedQuotationsCnt,
     invoicesCnt,
@@ -37,6 +38,10 @@ router.get('/', requireAuth, async (req: Request, res: Response) => {
     queryOne<{ cnt: number }>(`SELECT COUNT(*) as cnt FROM meetings WHERE user_id = ? AND status IN ('upcoming', 'confirmed') AND meeting_date >= ?`, [userId, today]),
     queryOne<{ cnt: number }>(`SELECT COUNT(*) as cnt FROM followups WHERE user_id = ? AND status = 'pending' AND followup_date = ?`, [userId, today]),
     queryOne<{ cnt: number }>(`SELECT COUNT(*) as cnt FROM followups WHERE user_id = ? AND status = 'pending' AND followup_date < ?`, [userId, today]),
+    queryAll<{ id: string; status: string; scheduled_at: string | null; meeting_date: string | null; meeting_time: string | null }>(
+      `SELECT id, status, scheduled_at, meeting_date, meeting_time FROM meetings WHERE user_id = ?`,
+      [userId]
+    ),
     queryOne<{ cnt: number }>(`SELECT COUNT(*) as cnt FROM quotations WHERE user_id = ?`, [userId]),
     queryOne<{ cnt: number }>(`SELECT COUNT(*) as cnt FROM quotations WHERE user_id = ? AND status = 'accepted'`, [userId]),
     queryOne<{ cnt: number }>(`SELECT COUNT(*) as cnt FROM invoices WHERE user_id = ?`, [userId]),
@@ -56,6 +61,17 @@ router.get('/', requireAuth, async (req: Request, res: Response) => {
     ),
   ]);
 
+  const nowMs = Date.now();
+  const overdueMeetingsCount = allUserMeetings.filter((m) => {
+    if (m.status === 'missed') return true;
+    if (m.status === 'completed' || m.status === 'cancelled' || m.status === 'confirmed') return false;
+    const raw = m.scheduled_at || (m.meeting_date ? `${m.meeting_date}T${m.meeting_time || '23:59'}:00` : '');
+    if (!raw) return false;
+    const ts = new Date(raw).getTime();
+    return Number.isFinite(ts) && ts < nowMs;
+  }).length;
+  const overdueTotal = Number(overdueFollowupsCnt?.cnt ?? 0) + overdueMeetingsCount;
+
   res.json({
     stats: {
       totalContacts: Number(contactsCnt?.cnt ?? 0),
@@ -65,7 +81,8 @@ router.get('/', requireAuth, async (req: Request, res: Response) => {
       totalCustomers: Number(customersCnt?.cnt ?? 0),
       upcomingMeetings: Number(upcomingMeetingsCnt?.cnt ?? 0),
       todayFollowups: Number(todayFollowupsCnt?.cnt ?? 0),
-      overdueFollowups: Number(overdueFollowupsCnt?.cnt ?? 0),
+      overdueFollowups: overdueTotal,
+      overdueMeetings: overdueMeetingsCount,
       totalQuotations: Number(quotationsCnt?.cnt ?? 0),
       acceptedQuotations: Number(acceptedQuotationsCnt?.cnt ?? 0),
       totalInvoices: Number(invoicesCnt?.cnt ?? 0),
