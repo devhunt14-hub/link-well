@@ -60,7 +60,7 @@ async function convertLeadToCustomer(userId: string, leadId: string) {
     {
       sql: `INSERT INTO customers (id, user_id, contact_id, lead_id, full_name, business_name, phone, email, total_revenue, converted_at)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      args: [customerId, userId, lead.contact_id, lead.id, lead.lead_name, lead.business_name, lead.phone, lead.email, lead.estimated_value || 0, nowIso],
+      args: [customerId, userId, lead.contact_id, lead.id, lead.lead_name, lead.business_name, lead.phone, lead.email, 0, nowIso],
     },
     {
       sql: `UPDATE leads SET status = 'won', converted_customer_id = ?, converted_at = ?, updated_at = datetime('now') WHERE id = ?`,
