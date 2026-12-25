@@ -1,7 +1,7 @@
 import { FormEvent, useEffect, useState } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CheckCircle2, CreditCard, Download, Eye, FileCheck2, MessageCircle, Receipt, Send, Share2, Trash2, X } from 'lucide-react';
+import { CheckCircle2, CreditCard, Download, Eye, FileCheck2, MessageCircle, Minus, Pencil, Plus, Receipt, Send, Share2, Trash2, X } from 'lucide-react';
 import { api, getToken } from '../lib/api';
 import { showOsNotification } from '../lib/pushNotifications';
 import { QuotationDocumentView } from '../components/QuotationDocumentView';
@@ -23,6 +23,9 @@ export function InvoicesPage() {
   const [showAllInvoices, setShowAllInvoices] = useState(true);
   const [statusSlice, setStatusSlice] = useState<'all' | 'pending_payment' | 'agreed' | 'disagreed' | 'sent' | 'not_sent'>('all');
   const [confirmDeleteInvoice, setConfirmDeleteInvoice] = useState<{ id: string; number: string } | null>(null);
+  const [editingInvoice, setEditingInvoice] = useState<any | null>(null);
+  const [editItems, setEditItems] = useState<Array<{ item_name: string; description: string; quantity: string; unit_price: string; tax_rate: string }>>([]);
+  const [editSaving, setEditSaving] = useState(false);
   const [payForm, setPayForm] = useState({
     payment_date: new Date().toISOString().slice(0, 10),
     amount: 0,
@@ -129,6 +132,77 @@ export function InvoicesPage() {
       queryClient.invalidateQueries({ queryKey: ['invoices'] });
     },
   });
+
+  const openEditInvoice = async (inv: any) => {
+    try {
+      setErrMsg('');
+      const detail = await api<{ invoice: any; items: any[] }>(`/invoices/${inv.id}`);
+      const row = detail.invoice || inv;
+      setEditingInvoice({
+        id: row.id,
+        document_type: row.document_type || 'invoice',
+        invoice_number: row.invoice_number || '',
+        customer_name: row.customer_name || '',
+        business_name: row.business_name || '',
+        phone: row.phone || '',
+        email: row.email || '',
+        billing_address: row.billing_address || '',
+        customer_gstin: row.customer_gstin || '',
+        hsn_code: row.hsn_code || '',
+        invoice_date: row.invoice_date || '',
+        due_date: row.due_date || '',
+        gst_mode: row.gst_mode || 'cgst_sgst',
+        overall_discount: String(row.discount_total ?? ''),
+        additional_charges: String(row.additional_charges ?? ''),
+        payment_terms: row.payment_terms || '',
+      });
+      setEditItems(
+        (detail.items || []).length > 0
+          ? detail.items.map((it) => ({
+              item_name: it.item_name || '',
+              description: it.description || '',
+              quantity: String(it.quantity ?? 1),
+              unit_price: String(it.unit_price ?? ''),
+              tax_rate: String(it.tax_rate ?? ''),
+            }))
+          : [{ item_name: '', description: '', quantity: '1', unit_price: '', tax_rate: '' }]
+      );
+    } catch (err: any) {
+      setErrMsg(err?.message || 'Could not load invoice for editing');
+    }
+  };
+
+  const handleSaveEditInvoice = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!editingInvoice) return;
+    setEditSaving(true);
+    try {
+      await api(`/invoices/${editingInvoice.id}`, {
+        method: 'PUT',
+        body: JSON.stringify({
+          ...editingInvoice,
+          overall_discount: Number(editingInvoice.overall_discount || 0),
+          additional_charges: Number(editingInvoice.additional_charges || 0),
+          items: editItems.map((it) => ({
+            item_name: it.item_name,
+            description: it.description,
+            quantity: Number(it.quantity || 0),
+            unit_price: Number(it.unit_price || 0),
+            tax_rate: Number(it.tax_rate || 0),
+          })),
+        }),
+      });
+      queryClient.invalidateQueries({ queryKey: ['invoices'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+      setToastMsg(`${editingInvoice.document_type === 'proforma' ? 'ProForma Invoice' : 'Invoice'} updated!`);
+      window.setTimeout(() => setToastMsg(''), 3500);
+      setEditingInvoice(null);
+    } catch (err: any) {
+      setErrMsg(err?.message || 'Could not update invoice');
+    } finally {
+      setEditSaving(false);
+    }
+  };
 
   const deleteMut = useMutation({
     mutationFn: (id: string) => api(`/invoices/${id}`, { method: 'DELETE' }),
@@ -375,6 +449,16 @@ export function InvoicesPage() {
 
                 <button
                   type="button"
+                  onClick={() => void openEditInvoice(inv)}
+                  title="Edit Document"
+                  aria-label="Edit Document"
+                  className="h-9 w-9 rounded-xl bg-slate-100 text-slate-700 hover:bg-blue-50 hover:text-blue-700 inline-flex items-center justify-center cursor-pointer transition-colors"
+                >
+                  <Pencil className="h-4 w-4" />
+                </button>
+
+                <button
+                  type="button"
                   onClick={() => void downloadInvoicePdf(inv.id, inv.invoice_number)}
                   title="Download PDF"
                   aria-label="Download PDF"
@@ -558,6 +642,126 @@ export function InvoicesPage() {
           </div>
         </div>
       )}
+      {editingInvoice && (
+        <div className="fixed inset-0 z-[90] bg-slate-900/60 flex items-start sm:items-center justify-center ios-modal-overlay overflow-y-auto p-3">
+          <div className="w-full max-w-2xl bg-white rounded-2xl my-auto p-4 sm:p-6 ios-modal-card space-y-4">
+            <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+              <h2 className="font-bold text-lg text-slate-900">
+                Edit {editingInvoice.document_type === 'proforma' ? 'ProForma Invoice' : 'Invoice'}
+              </h2>
+              <button type="button" onClick={() => setEditingInvoice(null)} className="p-1.5 rounded-lg bg-slate-100 cursor-pointer">
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <form onSubmit={handleSaveEditInvoice} className="space-y-3.5">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-600 mb-1">Number</label>
+                  <input value={editingInvoice.invoice_number} onChange={(e) => setEditingInvoice({ ...editingInvoice, invoice_number: e.target.value })} className="input-field text-xs" />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-600 mb-1">Issued Date</label>
+                  <input type="date" value={editingInvoice.invoice_date} onChange={(e) => setEditingInvoice({ ...editingInvoice, invoice_date: e.target.value })} className="input-field text-xs" />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-600 mb-1">Due Date</label>
+                  <input type="date" value={editingInvoice.due_date} onChange={(e) => setEditingInvoice({ ...editingInvoice, due_date: e.target.value })} className="input-field text-xs" />
+                </div>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-600 mb-1">Customer Name</label>
+                  <input required value={editingInvoice.customer_name} onChange={(e) => setEditingInvoice({ ...editingInvoice, customer_name: e.target.value })} className="input-field text-xs" />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-600 mb-1">Business Name</label>
+                  <input value={editingInvoice.business_name} onChange={(e) => setEditingInvoice({ ...editingInvoice, business_name: e.target.value })} className="input-field text-xs" />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-600 mb-1">Phone</label>
+                  <input value={editingInvoice.phone} onChange={(e) => setEditingInvoice({ ...editingInvoice, phone: e.target.value })} className="input-field text-xs" />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-600 mb-1">HSN Code (Optional)</label>
+                  <input value={editingInvoice.hsn_code} onChange={(e) => setEditingInvoice({ ...editingInvoice, hsn_code: e.target.value })} className="input-field text-xs" />
+                </div>
+              </div>
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-slate-800">Line Items</span>
+                  <button
+                    type="button"
+                    onClick={() => setEditItems((prev) => [...prev, { item_name: '', description: '', quantity: '1', unit_price: '', tax_rate: '' }])}
+                    className="px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 text-xs font-bold inline-flex items-center gap-1 cursor-pointer"
+                  >
+                    <Plus className="h-3.5 w-3.5" /> Add
+                  </button>
+                </div>
+                {editItems.map((it, idx) => (
+                  <div key={idx} className="grid grid-cols-12 gap-2 items-end bg-slate-50 p-2.5 rounded-xl border border-slate-100">
+                    <div className="col-span-12 sm:col-span-4">
+                      <label className="block text-[10px] font-medium text-slate-500 mb-1">Service / Item</label>
+                      <input value={it.item_name} onChange={(e) => setEditItems((p) => p.map((x, i) => (i === idx ? { ...x, item_name: e.target.value } : x)))} className="input-field text-xs" />
+                    </div>
+                    <div className="col-span-12 sm:col-span-3">
+                      <label className="block text-[10px] font-medium text-slate-500 mb-1">Deliverables</label>
+                      <input value={it.description} onChange={(e) => setEditItems((p) => p.map((x, i) => (i === idx ? { ...x, description: e.target.value } : x)))} className="input-field text-xs" />
+                    </div>
+                    <div className="col-span-4 sm:col-span-1">
+                      <label className="block text-[10px] font-medium text-slate-500 mb-1">Qty</label>
+                      <input type="number" min={0} value={it.quantity} onChange={(e) => setEditItems((p) => p.map((x, i) => (i === idx ? { ...x, quantity: e.target.value } : x)))} className="input-field text-xs" />
+                    </div>
+                    <div className="col-span-4 sm:col-span-2">
+                      <label className="block text-[10px] font-medium text-slate-500 mb-1">Price</label>
+                      <input type="number" min={0} value={it.unit_price} onChange={(e) => setEditItems((p) => p.map((x, i) => (i === idx ? { ...x, unit_price: e.target.value } : x)))} className="input-field text-xs" />
+                    </div>
+                    <div className="col-span-3 sm:col-span-1">
+                      <label className="block text-[10px] font-medium text-slate-500 mb-1">GST %</label>
+                      <input type="number" min={0} max={28} value={it.tax_rate} onChange={(e) => setEditItems((p) => p.map((x, i) => (i === idx ? { ...x, tax_rate: e.target.value } : x)))} className="input-field text-xs" />
+                    </div>
+                    <div className="col-span-1 flex justify-end">
+                      <button
+                        type="button"
+                        onClick={() => setEditItems((p) => (p.length > 1 ? p.filter((_, i) => i !== idx) : [{ item_name: '', description: '', quantity: '1', unit_price: '', tax_rate: '' }]))}
+                        className="h-[38px] w-full flex items-center justify-center rounded-lg bg-white border border-slate-200 text-slate-500 hover:text-red-600 cursor-pointer"
+                      >
+                        <Minus className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-600 mb-1">GST Mode</label>
+                  <select value={editingInvoice.gst_mode} onChange={(e) => setEditingInvoice({ ...editingInvoice, gst_mode: e.target.value })} className="input-field text-xs">
+                    <option value="cgst_sgst">CGST + SGST</option>
+                    <option value="igst">IGST</option>
+                    <option value="none">No Tax</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-600 mb-1">Discount (₹)</label>
+                  <input type="number" min={0} value={editingInvoice.overall_discount} onChange={(e) => setEditingInvoice({ ...editingInvoice, overall_discount: e.target.value })} className="input-field text-xs" />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-600 mb-1">Extra Charges (₹)</label>
+                  <input type="number" min={0} value={editingInvoice.additional_charges} onChange={(e) => setEditingInvoice({ ...editingInvoice, additional_charges: e.target.value })} className="input-field text-xs" />
+                </div>
+              </div>
+              <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+                <button type="button" onClick={() => setEditingInvoice(null)} className="px-4 py-2 rounded-xl border text-xs font-semibold cursor-pointer">
+                  Cancel
+                </button>
+                <button type="submit" disabled={editSaving} className="btn-primary px-5 py-2 text-xs cursor-pointer disabled:opacity-60">
+                  {editSaving ? 'Saving...' : 'Save Changes'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
       <ConfirmDeleteModal
         open={Boolean(confirmDeleteInvoice)}
         title="Delete Invoice"

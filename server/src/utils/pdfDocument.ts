@@ -98,22 +98,7 @@ export function streamCommercialPdf(res: Response, opts: CommercialPdfOptions): 
       ? 'Computer generated invoice'
       : 'Computer generated quotation';
 
-  const drawWatermark = () => {
-    doc.save();
-    doc.opacity(0.08);
-    doc.translate(pageWidth / 2, pageHeight / 2);
-    doc.rotate(-32);
-    doc.font('Helvetica-Bold').fontSize(26).fillColor('#1e3a8a').text(
-      watermarkText,
-      -260,
-      -14,
-      { width: 520, align: 'center', lineBreak: false }
-    );
-    doc.restore();
-  };
-
   const drawFooter = () => {
-    drawWatermark();
     doc.save();
     doc.opacity(1);
     doc.moveTo(left, pageHeight - 54).lineTo(pageWidth - left, pageHeight - 54).strokeColor('#e2e8f0').lineWidth(0.75).stroke();

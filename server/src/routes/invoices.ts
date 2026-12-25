@@ -531,6 +531,145 @@ router.patch('/:id/tracking', requireAuth, async (req: Request, res: Response) =
   res.json({ invoice: updated });
 });
 
+// Edit Invoice or ProForma Invoice in place (recalculates GST totals & balance due)
+router.put('/:id', requireAuth, async (req: Request, res: Response) => {
+  try {
+    await ensureInvoiceTrackingColumns();
+    const userId = req.user!.id;
+    const id = String(req.params.id);
+    const existing = await queryOne<Record<string, any>>(
+      `SELECT * FROM invoices WHERE id = ? AND user_id = ?`,
+      [id, userId]
+    );
+    if (!existing) {
+      res.status(404).json({ error: 'Invoice not found' });
+      return;
+    }
+
+    const editSchema = z.object({
+      invoice_number: z.string().optional().nullable(),
+      customer_name: z.string().min(1).optional(),
+      business_name: z.string().optional().nullable(),
+      phone: z.string().optional().nullable(),
+      email: z.string().optional().nullable(),
+      billing_address: z.string().optional().nullable(),
+      customer_gstin: z.string().optional().nullable(),
+      hsn_code: z.string().max(40).optional().nullable(),
+      invoice_date: z.string().optional().nullable(),
+      due_date: z.string().optional().nullable(),
+      from_details: z.string().optional().nullable(),
+      currency: z.string().optional().nullable(),
+      gst_mode: z.enum(['cgst_sgst', 'igst', 'none']).optional(),
+      overall_discount: z.coerce.number().nonnegative().optional().default(0),
+      additional_charges: z.coerce.number().nonnegative().optional().default(0),
+      payment_terms: z.string().optional().nullable(),
+      notes: z.string().optional().nullable(),
+      items: z.array(
+        z.object({
+          product_id: z.string().optional().nullable(),
+          item_name: z.string().nullish().transform((v) => v ?? ''),
+          description: z.string().optional().nullable(),
+          quantity: z.coerce.number().nonnegative().optional().default(0),
+          unit_price: z.coerce.number().nonnegative().optional().default(0),
+          discount_amount: z.coerce.number().nonnegative().optional().default(0),
+          tax_rate: z.coerce.number().min(0).max(100).optional().default(0),
+        })
+      ).optional().default([]),
+    });
+
+    const parsed = editSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.errors[0]?.message || 'Invalid invoice data' });
+      return;
+    }
+    const d = parsed.data;
+    const gstMode = (d.gst_mode || existing.gst_mode || 'cgst_sgst') as 'cgst_sgst' | 'igst' | 'none';
+    const cleanItems = (d.items || []).filter(
+      (it) => it.item_name.trim() || (it.description && it.description.trim()) || Number(it.quantity) > 0 || Number(it.unit_price) > 0
+    );
+    const calc = calculateGstTotals(cleanItems, {
+      gstMode,
+      overallDiscount: d.overall_discount,
+      additionalCharges: d.additional_charges,
+    });
+    const paid = Number(existing.paid_amount || 0);
+    const balanceDue = Math.max(0, Math.round((calc.grandTotal - paid) * 100) / 100);
+
+    await batchWrite([
+      {
+        sql: `UPDATE invoices SET
+          invoice_number = ?,
+          customer_name = ?,
+          business_name = ?,
+          phone = ?,
+          email = ?,
+          billing_address = ?,
+          customer_gstin = ?,
+          hsn_code = ?,
+          invoice_date = ?,
+          due_date = ?,
+          from_details = ?,
+          currency = ?,
+          gst_mode = ?,
+          subtotal = ?,
+          discount_total = ?,
+          taxable_amount = ?,
+          cgst_amount = ?,
+          sgst_amount = ?,
+          igst_amount = ?,
+          additional_charges = ?,
+          grand_total = ?,
+          balance_due = ?,
+          payment_terms = ?,
+          notes = ?,
+          updated_at = datetime('now')
+         WHERE id = ? AND user_id = ?`,
+        args: [
+          d.invoice_number?.trim() || existing.invoice_number,
+          d.customer_name || existing.customer_name,
+          d.business_name ?? existing.business_name,
+          d.phone ?? existing.phone,
+          d.email ?? existing.email,
+          d.billing_address ?? existing.billing_address,
+          d.customer_gstin ?? existing.customer_gstin,
+          d.hsn_code !== undefined ? (d.hsn_code?.trim() || null) : existing.hsn_code,
+          d.invoice_date || existing.invoice_date,
+          d.due_date || existing.due_date,
+          d.from_details ?? existing.from_details,
+          d.currency || existing.currency,
+          gstMode,
+          calc.subtotal,
+          calc.itemDiscountTotal + calc.overallDiscount,
+          calc.taxableAmount,
+          calc.cgstAmount,
+          calc.sgstAmount,
+          calc.igstAmount,
+          calc.additionalCharges,
+          calc.grandTotal,
+          balanceDue,
+          d.payment_terms ?? existing.payment_terms,
+          d.notes ?? existing.notes,
+          id,
+          userId,
+        ],
+      },
+      { sql: `DELETE FROM invoice_items WHERE invoice_id = ?`, args: [id] },
+      ...calc.items.map((it, i) => ({
+        sql: `INSERT INTO invoice_items (id, invoice_id, product_id, item_name, description, quantity, unit_price, discount_amount, tax_rate, tax_amount, line_total, sort_order)
+              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        args: [uuidv4(), id, it.product_id || null, it.item_name, it.description || null, it.quantity, it.unit_price, it.discount_amount, it.tax_rate, it.tax_amount, it.line_total, i],
+      })),
+    ]);
+
+    const updated = await queryOne(`SELECT * FROM invoices WHERE id = ?`, [id]);
+    emitToUser(userId, 'invoices:changed', { action: 'updated', invoice: updated });
+    res.json({ invoice: updated, items: calc.items });
+  } catch (err: any) {
+    console.error('Update invoice error:', err);
+    res.status(500).json({ error: err?.message || 'Failed to update invoice' });
+  }
+});
+
 router.delete('/:id', requireAuth, async (req: Request, res: Response) => {
   await execute(`DELETE FROM invoices WHERE id = ? AND user_id = ?`, [String(req.params.id), req.user!.id]);
   emitToUser(req.user!.id, 'invoices:changed', { action: 'deleted', id: String(req.params.id) });

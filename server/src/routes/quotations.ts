@@ -653,6 +653,112 @@ router.get('/:id/pdf', requireAuth, async (req: Request, res: Response) => {
   });
 });
 
+// Edit Quotation in place (recalculates GST totals & updates line items)
+router.put('/:id', requireAuth, async (req: Request, res: Response) => {
+  try {
+    const userId = req.user!.id;
+    const id = String(req.params.id);
+    const existing = await queryOne<Record<string, any>>(
+      `SELECT * FROM quotations WHERE id = ? AND user_id = ?`,
+      [id, userId]
+    );
+    if (!existing) {
+      res.status(404).json({ error: 'Quotation not found' });
+      return;
+    }
+
+    const parsed = quotationSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.errors[0]?.message || 'Invalid quotation data' });
+      return;
+    }
+    const d = parsed.data;
+    await ensureFromDetailsColumn();
+
+    const cleanItems = (d.items || []).filter(
+      (it) => it.item_name.trim() || (it.description && it.description.trim()) || Number(it.quantity) > 0 || Number(it.unit_price) > 0
+    );
+    const calc = calculateGstTotals(cleanItems, {
+      gstMode: d.gst_mode,
+      overallDiscount: d.overall_discount,
+      additionalCharges: d.additional_charges,
+    });
+
+    await batchWrite([
+      {
+        sql: `UPDATE quotations SET
+          quotation_number = ?,
+          customer_name = ?,
+          business_name = ?,
+          phone = ?,
+          email = ?,
+          billing_address = ?,
+          customer_gstin = ?,
+          quotation_date = ?,
+          valid_until = ?,
+          from_details = ?,
+          currency = ?,
+          gst_mode = ?,
+          subtotal = ?,
+          item_discount_total = ?,
+          overall_discount = ?,
+          taxable_amount = ?,
+          cgst_amount = ?,
+          sgst_amount = ?,
+          igst_amount = ?,
+          additional_charges = ?,
+          grand_total = ?,
+          payment_terms = ?,
+          terms_and_conditions = ?,
+          notes = ?,
+          updated_at = datetime('now')
+         WHERE id = ? AND user_id = ?`,
+        args: [
+          d.quotation_number?.trim() || existing.quotation_number,
+          d.customer_name || existing.customer_name,
+          d.business_name ?? existing.business_name,
+          d.phone ?? existing.phone,
+          d.email ?? existing.email,
+          d.billing_address ?? existing.billing_address,
+          d.customer_gstin ?? existing.customer_gstin,
+          d.quotation_date || existing.quotation_date,
+          d.valid_until || existing.valid_until,
+          d.from_details ?? existing.from_details,
+          d.currency || existing.currency,
+          d.gst_mode,
+          calc.subtotal,
+          calc.itemDiscountTotal,
+          calc.overallDiscount,
+          calc.taxableAmount,
+          calc.cgstAmount,
+          calc.sgstAmount,
+          calc.igstAmount,
+          calc.additionalCharges,
+          calc.grandTotal,
+          d.payment_terms ?? existing.payment_terms,
+          d.terms_and_conditions ?? existing.terms_and_conditions,
+          d.notes ?? existing.notes,
+          id,
+          userId,
+        ],
+      },
+      { sql: `DELETE FROM quotation_items WHERE quotation_id = ?`, args: [id] },
+      ...calc.items.map((it, i) => ({
+        sql: `INSERT INTO quotation_items (id, quotation_id, product_id, item_name, description, quantity, unit_price, discount_amount, tax_rate, tax_amount, line_total, sort_order)
+              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        args: [uuidv4(), id, it.product_id || null, it.item_name, it.description || null, it.quantity, it.unit_price, it.discount_amount, it.tax_rate, it.tax_amount, it.line_total, i],
+      })),
+    ]);
+
+    const updated = await queryOne(`SELECT * FROM quotations WHERE id = ?`, [id]);
+    emitToUser(userId, 'quotations:changed', { action: 'updated', quotation: updated });
+    res.json({ quotation: updated, items: calc.items });
+  } catch (err: any) {
+    console.error('Update quotation error:', err);
+    res.status(500).json({ error: err?.message || 'Failed to update quotation' });
+  }
+});
+
 router.delete('/:id', requireAuth, async (req: Request, res: Response) => {
   await execute(`DELETE FROM quotations WHERE id = ? AND user_id = ?`, [String(req.params.id), req.user!.id]);
   emitToUser(req.user!.id, 'quotations:changed', { action: 'deleted', id: String(req.params.id) });

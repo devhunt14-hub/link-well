@@ -3,13 +3,13 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   CheckCircle2,
-  Copy,
   Download,
   Eye,
   FileSpreadsheet,
   FileText,
   MessageCircle,
   Minus,
+  Pencil,
   Plus,
   Receipt,
   Save,
@@ -229,9 +229,15 @@ export function QuotationsPage() {
     });
   };
 
+  const [editingQuoteId, setEditingQuoteId] = useState<string | null>(null);
   const createMut = useMutation({
-    mutationFn: (payload: any) => api<{ quotation: any }>('/quotations', { method: 'POST', body: JSON.stringify(payload) }),
+    mutationFn: (payload: any) =>
+      editingQuoteId
+        ? api<{ quotation: any }>(`/quotations/${editingQuoteId}`, { method: 'PUT', body: JSON.stringify(payload) })
+        : api<{ quotation: any }>('/quotations', { method: 'POST', body: JSON.stringify(payload) }),
     onSuccess: (res) => {
+      const wasEditing = Boolean(editingQuoteId);
+      setEditingQuoteId(null);
       saveFromDetails(form, user?.id);
       setErrMsg('');
       setShowBuilder(false);
@@ -246,7 +252,9 @@ export function QuotationsPage() {
       void queryClient.invalidateQueries({ queryKey: ['quotation-stats'] });
       void queryClient.invalidateQueries({ queryKey: ['dashboard'] });
       const num = res?.quotation?.quotation_number;
-      const msg = num ? `Quotation ${num} created!` : 'Quotation created!';
+      const msg = wasEditing
+        ? (num ? `Quotation ${num} updated!` : 'Quotation updated!')
+        : (num ? `Quotation ${num} created!` : 'Quotation created!');
       setToastMsg(msg);
       void showOsNotification('Quotation Created', msg, '/quotations', { tag: `quote-${res?.quotation?.id || Date.now()}` });
       window.setTimeout(() => setToastMsg(''), 4000);
@@ -331,6 +339,55 @@ export function QuotationsPage() {
       setErrMsg(err?.message || 'Could not convert quotation to Invoice');
     },
   });
+
+  const openEditQuotation = async (id: string) => {
+    try {
+      setErrMsg('');
+      const detail = await api<{ quotation: any; items: any[] }>(`/quotations/${id}`);
+      const q = detail.quotation;
+      if (!q) return;
+      const defaults = loadSavedFromDetails(user?.id);
+      setForm({
+        quotation_number: q.quotation_number || '',
+        quotation_date: q.quotation_date || '',
+        valid_until: q.valid_until || '',
+        from_name: defaults.from_name,
+        from_business: defaults.from_business,
+        from_phone: defaults.from_phone,
+        from_email: defaults.from_email,
+        from_address: defaults.from_address,
+        from_gstin: defaults.from_gstin,
+        customer_name: q.customer_name || '',
+        business_name: q.business_name || '',
+        phone: q.phone || '',
+        email: q.email || '',
+        billing_address: q.billing_address || '',
+        customer_gstin: q.customer_gstin || '',
+        currency: q.currency || 'INR',
+        gst_mode: (q.gst_mode || 'cgst_sgst') as any,
+        overall_discount: q.overall_discount ? String(q.overall_discount) : '',
+        additional_charges: q.additional_charges ? String(q.additional_charges) : '',
+        payment_terms: q.payment_terms || '',
+        status: (q.status === 'sent' ? 'sent' : 'draft'),
+        items: (detail.items || []).length > 0
+          ? detail.items.map((it) => ({
+              item_name: it.item_name || '',
+              description: it.description || '',
+              quantity: String(it.quantity ?? 1),
+              unit_price: String(it.unit_price ?? ''),
+              discount_amount: String(it.discount_amount ?? ''),
+              tax_rate: String(it.tax_rate ?? ''),
+            }))
+          : [emptyItem()],
+        termsList: q.terms_and_conditions ? String(q.terms_and_conditions).split('\n').filter(Boolean) : [''],
+      });
+      setEditingQuoteId(q.id);
+      setBuilderTab('form');
+      setShowBuilder(true);
+    } catch (err: any) {
+      setErrMsg(err?.message || 'Could not load quotation for editing');
+    }
+  };
 
   const deleteMut = useMutation({
     mutationFn: (id: string) => api(`/quotations/${id}`, { method: 'DELETE' }),
@@ -608,19 +665,12 @@ export function QuotationsPage() {
                     <Eye className="h-4 w-4" />
                   </IconActionBtn>
 
-                  <IconActionBtn label="Download PDF" onClick={() => void downloadQuotationPdf(q.id, q.quotation_number)}>
-                    <Download className="h-4 w-4" />
+                  <IconActionBtn label="Edit Quotation" onClick={() => void openEditQuotation(q.id)}>
+                    <Pencil className="h-4 w-4" />
                   </IconActionBtn>
 
-                  <IconActionBtn
-                    label="Copy Share Link"
-                    onClick={() => {
-                      navigator.clipboard.writeText(shareUrl);
-                      setToastMsg('Shareable quotation link copied!');
-                      window.setTimeout(() => setToastMsg(''), 3000);
-                    }}
-                  >
-                    <Copy className="h-4 w-4" />
+                  <IconActionBtn label="Download PDF" onClick={() => void downloadQuotationPdf(q.id, q.quotation_number)}>
+                    <Download className="h-4 w-4" />
                   </IconActionBtn>
 
                   <IconActionBtn

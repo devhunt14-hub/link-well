@@ -126,14 +126,6 @@ export function QuotationDocumentView({
 
   return (
     <div className="relative bg-white border border-slate-200 rounded-2xl p-4 sm:p-8 shadow-sm overflow-hidden">
-      <div
-        aria-hidden="true"
-        className="pointer-events-none select-none absolute inset-0 flex items-center justify-center overflow-hidden"
-      >
-        <span className="-rotate-25 text-xl sm:text-3xl font-extrabold text-blue-900/[0.06] whitespace-nowrap tracking-wide">
-          {watermarkText}
-        </span>
-      </div>
       <div className="relative z-10 space-y-6">
         {/* Header Row */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
