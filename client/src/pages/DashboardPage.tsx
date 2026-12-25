@@ -34,15 +34,19 @@ export function DashboardPage() {
 
   const statCards = [
     { label: 'Total Contacts', value: stats.totalContacts ?? 0, icon: Users, to: '/contacts' },
-    { label: 'Unlead Contacts', value: stats.unleadContacts ?? 0, icon: UserPlus, to: '/contacts' },
     { label: 'Total Leads', value: stats.totalLeads ?? 0, icon: TrendingUp, to: '/leads' },
+    { label: 'Unlead Contacts', value: stats.unleadContacts ?? 0, icon: UserPlus, to: '/contacts' },
     { label: 'Customers', value: stats.totalCustomers ?? 0, icon: Briefcase, to: '/crm' },
     { label: 'Meetings', value: stats.upcomingMeetings ?? 0, icon: BellRing, to: '/meetings' },
     { label: "Today's Follow-ups", value: stats.todayFollowups ?? 0, icon: Clock, to: '/followups' },
     { label: 'Overdue', value: stats.overdueFollowups ?? 0, icon: AlertCircle, to: '/meetings?tab=overdue', warn: (stats.overdueFollowups ?? 0) > 0 },
     { label: 'Quotations', value: stats.totalQuotations ?? 0, icon: FileText, to: '/quotations' },
-    { label: 'Sent in App', value: stats.sentQuotations ?? 0, icon: CheckCircle2, to: '/quotations' },
+    { label: 'Sended Quotations', value: stats.sentQuotations ?? 0, icon: CheckCircle2, to: '/quotations' },
     { label: 'Invoices', value: stats.totalInvoices ?? 0, icon: Receipt, to: '/invoices' },
+    { label: 'Sended Invoices', value: stats.sentInvoices ?? 0, icon: CheckCircle2, to: '/invoices' },
+    { label: 'Pending Payments', value: `₹${Number(stats.pendingPayments || 0).toLocaleString()}`, icon: AlertCircle, to: '/invoices', warn: Number(stats.pendingPayments || 0) > 0 },
+    { label: 'Received Payments', value: `₹${Number(stats.receivedPayments || 0).toLocaleString()}`, icon: CheckCircle2, to: '/invoices' },
+    { label: 'Total Payments', value: `₹${Number(stats.totalPayments || 0).toLocaleString()}`, icon: Briefcase, to: '/invoices' },
     { label: 'Events', value: stats.totalEvents ?? 0, icon: CalendarDays, to: '/events' },
   ];
 
@@ -162,6 +166,16 @@ export function DashboardPage() {
               </div>
             </div>
             <span className="text-[11px] text-blue-700 font-semibold shrink-0">{c.event_name || c.source}</span>
+          </div>
+        )} />
+
+        <SectionCard title="Sended Invoices" to="/invoices" items={sections.sentInvoices} empty="No invoices sent yet" renderItem={(inv: any) => (
+          <div key={inv.id} className="flex items-center justify-between py-2.5 gap-3">
+            <div className="min-w-0">
+              <p className="font-semibold text-[13.5px] text-slate-900 truncate">{inv.invoice_number}</p>
+              <p className="text-xs text-slate-500 truncate">{inv.customer_name}</p>
+            </div>
+            <span className="text-xs font-bold text-blue-700 tabular-nums shrink-0">{inv.currency} {Number(inv.grand_total || 0).toLocaleString()}</span>
           </div>
         )} />
 

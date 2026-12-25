@@ -229,6 +229,31 @@ router.post('/', requireAuth, async (req: Request, res: Response) => {
       }
     }
 
+    // If the contact has a requirement, automatically treat it as a lead
+    const reqText = String(d.business_requirements || d.services_required || '').trim();
+    if (reqText) {
+      writes.push({
+        sql: `INSERT INTO leads (
+          id, user_id, contact_id, lead_name, business_name, phone, email,
+          required_service, business_requirements, event_id, event_name, source, status
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'new')`,
+        args: [
+          uuidv4(),
+          userId,
+          id,
+          contactName,
+          d.business_name || null,
+          d.phone || null,
+          d.email || null,
+          d.services_required || reqText,
+          d.business_requirements || reqText,
+          d.event_id || null,
+          resolvedEventName,
+          d.source || 'manual',
+        ],
+      });
+    }
+
     const activityId = uuidv4();
     const activityDesc = `Added contact ${d.full_name}${d.business_name ? ` (${d.business_name})` : ''}`;
     writes.push({
@@ -422,7 +447,38 @@ router.put('/:id', requireAuth, async (req: Request, res: Response) => {
     ]
   );
 
-  const updated = await queryOne(`SELECT * FROM contacts WHERE id = ?`, [String(req.params.id)]);
+  const updated = await queryOne<Record<string, any>>(`SELECT * FROM contacts WHERE id = ?`, [String(req.params.id)]);
+  // If updated contact now has a requirement and has no lead yet, create one automatically
+  const updatedReq = String(updated?.business_requirements || updated?.services_required || '').trim();
+  if (updated && updatedReq) {
+    const existingLead = await queryOne<{ id: string }>(
+      `SELECT id FROM leads WHERE contact_id = ? AND user_id = ? LIMIT 1`,
+      [updated.id, userId]
+    );
+    if (!existingLead) {
+      await execute(
+        `INSERT INTO leads (
+          id, user_id, contact_id, lead_name, business_name, phone, email,
+          required_service, business_requirements, event_id, event_name, source, status
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'new')`,
+        [
+          uuidv4(),
+          userId,
+          updated.id,
+          updated.full_name || 'Contact',
+          updated.business_name || null,
+          updated.phone || null,
+          updated.email || null,
+          updated.services_required || updatedReq,
+          updated.business_requirements || updatedReq,
+          updated.event_id || null,
+          updated.event_name || null,
+          updated.source || 'manual',
+        ]
+      );
+      emitToUser(userId, 'leads:changed', { action: 'created' });
+    }
+  }
   emitToUser(userId, 'contacts:changed', { action: 'updated', contact: updated });
   res.json({ contact: updated });
 });

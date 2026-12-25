@@ -11,7 +11,7 @@ interface TimePicker12hProps {
 }
 
 const HOURS_12 = [12, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
-const MINUTES = Array.from({ length: 12 }, (_, i) => String(i * 5).padStart(2, '0'));
+const MINUTES_ALL = Array.from({ length: 60 }, (_, i) => String(i).padStart(2, '0'));
 
 function parse24h(val: string): { hour12: number; minute: string; period: 'AM' | 'PM' } {
   const m = String(val || '').match(/^(\d{1,2}):(\d{2})/);
@@ -29,10 +29,29 @@ function to24h(hour12: number, minute: string, period: 'AM' | 'PM'): string {
   return `${String(h).padStart(2, '0')}:${minute.padStart(2, '0')}`;
 }
 
+function parseTypedTime(raw: string): string | null {
+  const s = raw.trim().toUpperCase();
+  if (!s) return '';
+  const m = s.match(/^(\d{1,2})(?::(\d{1,2}))?\s*(AM|PM)?$/);
+  if (!m) return null;
+  let h = parseInt(m[1], 10);
+  const min = m[2] !== undefined ? parseInt(m[2], 10) : 0;
+  const period = m[3];
+  if (Number.isNaN(h) || Number.isNaN(min) || min < 0 || min > 59) return null;
+  if (period) {
+    if (h < 1 || h > 12) return null;
+    h = h % 12;
+    if (period === 'PM') h += 12;
+  } else if (h < 0 || h > 23) {
+    return null;
+  }
+  return `${String(h).padStart(2, '0')}:${String(min).padStart(2, '0')}`;
+}
+
 export function TimePicker12h({
   value,
   onChange,
-  placeholder = 'Select time (12h)',
+  placeholder = 'e.g. 10:30 AM',
   required,
   className = '',
 }: TimePicker12hProps) {
@@ -42,6 +61,7 @@ export function TimePicker12h({
   const [tempHour, setTempHour] = useState(parsed.hour12);
   const [tempMin, setTempMin] = useState(parsed.minute);
   const [tempPeriod, setTempPeriod] = useState<'AM' | 'PM'>(parsed.period);
+  const [textVal, setTextVal] = useState(value ? formatTime12h(value) : '');
   const wrapRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -49,6 +69,7 @@ export function TimePicker12h({
     setTempHour(p.hour12);
     setTempMin(p.minute);
     setTempPeriod(p.period);
+    setTextVal(value ? formatTime12h(value) : '');
   }, [value]);
 
   useEffect(() => {
@@ -64,35 +85,63 @@ export function TimePicker12h({
 
   const selectHour = (h: number) => {
     setTempHour(h);
-    onChange(to24h(h, tempMin, tempPeriod));
+    const next = to24h(h, tempMin, tempPeriod);
+    onChange(next);
+    setTextVal(formatTime12h(next));
     setStep('minute');
   };
 
   const selectMinute = (m: string) => {
     setTempMin(m);
-    onChange(to24h(tempHour, m, tempPeriod));
+    const next = to24h(tempHour, m, tempPeriod);
+    onChange(next);
+    setTextVal(formatTime12h(next));
     setOpen(false);
     setStep('hour');
   };
 
   const selectPeriod = (p: 'AM' | 'PM') => {
     setTempPeriod(p);
-    onChange(to24h(tempHour, tempMin, p));
+    const next = to24h(tempHour, tempMin, p);
+    onChange(next);
+    setTextVal(formatTime12h(next));
+  };
+
+  const handleTextChange = (raw: string) => {
+    setTextVal(raw);
+    const parsedTime = parseTypedTime(raw);
+    if (parsedTime !== null) {
+      onChange(parsedTime);
+    }
+  };
+
+  const handleTextBlur = () => {
+    const parsedTime = parseTypedTime(textVal);
+    if (parsedTime === '') {
+      onChange('');
+      setTextVal('');
+    } else if (parsedTime !== null) {
+      onChange(parsedTime);
+      setTextVal(formatTime12h(parsedTime));
+    } else {
+      setTextVal(value ? formatTime12h(value) : '');
+    }
   };
 
   return (
     <div ref={wrapRef} className={`relative ${className}`}>
       <input
         type="text"
-        readOnly
         required={required}
-        value={value ? formatTime12h(value) : ''}
+        value={textVal}
         placeholder={placeholder}
-        onClick={() => {
+        onChange={(e) => handleTextChange(e.target.value)}
+        onBlur={handleTextBlur}
+        onFocus={() => {
           setStep('hour');
-          setOpen((v) => !v);
+          setOpen(true);
         }}
-        className="input-field pr-9 cursor-pointer bg-white"
+        className="input-field pr-9 bg-white"
       />
       <Clock
         onClick={() => {
@@ -144,7 +193,7 @@ export function TimePicker12h({
 
           {step === 'hour' ? (
             <div>
-              <p className="text-[10px] font-semibold uppercase text-slate-400 mb-1.5">Pick Hour</p>
+              <p className="text-[10px] font-semibold uppercase text-slate-400 mb-1.5">Pick Hour (1–12)</p>
               <div className="grid grid-cols-4 gap-1.5">
                 {HOURS_12.map((h) => (
                   <button
@@ -162,14 +211,14 @@ export function TimePicker12h({
             </div>
           ) : (
             <div>
-              <p className="text-[10px] font-semibold uppercase text-slate-400 mb-1.5">Pick Minute</p>
-              <div className="grid grid-cols-4 gap-1.5">
-                {MINUTES.map((m) => (
+              <p className="text-[10px] font-semibold uppercase text-slate-400 mb-1.5">Pick Minute (00–59)</p>
+              <div className="grid grid-cols-5 gap-1 max-h-44 overflow-y-auto pr-1">
+                {MINUTES_ALL.map((m) => (
                   <button
                     key={m}
                     type="button"
                     onClick={() => selectMinute(m)}
-                    className={`py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition-colors ${
+                    className={`py-1.5 rounded-lg text-[11px] font-semibold cursor-pointer transition-colors ${
                       tempMin === m ? 'bg-blue-700 text-white' : 'bg-slate-50 text-slate-800 hover:bg-blue-50'
                     }`}
                   >

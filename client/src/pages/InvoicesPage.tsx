@@ -1,7 +1,7 @@
 import { FormEvent, useEffect, useState } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CheckCircle2, CreditCard, Download, Eye, FileCheck2, Receipt, Send, Trash2, X } from 'lucide-react';
+import { CheckCircle2, CreditCard, Download, Eye, FileCheck2, MessageCircle, Receipt, Send, Share2, Trash2, X } from 'lucide-react';
 import { api, getToken } from '../lib/api';
 import { showOsNotification } from '../lib/pushNotifications';
 import { QuotationDocumentView } from '../components/QuotationDocumentView';
@@ -332,6 +332,37 @@ export function InvoicesPage() {
                 >
                   <Send className="h-4 w-4" />
                 </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const label = (inv.document_type || 'invoice') === 'proforma' ? 'ProForma Invoice' : 'Invoice';
+                    const text = `${label} ${inv.invoice_number} for ${inv.customer_name} — Total: ${inv.currency} ${Number(inv.grand_total).toLocaleString()}, Balance Due: ${inv.currency} ${Number(inv.balance_due).toLocaleString()}`;
+                    if (navigator.share) {
+                      void navigator.share({ title: `${label} ${inv.invoice_number}`, text }).catch(() => {});
+                    } else {
+                      navigator.clipboard.writeText(text).catch(() => {});
+                      setToastMsg(`${label} details copied for sharing!`);
+                      window.setTimeout(() => setToastMsg(''), 3000);
+                    }
+                  }}
+                  title="Share"
+                  aria-label="Share"
+                  className="h-9 w-9 rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200 inline-flex items-center justify-center cursor-pointer transition-colors"
+                >
+                  <Share2 className="h-4 w-4" />
+                </button>
+                <a
+                  href={`https://wa.me/${String(inv.phone || '').replace(/\D/g, '')}?text=${encodeURIComponent(
+                    `Hi${inv.customer_name ? ` ${inv.customer_name}` : ''}, ${(inv.document_type || 'invoice') === 'proforma' ? 'ProForma Invoice' : 'Invoice'} ${inv.invoice_number} — Total: ${inv.currency} ${Number(inv.grand_total).toLocaleString()}, Balance Due: ${inv.currency} ${Number(inv.balance_due).toLocaleString()}.`
+                  )}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  title="Share on WhatsApp"
+                  aria-label="Share on WhatsApp"
+                  className="h-9 w-9 rounded-xl bg-emerald-50 text-emerald-700 hover:bg-emerald-100 inline-flex items-center justify-center transition-colors"
+                >
+                  <MessageCircle className="h-4 w-4" />
+                </a>
                 <button
                   type="button"
                   onClick={() => setPreviewInvoiceId(inv.id)}

@@ -14,6 +14,7 @@ import {
   Receipt,
   Save,
   Send,
+  Share2,
   Trash2,
   X,
 } from 'lucide-react';
@@ -586,6 +587,22 @@ export function QuotationsPage() {
                 <div className="flex flex-wrap items-center gap-1.5">
                   <IconActionBtn label="Send via App (Track Sent)" onClick={() => sendViaAppMut.mutate(q.id)} className="bg-blue-50 text-blue-700 hover:bg-blue-100">
                     <Send className="h-4 w-4" />
+                  </IconActionBtn>
+                  <IconActionBtn
+                    label="Share Quotation"
+                    onClick={() => {
+                      const text = `Quotation ${q.quotation_number} (${q.currency} ${Number(q.grand_total).toLocaleString()}): ${shareUrl}`;
+                      if (navigator.share) {
+                        void navigator.share({ title: `Quotation ${q.quotation_number}`, text, url: shareUrl }).catch(() => {});
+                      } else {
+                        navigator.clipboard.writeText(shareUrl).catch(() => {});
+                        setToastMsg('Quotation link copied for sharing!');
+                        window.setTimeout(() => setToastMsg(''), 3000);
+                      }
+                    }}
+                    className="bg-slate-100 text-slate-700 hover:bg-slate-200"
+                  >
+                    <Share2 className="h-4 w-4" />
                   </IconActionBtn>
                   <IconActionBtn label="Preview Quotation" onClick={() => setPreviewQuoteId(q.id)}>
                     <Eye className="h-4 w-4" />

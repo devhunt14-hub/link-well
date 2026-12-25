@@ -23,6 +23,8 @@ router.get('/', requireAuth, async (req: Request, res: Response) => {
     acceptedQuotationsCnt,
     sentInAppQuotations,
     invoicesCnt,
+    allInvoicesRows,
+    recentInvoicesList,
     recentContacts,
     unleadContactsList,
     unleadContactsCnt,
@@ -52,6 +54,19 @@ router.get('/', requireAuth, async (req: Request, res: Response) => {
       [userId]
     ),
     queryOne<{ cnt: number }>(`SELECT COUNT(*) as cnt FROM invoices WHERE user_id = ?`, [userId]),
+    queryAll<{ grand_total: number; paid_amount: number; balance_due: number; status: string; sent_at?: string | null; response_status?: string | null }>(
+      `SELECT grand_total, paid_amount, balance_due, status, sent_at, response_status FROM invoices WHERE user_id = ?`,
+      [userId]
+    ).catch(() =>
+      queryAll<{ grand_total: number; paid_amount: number; balance_due: number; status: string }>(
+        `SELECT grand_total, paid_amount, balance_due, status FROM invoices WHERE user_id = ?`,
+        [userId]
+      )
+    ),
+    queryAll(
+      `SELECT * FROM invoices WHERE user_id = ? ORDER BY created_at DESC LIMIT 5`,
+      [userId]
+    ),
     queryAll(`SELECT * FROM contacts WHERE user_id = ? ORDER BY created_at DESC LIMIT 5`, [userId]),
     queryAll(
       `SELECT c.* FROM contacts c
@@ -95,6 +110,15 @@ router.get('/', requireAuth, async (req: Request, res: Response) => {
     return Number.isFinite(ts) && ts < nowMs;
   }).length;
   const overdueTotal = Number(overdueFollowupsCnt?.cnt ?? 0) + overdueMeetingsCount;
+  const totalPayments = allInvoicesRows.reduce((s, i) => s + Number(i.grand_total || 0), 0);
+  const receivedPayments = allInvoicesRows.reduce((s, i) => s + Number(i.paid_amount || 0), 0);
+  const pendingPayments = allInvoicesRows.reduce((s, i) => s + Math.max(0, Number(i.balance_due || 0)), 0);
+  const sentInvoicesCount = allInvoicesRows.filter(
+    (i: any) => Boolean(i.sent_at) || ['sent', 'agreed', 'disagreed'].includes(String(i.response_status || ''))
+  ).length;
+  const sentInvoicesList = (recentInvoicesList || []).filter(
+    (i: any) => Boolean(i.sent_at) || ['sent', 'agreed', 'disagreed'].includes(String(i.response_status || ''))
+  );
 
   res.json({
     stats: {
@@ -113,6 +137,10 @@ router.get('/', requireAuth, async (req: Request, res: Response) => {
       sentQuotations: Number(sentInAppQuotations?.cnt ?? 0),
       sentQuotationsValue: Number(sentInAppQuotations?.total_val ?? 0),
       totalInvoices: Number(invoicesCnt?.cnt ?? 0),
+      sentInvoices: sentInvoicesCount,
+      totalPayments,
+      receivedPayments,
+      pendingPayments,
     },
     sections: {
       recentContacts,
@@ -121,6 +149,7 @@ router.get('/', requireAuth, async (req: Request, res: Response) => {
       todayFollowups,
       recentLeads,
       recentQuotations,
+      sentInvoices: sentInvoicesList,
       recentActivities,
       upcomingReminders,
     },
