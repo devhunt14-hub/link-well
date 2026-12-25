@@ -24,6 +24,7 @@ import { useAuthStore } from '../store/authStore';
 import { formatFromDetails, loadSavedFromDetails, saveFromDetails } from '../lib/quotationDefaults';
 import { QuotationDocumentView } from '../components/QuotationDocumentView';
 import { ConfirmDeleteModal } from '../components/ConfirmDeleteModal';
+import { SendToConnectionModal } from '../components/SendToConnectionModal';
 import { formatDateDMY } from '../lib/dateFormat';
 
 interface ItemDraft {
@@ -275,21 +276,24 @@ export function QuotationsPage() {
   const [proformaTarget, setProformaTarget] = useState<{ id: string; number: string } | null>(null);
   const [hsnCode, setHsnCode] = useState('');
   const [statusSlice, setStatusSlice] = useState<'all' | 'not_sent' | 'sent' | 'agreed' | 'disagreed'>('all');
+  const [sendTargetQuote, setSendTargetQuote] = useState<{ id: string; number: string; customer_name?: string } | null>(null);
 
   const sendViaAppMut = useMutation({
-    mutationFn: (id: string) => api<{ shareUrl: string; message: string }>(`/quotations/${id}/send`, { method: 'POST', body: JSON.stringify({}) }),
-    onSuccess: (res) => {
+    mutationFn: ({ id, recipient_user_id }: { id: string; recipient_user_id: string; recipient_name?: string }) =>
+      api<{ shareUrl: string; message: string }>(`/quotations/${id}/send`, {
+        method: 'POST',
+        body: JSON.stringify({ recipient_user_id }),
+      }),
+    onSuccess: (_res, vars) => {
+      setSendTargetQuote(null);
       queryClient.invalidateQueries({ queryKey: ['quotations'] });
       queryClient.invalidateQueries({ queryKey: ['quotation-stats'] });
       queryClient.invalidateQueries({ queryKey: ['dashboard'] });
-      if (res?.shareUrl && navigator.clipboard) {
-        navigator.clipboard.writeText(res.shareUrl).catch(() => {});
-      }
-      setToastMsg('Quotation sent via app! Share link copied.');
+      setToastMsg(`Quotation sent to ${vars.recipient_name || 'connected member'}!`);
       window.setTimeout(() => setToastMsg(''), 3500);
     },
     onError: (err: any) => {
-      setErrMsg(err?.message || 'Could not mark quotation as sent');
+      setErrMsg(err?.message || 'Could not send quotation');
     },
   });
 
@@ -642,7 +646,11 @@ export function QuotationsPage() {
 
                 {/* Icon-only actions with hover details */}
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <IconActionBtn label="Send via App (Track Sent)" onClick={() => sendViaAppMut.mutate(q.id)} className="bg-blue-50 text-blue-700 hover:bg-blue-100">
+                  <IconActionBtn
+                    label="Send via App to Connection"
+                    onClick={() => setSendTargetQuote({ id: q.id, number: q.quotation_number, customer_name: q.customer_name })}
+                    className="bg-blue-50 text-blue-700 hover:bg-blue-100"
+                  >
                     <Send className="h-4 w-4" />
                   </IconActionBtn>
                   <IconActionBtn
@@ -1225,6 +1233,18 @@ export function QuotationsPage() {
           </div>
         </div>
       )}
+      <SendToConnectionModal
+        open={Boolean(sendTargetQuote)}
+        title="Send Quotation via App"
+        subtitle={sendTargetQuote ? `${sendTargetQuote.number}${sendTargetQuote.customer_name ? ` • ${sendTargetQuote.customer_name}` : ''}` : ''}
+        sending={sendViaAppMut.isPending}
+        onClose={() => setSendTargetQuote(null)}
+        onSend={(recipientUserId, recipientName) => {
+          if (!sendTargetQuote) return;
+          sendViaAppMut.mutate({ id: sendTargetQuote.id, recipient_user_id: recipientUserId, recipient_name: recipientName });
+        }}
+      />
+
       <ConfirmDeleteModal
         open={Boolean(confirmDeleteQuote)}
         title="Delete Quotation"

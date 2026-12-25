@@ -6,7 +6,7 @@ import { requireAuth } from '../middleware/auth.js';
 import { calculateGstTotals } from '../utils/gst.js';
 import { streamCommercialPdf } from '../utils/pdfDocument.js';
 import { emitToUser } from '../services/realtime.js';
-import { logActivity } from '../services/activity.js';
+import { createNotification, logActivity } from '../services/activity.js';
 
 const router = Router();
 let ensuredTrackingCols = false;
@@ -480,6 +480,7 @@ router.get('/:id/pdf', requireAuth, async (req: Request, res: Response) => {
 router.post('/:id/send', requireAuth, async (req: Request, res: Response) => {
   await ensureInvoiceTrackingColumns();
   const userId = req.user!.id;
+  const recipientUserId = String(req.body?.recipient_user_id || '').trim() || null;
   const inv = await queryOne<Record<string, any>>(
     `SELECT * FROM invoices WHERE id = ? AND user_id = ?`,
     [String(req.params.id), userId]
@@ -496,9 +497,39 @@ router.post('/:id/send', requireAuth, async (req: Request, res: Response) => {
      WHERE id = ? AND user_id = ?`,
     [inv.id, userId]
   );
+
+  if (recipientUserId) {
+    const docLabel = (inv.document_type || 'invoice') === 'proforma' ? 'ProForma Invoice' : 'Invoice';
+    await createNotification({
+      userId: recipientUserId,
+      type: 'invoice',
+      title: `${docLabel} Received`,
+      message: `${req.user!.full_name} sent you ${docLabel} ${inv.invoice_number} (${inv.currency} ${Number(inv.grand_total || 0).toLocaleString()})`,
+      link: '/invoices',
+    });
+    emitToUser(recipientUserId, 'notifications:changed', { title: `${docLabel} Received` });
+
+    const conn = await queryOne<{ id: string }>(
+      `SELECT id FROM connections WHERE user_id = ? AND connected_user_id = ? LIMIT 1`,
+      [userId, recipientUserId]
+    );
+    if (conn) {
+      try {
+        const msgText = `Sent ${docLabel} ${inv.invoice_number} — Total: ${inv.currency} ${Number(inv.grand_total || 0).toLocaleString()}, Balance Due: ${inv.currency} ${Number(inv.balance_due || 0).toLocaleString()}`;
+        await execute(
+          `INSERT INTO connection_messages (id, connection_id, sender_id, recipient_id, message) VALUES (?, ?, ?, ?, ?)`,
+          [uuidv4(), conn.id, userId, recipientUserId, msgText]
+        );
+        emitToUser(recipientUserId, 'messages:new', { from: userId });
+      } catch {
+        // Non-blocking if message table schema differs
+      }
+    }
+  }
+
   const updated = await queryOne(`SELECT * FROM invoices WHERE id = ?`, [inv.id]);
   emitToUser(userId, 'invoices:changed', { action: 'sent', invoice: updated });
-  res.json({ invoice: updated, message: 'Marked as sent via app' });
+  res.json({ invoice: updated, message: 'Sent via app' });
 });
 
 router.patch('/:id/tracking', requireAuth, async (req: Request, res: Response) => {

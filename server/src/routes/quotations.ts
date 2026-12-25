@@ -574,8 +574,9 @@ async function notifyQuotationReceiver(params: {
 
 router.post('/:id/send', requireAuth, async (req: Request, res: Response) => {
   const userId = req.user!.id;
-  const q = await queryOne<{ id: string; quotation_number: string; email: string | null; phone: string | null; customer_name: string; share_token: string }>(
-    `SELECT id, quotation_number, email, phone, customer_name, share_token FROM quotations WHERE id = ? AND user_id = ?`,
+  const recipientUserId = String(req.body?.recipient_user_id || '').trim() || null;
+  const q = await queryOne<{ id: string; quotation_number: string; email: string | null; phone: string | null; customer_name: string; share_token: string; currency: string; grand_total: number }>(
+    `SELECT id, quotation_number, email, phone, customer_name, share_token, currency, grand_total FROM quotations WHERE id = ? AND user_id = ?`,
     [String(req.params.id), userId]
   );
   if (!q) {
@@ -584,21 +585,49 @@ router.post('/:id/send', requireAuth, async (req: Request, res: Response) => {
   }
 
   await execute(
-    `UPDATE quotations SET status = 'sent', sent_at = COALESCE(sent_at, datetime('now')), updated_at = datetime('now') WHERE id = ?`,
+    `UPDATE quotations SET status = CASE WHEN status = 'draft' THEN 'sent' ELSE status END, sent_at = COALESCE(sent_at, datetime('now')), updated_at = datetime('now') WHERE id = ?`,
     [q.id]
   );
 
-  await notifyQuotationReceiver({
-    senderId: userId,
-    senderName: req.user!.full_name,
-    quotationNumber: q.quotation_number,
-    shareToken: q.share_token,
-    email: q.email,
-    phone: q.phone,
-    customerName: q.customer_name,
-  });
-
   const shareUrl = `${env.CLIENT_URL}/q/${q.share_token}`;
+  if (recipientUserId) {
+    await createNotification({
+      userId: recipientUserId,
+      type: 'quotation',
+      title: 'Quotation Received',
+      message: `${req.user!.full_name} sent you quotation ${q.quotation_number} (${q.currency} ${Number(q.grand_total || 0).toLocaleString()})`,
+      link: `/q/${q.share_token}`,
+    });
+    emitToUser(recipientUserId, 'notifications:changed', { title: 'Quotation Received' });
+
+    const conn = await queryOne<{ id: string }>(
+      `SELECT id FROM connections WHERE user_id = ? AND connected_user_id = ? LIMIT 1`,
+      [userId, recipientUserId]
+    );
+    if (conn) {
+      try {
+        const msgText = `Sent Quotation ${q.quotation_number} (${q.currency} ${Number(q.grand_total || 0).toLocaleString()}): /q/${q.share_token}`;
+        await execute(
+          `INSERT INTO connection_messages (id, connection_id, sender_id, recipient_id, message) VALUES (?, ?, ?, ?, ?)`,
+          [uuidv4(), conn.id, userId, recipientUserId, msgText]
+        );
+        emitToUser(recipientUserId, 'messages:new', { from: userId });
+      } catch {
+        // Non-blocking if message table schema differs
+      }
+    }
+  } else {
+    await notifyQuotationReceiver({
+      senderId: userId,
+      senderName: req.user!.full_name,
+      quotationNumber: q.quotation_number,
+      shareToken: q.share_token,
+      email: q.email,
+      phone: q.phone,
+      customerName: q.customer_name,
+    });
+  }
+
   if (req.body.sendEmail && q.email) {
     await sendGenericEmail(
       q.email,
@@ -608,7 +637,7 @@ router.post('/:id/send', requireAuth, async (req: Request, res: Response) => {
   }
 
   emitToUser(userId, 'quotations:changed', { action: 'sent', id: q.id });
-  res.json({ message: 'Quotation marked as sent', shareUrl });
+  res.json({ message: 'Quotation sent via app', shareUrl });
 });
 
 router.get('/:id/pdf', requireAuth, async (req: Request, res: Response) => {

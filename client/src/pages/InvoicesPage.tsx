@@ -6,6 +6,7 @@ import { api, getToken } from '../lib/api';
 import { showOsNotification } from '../lib/pushNotifications';
 import { QuotationDocumentView } from '../components/QuotationDocumentView';
 import { ConfirmDeleteModal } from '../components/ConfirmDeleteModal';
+import { SendToConnectionModal } from '../components/SendToConnectionModal';
 
 export function InvoicesPage() {
   const queryClient = useQueryClient();
@@ -24,6 +25,7 @@ export function InvoicesPage() {
   const [statusSlice, setStatusSlice] = useState<'all' | 'pending_payment' | 'agreed' | 'disagreed' | 'sent' | 'not_sent'>('all');
   const [confirmDeleteInvoice, setConfirmDeleteInvoice] = useState<{ id: string; number: string } | null>(null);
   const [editingInvoice, setEditingInvoice] = useState<any | null>(null);
+  const [sendTargetInvoice, setSendTargetInvoice] = useState<{ id: string; number: string; label: string; customer_name?: string } | null>(null);
   const [editItems, setEditItems] = useState<Array<{ item_name: string; description: string; quantity: string; unit_price: string; tax_rate: string }>>([]);
   const [editSaving, setEditSaving] = useState(false);
   const [payForm, setPayForm] = useState({
@@ -117,11 +119,17 @@ export function InvoicesPage() {
   });
 
   const sendInvoiceMut = useMutation({
-    mutationFn: (id: string) => api(`/invoices/${id}/send`, { method: 'POST' }),
-    onSuccess: () => {
+    mutationFn: ({ id, recipient_user_id }: { id: string; recipient_user_id: string; recipient_name?: string; label?: string }) =>
+      api(`/invoices/${id}/send`, { method: 'POST', body: JSON.stringify({ recipient_user_id }) }),
+    onSuccess: (_res, vars) => {
+      setSendTargetInvoice(null);
       queryClient.invalidateQueries({ queryKey: ['invoices'] });
-      setToastMsg('Marked as sent via app!');
-      window.setTimeout(() => setToastMsg(''), 3000);
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+      setToastMsg(`${vars.label || 'Document'} sent to ${vars.recipient_name || 'connected member'}!`);
+      window.setTimeout(() => setToastMsg(''), 3500);
+    },
+    onError: (err: any) => {
+      setErrMsg(err?.message || 'Could not send document');
     },
   });
 
@@ -399,9 +407,16 @@ export function InvoicesPage() {
                 </select>
                 <button
                   type="button"
-                  onClick={() => sendInvoiceMut.mutate(inv.id)}
-                  title="Send via App"
-                  aria-label="Send via App"
+                  onClick={() =>
+                    setSendTargetInvoice({
+                      id: inv.id,
+                      number: inv.invoice_number,
+                      label: (inv.document_type || 'invoice') === 'proforma' ? 'ProForma Invoice' : 'Invoice',
+                      customer_name: inv.customer_name,
+                    })
+                  }
+                  title="Send via App to Connection"
+                  aria-label="Send via App to Connection"
                   className="h-9 w-9 rounded-xl bg-blue-50 text-blue-700 hover:bg-blue-100 inline-flex items-center justify-center cursor-pointer transition-colors"
                 >
                   <Send className="h-4 w-4" />
@@ -761,6 +776,23 @@ export function InvoicesPage() {
           </div>
         </div>
       )}
+
+      <SendToConnectionModal
+        open={Boolean(sendTargetInvoice)}
+        title={`Send ${sendTargetInvoice?.label || 'Document'} via App`}
+        subtitle={sendTargetInvoice ? `${sendTargetInvoice.number}${sendTargetInvoice.customer_name ? ` • ${sendTargetInvoice.customer_name}` : ''}` : ''}
+        sending={sendInvoiceMut.isPending}
+        onClose={() => setSendTargetInvoice(null)}
+        onSend={(recipientUserId, recipientName) => {
+          if (!sendTargetInvoice) return;
+          sendInvoiceMut.mutate({
+            id: sendTargetInvoice.id,
+            recipient_user_id: recipientUserId,
+            recipient_name: recipientName,
+            label: sendTargetInvoice.label,
+          });
+        }}
+      />
 
       <ConfirmDeleteModal
         open={Boolean(confirmDeleteInvoice)}
