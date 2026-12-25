@@ -23,6 +23,7 @@ import { useAuthStore } from '../store/authStore';
 import { formatFromDetails, loadSavedFromDetails, saveFromDetails } from '../lib/quotationDefaults';
 import { QuotationDocumentView } from '../components/QuotationDocumentView';
 import { ConfirmDeleteModal } from '../components/ConfirmDeleteModal';
+import { formatDateDMY } from '../lib/dateFormat';
 
 interface ItemDraft {
   item_name: string;
@@ -264,6 +265,24 @@ export function QuotationsPage() {
 
   const [proformaTarget, setProformaTarget] = useState<{ id: string; number: string } | null>(null);
   const [hsnCode, setHsnCode] = useState('');
+  const [statusSlice, setStatusSlice] = useState<'all' | 'not_sent' | 'sent' | 'agreed' | 'disagreed'>('all');
+
+  const sendViaAppMut = useMutation({
+    mutationFn: (id: string) => api<{ shareUrl: string; message: string }>(`/quotations/${id}/send`, { method: 'POST', body: JSON.stringify({}) }),
+    onSuccess: (res) => {
+      queryClient.invalidateQueries({ queryKey: ['quotations'] });
+      queryClient.invalidateQueries({ queryKey: ['quotation-stats'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+      if (res?.shareUrl && navigator.clipboard) {
+        navigator.clipboard.writeText(res.shareUrl).catch(() => {});
+      }
+      setToastMsg('Quotation sent via app! Share link copied.');
+      window.setTimeout(() => setToastMsg(''), 3500);
+    },
+    onError: (err: any) => {
+      setErrMsg(err?.message || 'Could not mark quotation as sent');
+    },
+  });
 
   const convertToProformaMut = useMutation({
     mutationFn: ({ id, hsn_code }: { id: string; hsn_code?: string }) =>
@@ -434,27 +453,55 @@ export function QuotationsPage() {
       )}
 
       {/* Quotation Dashboard Stats */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-5 gap-3">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
         <div className="card p-4">
-          <p className="text-xs text-slate-500">Total Quotations</p>
+          <p className="text-xs text-slate-500">Total</p>
           <p className="text-xl font-extrabold text-slate-900">{stats.total ?? 0}</p>
         </div>
         <div className="card p-4">
-          <p className="text-xs text-slate-500">Accepted</p>
-          <p className="text-xl font-extrabold text-emerald-700">{stats.accepted ?? 0}</p>
+          <p className="text-xs text-slate-500">Sent in App</p>
+          <p className="text-xl font-extrabold text-blue-700">{stats.sentViaApp ?? stats.sent ?? 0}</p>
         </div>
         <div className="card p-4">
-          <p className="text-xs text-slate-500">Conversion Rate</p>
-          <p className="text-xl font-extrabold text-blue-700">{stats.conversionRate ?? 0}%</p>
+          <p className="text-xs text-slate-500">Not Sent</p>
+          <p className="text-xl font-extrabold text-slate-700">{stats.notSent ?? stats.draft ?? 0}</p>
         </div>
         <div className="card p-4">
-          <p className="text-xs text-slate-500">Quoted Value</p>
-          <p className="text-xl font-extrabold text-slate-900">₹{Number(stats.totalQuotedValue || 0).toLocaleString()}</p>
+          <p className="text-xs text-slate-500">Agreed</p>
+          <p className="text-xl font-extrabold text-emerald-700">{stats.agreed ?? stats.accepted ?? 0}</p>
         </div>
-        <div className="card p-4 col-span-2 sm:col-span-1">
-          <p className="text-xs text-slate-500">Accepted Value</p>
-          <p className="text-xl font-extrabold text-emerald-700">₹{Number(stats.totalAcceptedValue || 0).toLocaleString()}</p>
+        <div className="card p-4">
+          <p className="text-xs text-slate-500">Disagreed</p>
+          <p className="text-xl font-extrabold text-red-600">{stats.disagreed ?? stats.rejected ?? 0}</p>
         </div>
+        <div className="card p-4">
+          <p className="text-xs text-slate-500">Sent Value</p>
+          <p className="text-xl font-extrabold text-blue-800">₹{Number(stats.sentViaAppValue || 0).toLocaleString()}</p>
+        </div>
+      </div>
+
+      {/* Slice Chips */}
+      <div className="flex flex-wrap items-center gap-2">
+        {[
+          { key: 'all', label: `All (${quotations.length})` },
+          { key: 'not_sent', label: `Not Sent (${quotations.filter((q) => q.status === 'draft').length})` },
+          { key: 'sent', label: `Sent (${quotations.filter((q) => ['sent', 'viewed'].includes(q.status)).length})` },
+          { key: 'agreed', label: `Agreed (${quotations.filter((q) => q.status === 'accepted').length})` },
+          { key: 'disagreed', label: `Disagreed (${quotations.filter((q) => q.status === 'rejected').length})` },
+        ].map((chip) => (
+          <button
+            key={chip.key}
+            type="button"
+            onClick={() => setStatusSlice(chip.key as any)}
+            className={`px-3.5 py-1.5 rounded-xl text-xs font-bold cursor-pointer transition-colors ${
+              statusSlice === chip.key
+                ? 'bg-blue-700 text-white shadow-sm'
+                : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
+            }`}
+          >
+            {chip.label}
+          </button>
+        ))}
       </div>
 
       {/* Quotation List (all generated quotations visible) */}
@@ -464,18 +511,46 @@ export function QuotationsPage() {
         ) : quotations.length === 0 ? (
           <div className="card p-10 text-center text-sm text-slate-500">No quotations yet. Create your first quotation!</div>
         ) : (
-          quotations.map((q) => {
+          quotations
+            .filter((q) => {
+              if (statusSlice === 'not_sent') return q.status === 'draft';
+              if (statusSlice === 'sent') return ['sent', 'viewed'].includes(q.status);
+              if (statusSlice === 'agreed') return q.status === 'accepted';
+              if (statusSlice === 'disagreed') return q.status === 'rejected';
+              return true;
+            })
+            .map((q) => {
             const shareUrl = `${window.location.origin}/q/${q.share_token}`;
             const waText = encodeURIComponent(
               `Hi${q.customer_name ? ` ${q.customer_name}` : ''}, here is your quotation ${q.quotation_number} (${q.currency} ${q.grand_total}): ${shareUrl}`
             );
+            const trackingLabel =
+              q.status === 'accepted'
+                ? 'Agreed'
+                : q.status === 'rejected'
+                ? 'Disagreed'
+                : q.status === 'draft'
+                ? 'Not Sent'
+                : q.status === 'viewed'
+                ? 'Viewed'
+                : q.status === 'sent'
+                ? 'Sent'
+                : q.status;
+            const trackingClass =
+              q.status === 'accepted'
+                ? 'bg-emerald-100 text-emerald-800'
+                : q.status === 'rejected'
+                ? 'bg-red-100 text-red-800'
+                : q.status === 'draft'
+                ? 'bg-slate-100 text-slate-700'
+                : 'bg-blue-100 text-blue-800';
             return (
               <div key={q.id} className="card p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                 <div className="space-y-1 min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
                     <FileText className="h-4 w-4 text-blue-700 shrink-0" />
                     <span className="font-bold text-base text-slate-900">{q.quotation_number}</span>
-                    <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase bg-blue-100 text-blue-800">{q.status}</span>
+                    <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase ${trackingClass}`}>{trackingLabel}</span>
                     {Number(q.proforma_count || 0) > 0 && (
                       <button
                         type="button"
@@ -501,14 +576,17 @@ export function QuotationsPage() {
                     </p>
                   )}
                   <p className="text-xs text-slate-500">
-                    {q.quotation_date ? `Issued: ${q.quotation_date} • ` : ''}
-                    {q.valid_until ? `Valid: ${q.valid_until} • ` : ''}
+                    {q.quotation_date ? `Issued: ${formatDateDMY(q.quotation_date)} • ` : ''}
+                    {q.valid_until ? `Valid: ${formatDateDMY(q.valid_until)} • ` : ''}
                     Total: <strong className="text-slate-900">{q.currency} {Number(q.grand_total).toLocaleString()}</strong>
                   </p>
                 </div>
 
                 {/* Icon-only actions with hover details */}
                 <div className="flex flex-wrap items-center gap-1.5">
+                  <IconActionBtn label="Send via App (Track Sent)" onClick={() => sendViaAppMut.mutate(q.id)} className="bg-blue-50 text-blue-700 hover:bg-blue-100">
+                    <Send className="h-4 w-4" />
+                  </IconActionBtn>
                   <IconActionBtn label="Preview Quotation" onClick={() => setPreviewQuoteId(q.id)}>
                     <Eye className="h-4 w-4" />
                   </IconActionBtn>

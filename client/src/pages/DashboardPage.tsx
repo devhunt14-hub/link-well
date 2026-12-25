@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { api } from '../lib/api';
 import { useAuthStore } from '../store/authStore';
+import { formatDateDMY, formatTime12h } from '../lib/dateFormat';
 
 export function DashboardPage() {
   const user = useAuthStore((s) => s.user);
@@ -33,13 +34,14 @@ export function DashboardPage() {
 
   const statCards = [
     { label: 'Total Contacts', value: stats.totalContacts ?? 0, icon: Users, to: '/contacts' },
+    { label: 'Unlead Contacts', value: stats.unleadContacts ?? 0, icon: UserPlus, to: '/contacts' },
     { label: 'Total Leads', value: stats.totalLeads ?? 0, icon: TrendingUp, to: '/leads' },
     { label: 'Customers', value: stats.totalCustomers ?? 0, icon: Briefcase, to: '/crm' },
     { label: 'Meetings', value: stats.upcomingMeetings ?? 0, icon: BellRing, to: '/meetings' },
     { label: "Today's Follow-ups", value: stats.todayFollowups ?? 0, icon: Clock, to: '/followups' },
-    { label: 'Overdue', value: stats.overdueFollowups ?? 0, icon: AlertCircle, to: '/followups?tab=overdue', warn: (stats.overdueFollowups ?? 0) > 0 },
+    { label: 'Overdue', value: stats.overdueFollowups ?? 0, icon: AlertCircle, to: '/meetings?tab=overdue', warn: (stats.overdueFollowups ?? 0) > 0 },
     { label: 'Quotations', value: stats.totalQuotations ?? 0, icon: FileText, to: '/quotations' },
-    { label: 'Accepted Quotes', value: stats.acceptedQuotations ?? 0, icon: CheckCircle2, to: '/quotations' },
+    { label: 'Sent in App', value: stats.sentQuotations ?? 0, icon: CheckCircle2, to: '/quotations' },
     { label: 'Invoices', value: stats.totalInvoices ?? 0, icon: Receipt, to: '/invoices' },
     { label: 'Events', value: stats.totalEvents ?? 0, icon: CalendarDays, to: '/events' },
   ];
@@ -163,13 +165,28 @@ export function DashboardPage() {
           </div>
         )} />
 
+        <SectionCard title="Unlead Contacts" to="/contacts" items={sections.unleadContacts} empty="All contacts have requirements" renderItem={(c: any) => (
+          <div key={c.id} className="flex items-center justify-between py-2.5 gap-3">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="h-8 w-8 rounded-full bg-slate-100 text-slate-700 text-xs font-bold flex items-center justify-center shrink-0">
+                {c.full_name?.charAt(0)?.toUpperCase()}
+              </div>
+              <div className="min-w-0">
+                <p className="font-semibold text-[13.5px] text-slate-900 truncate">{c.full_name}</p>
+                <p className="text-xs text-slate-500 truncate">{c.business_name || c.phone || 'No requirement yet'}</p>
+              </div>
+            </div>
+            <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 shrink-0">Not a Lead</span>
+          </div>
+        )} />
+
         <SectionCard title="Upcoming Meetings" to="/meetings" items={sections.upcomingMeetings} empty="No upcoming meetings" renderItem={(m: any) => (
           <div key={m.id} className="flex items-center justify-between py-2.5 gap-3">
             <div className="min-w-0">
               <p className="font-semibold text-[13.5px] text-slate-900 truncate">{m.contact_name}</p>
               <p className="text-xs text-slate-500 truncate">{m.purpose}</p>
             </div>
-            <span className="text-xs font-semibold text-blue-700 tabular-nums shrink-0">{m.meeting_date} | {m.meeting_time}</span>
+            <span className="text-xs font-semibold text-blue-700 tabular-nums shrink-0">{formatDateDMY(m.meeting_date)} | {formatTime12h(m.meeting_time)}</span>
           </div>
         )} />
 
@@ -179,7 +196,7 @@ export function DashboardPage() {
               <p className="font-semibold text-[13.5px] text-slate-900 truncate">{f.contact_name}</p>
               <p className="text-xs text-slate-500 truncate">{f.purpose}</p>
             </div>
-            <span className="text-xs font-medium text-amber-700 tabular-nums shrink-0">{f.followup_date} | {f.followup_time}</span>
+            <span className="text-xs font-medium text-amber-700 tabular-nums shrink-0">{formatDateDMY(f.followup_date)} | {formatTime12h(f.followup_time)}</span>
           </div>
         )} />
 

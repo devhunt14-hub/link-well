@@ -1,7 +1,7 @@
 import { FormEvent, useEffect, useState } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CheckCircle2, CreditCard, Download, Eye, FileCheck2, Receipt, Trash2, X } from 'lucide-react';
+import { CheckCircle2, CreditCard, Download, Eye, FileCheck2, Receipt, Send, Trash2, X } from 'lucide-react';
 import { api, getToken } from '../lib/api';
 import { showOsNotification } from '../lib/pushNotifications';
 import { QuotationDocumentView } from '../components/QuotationDocumentView';
@@ -21,6 +21,7 @@ export function InvoicesPage() {
   const [previewInvoiceId, setPreviewInvoiceId] = useState<string | null>(null);
   const [payInvoice, setPayInvoice] = useState<any>(null);
   const [showAllInvoices, setShowAllInvoices] = useState(true);
+  const [statusSlice, setStatusSlice] = useState<'all' | 'pending_payment' | 'agreed' | 'disagreed' | 'sent' | 'not_sent'>('all');
   const [confirmDeleteInvoice, setConfirmDeleteInvoice] = useState<{ id: string; number: string } | null>(null);
   const [payForm, setPayForm] = useState({
     payment_date: new Date().toISOString().slice(0, 10),
@@ -112,6 +113,23 @@ export function InvoicesPage() {
     },
   });
 
+  const sendInvoiceMut = useMutation({
+    mutationFn: (id: string) => api(`/invoices/${id}/send`, { method: 'POST' }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['invoices'] });
+      setToastMsg('Marked as sent via app!');
+      window.setTimeout(() => setToastMsg(''), 3000);
+    },
+  });
+
+  const trackingMut = useMutation({
+    mutationFn: ({ id, response_status }: { id: string; response_status: 'not_sent' | 'sent' | 'agreed' | 'disagreed' }) =>
+      api(`/invoices/${id}/tracking`, { method: 'PATCH', body: JSON.stringify({ response_status }) }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['invoices'] });
+    },
+  });
+
   const deleteMut = useMutation({
     mutationFn: (id: string) => api(`/invoices/${id}`, { method: 'DELETE' }),
     onSuccess: () => {
@@ -132,10 +150,19 @@ export function InvoicesPage() {
     : allInvoices;
   const proformaCount = quotationScoped.filter((inv) => (inv.document_type || 'invoice') === 'proforma').length;
   const invoiceCount = quotationScoped.filter((inv) => (inv.document_type || 'invoice') === 'invoice').length;
-  const invoices =
+  const typeScoped =
     activeTab === 'all'
       ? quotationScoped
       : quotationScoped.filter((inv) => (inv.document_type || 'invoice') === activeTab);
+  const invoices = typeScoped.filter((inv) => {
+    const rStatus = inv.response_status || 'not_sent';
+    if (statusSlice === 'pending_payment') return Number(inv.balance_due || 0) > 0 && inv.status !== 'paid';
+    if (statusSlice === 'agreed') return rStatus === 'agreed';
+    if (statusSlice === 'disagreed') return rStatus === 'disagreed';
+    if (statusSlice === 'sent') return rStatus === 'sent';
+    if (statusSlice === 'not_sent') return rStatus === 'not_sent';
+    return true;
+  });
   const filteredQuoteNumber = quotationIdFilter
     ? quotationScoped.find((inv) => inv.quotation_number)?.quotation_number || ''
     : '';
@@ -192,6 +219,31 @@ export function InvoicesPage() {
             <X className="h-3.5 w-3.5" />
           </button>
         )}
+      </div>
+
+      {/* Status / Payment Slice Chips */}
+      <div className="flex flex-wrap items-center gap-2">
+        {[
+          { key: 'all', label: `All (${typeScoped.length})` },
+          { key: 'pending_payment', label: `Pending Payments (${typeScoped.filter((i) => Number(i.balance_due || 0) > 0 && i.status !== 'paid').length})` },
+          { key: 'not_sent', label: `Not Sent (${typeScoped.filter((i) => (i.response_status || 'not_sent') === 'not_sent').length})` },
+          { key: 'sent', label: `Sent (${typeScoped.filter((i) => i.response_status === 'sent').length})` },
+          { key: 'agreed', label: `Agreed (${typeScoped.filter((i) => i.response_status === 'agreed').length})` },
+          { key: 'disagreed', label: `Disagreed (${typeScoped.filter((i) => i.response_status === 'disagreed').length})` },
+        ].map((chip) => (
+          <button
+            key={chip.key}
+            type="button"
+            onClick={() => setStatusSlice(chip.key as any)}
+            className={`px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer transition-colors ${
+              statusSlice === chip.key
+                ? 'bg-slate-900 text-white'
+                : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+            }`}
+          >
+            {chip.label}
+          </button>
+        ))}
       </div>
 
       {toastMsg && (
@@ -260,6 +312,26 @@ export function InvoicesPage() {
               </div>
 
               <div className="flex flex-wrap items-center gap-1.5">
+                <select
+                  value={inv.response_status || 'not_sent'}
+                  onChange={(e) => trackingMut.mutate({ id: inv.id, response_status: e.target.value as any })}
+                  aria-label="Tracking Status"
+                  className="h-9 rounded-xl border border-slate-200 bg-slate-50 px-2.5 text-xs font-semibold text-slate-700 cursor-pointer"
+                >
+                  <option value="not_sent">Not Sent</option>
+                  <option value="sent">Sent</option>
+                  <option value="agreed">Agreed</option>
+                  <option value="disagreed">Disagreed</option>
+                </select>
+                <button
+                  type="button"
+                  onClick={() => sendInvoiceMut.mutate(inv.id)}
+                  title="Send via App"
+                  aria-label="Send via App"
+                  className="h-9 w-9 rounded-xl bg-blue-50 text-blue-700 hover:bg-blue-100 inline-flex items-center justify-center cursor-pointer transition-colors"
+                >
+                  <Send className="h-4 w-4" />
+                </button>
                 <button
                   type="button"
                   onClick={() => setPreviewInvoiceId(inv.id)}

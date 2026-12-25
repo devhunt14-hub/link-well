@@ -9,6 +9,22 @@ import { emitToUser } from '../services/realtime.js';
 import { logActivity } from '../services/activity.js';
 
 const router = Router();
+let ensuredTrackingCols = false;
+
+async function ensureInvoiceTrackingColumns() {
+  if (ensuredTrackingCols) return;
+  for (const sql of [
+    `ALTER TABLE invoices ADD COLUMN sent_at TEXT`,
+    `ALTER TABLE invoices ADD COLUMN response_status TEXT DEFAULT 'not_sent'`,
+  ]) {
+    try {
+      await execute(sql);
+    } catch {
+      // Column already exists
+    }
+  }
+  ensuredTrackingCols = true;
+}
 
 const itemSchema = z.object({
   product_id: z.string().optional().nullable(),
@@ -72,6 +88,7 @@ async function nextInvoiceNumber(userId: string, documentType: 'proforma' | 'inv
 }
 
 router.get('/', requireAuth, async (req: Request, res: Response) => {
+  await ensureInvoiceTrackingColumns();
   const typeFilter = String(req.query.type || '').toLowerCase();
   const quotationId = String(req.query.quotationId || '').trim();
   const conditions = [`i.user_id = ?`];
@@ -458,6 +475,60 @@ router.get('/:id/pdf', requireAuth, async (req: Request, res: Response) => {
     termsAndConditions: linkedQuote?.terms_and_conditions || inv.payment_terms,
     items,
   });
+});
+
+router.post('/:id/send', requireAuth, async (req: Request, res: Response) => {
+  await ensureInvoiceTrackingColumns();
+  const userId = req.user!.id;
+  const inv = await queryOne<Record<string, any>>(
+    `SELECT * FROM invoices WHERE id = ? AND user_id = ?`,
+    [String(req.params.id), userId]
+  );
+  if (!inv) {
+    res.status(404).json({ error: 'Invoice not found' });
+    return;
+  }
+  await execute(
+    `UPDATE invoices
+     SET sent_at = COALESCE(sent_at, datetime('now')),
+         response_status = CASE WHEN COALESCE(response_status, 'not_sent') = 'not_sent' THEN 'sent' ELSE response_status END,
+         updated_at = datetime('now')
+     WHERE id = ? AND user_id = ?`,
+    [inv.id, userId]
+  );
+  const updated = await queryOne(`SELECT * FROM invoices WHERE id = ?`, [inv.id]);
+  emitToUser(userId, 'invoices:changed', { action: 'sent', invoice: updated });
+  res.json({ invoice: updated, message: 'Marked as sent via app' });
+});
+
+router.patch('/:id/tracking', requireAuth, async (req: Request, res: Response) => {
+  await ensureInvoiceTrackingColumns();
+  const schema = z.object({
+    response_status: z.enum(['not_sent', 'sent', 'agreed', 'disagreed']),
+  });
+  const parsed = schema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: 'Invalid tracking status' });
+    return;
+  }
+  const userId = req.user!.id;
+  const inv = await queryOne<{ id: string }>(`SELECT id FROM invoices WHERE id = ? AND user_id = ?`, [String(req.params.id), userId]);
+  if (!inv) {
+    res.status(404).json({ error: 'Invoice not found' });
+    return;
+  }
+  const nextStatus = parsed.data.response_status;
+  await execute(
+    `UPDATE invoices
+     SET response_status = ?,
+         sent_at = CASE WHEN ? IN ('sent', 'agreed', 'disagreed') THEN COALESCE(sent_at, datetime('now')) ELSE sent_at END,
+         updated_at = datetime('now')
+     WHERE id = ? AND user_id = ?`,
+    [nextStatus, nextStatus, inv.id, userId]
+  );
+  const updated = await queryOne(`SELECT * FROM invoices WHERE id = ?`, [inv.id]);
+  emitToUser(userId, 'invoices:changed', { action: 'tracking', invoice: updated });
+  res.json({ invoice: updated });
 });
 
 router.delete('/:id', requireAuth, async (req: Request, res: Response) => {

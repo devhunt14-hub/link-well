@@ -249,6 +249,8 @@ export function PublicQrProfilePage() {
 
 export function PublicQuotationPage() {
   const { shareToken } = useParams();
+  const user = useAuthStore((s) => s.user);
+  const token = useAuthStore((s) => s.token);
   const [data, setData] = useState<any>(null);
   const [error, setError] = useState('');
   const [name, setName] = useState('');
@@ -257,14 +259,14 @@ export function PublicQuotationPage() {
   const [done, setDone] = useState('');
 
   useEffect(() => {
-    if (!shareToken) return;
+    if (!shareToken || !user || !token) return;
     api(`/quotations/public/${shareToken}`)
       .then((res) => {
         setData(res);
-        setName(res.quotation?.customer_name || '');
+        setName(res.quotation?.customer_name || user.full_name || '');
       })
       .catch((err) => setError(err.message || 'Quotation not found'));
-  }, [shareToken]);
+  }, [shareToken, user, token]);
 
   const respond = async (decision: 'accepted' | 'rejected') => {
     try {
@@ -277,6 +279,39 @@ export function PublicQuotationPage() {
       setError(err.message);
     }
   };
+
+  if (!user || !token) {
+    const returnPath = `/q/${shareToken || ''}`;
+    return (
+      <div className="min-h-dvh bg-slate-50 flex items-center justify-center p-4">
+        <div className="card w-full max-w-md p-7 text-center space-y-4">
+          <div className="h-14 w-14 rounded-2xl bg-blue-100 text-blue-700 flex items-center justify-center mx-auto font-extrabold text-xl">
+            LN
+          </div>
+          <h1 className="text-xl font-bold text-slate-900">Sign in to View Quotation</h1>
+          <p className="text-sm text-slate-600 leading-relaxed">
+            For security and response tracking, please register or sign in to Lead Note to view, agree, or disagree with this quotation.
+          </p>
+          <div className="flex flex-col sm:flex-row gap-2.5 pt-2">
+            <Link
+              to={`/register?next=${encodeURIComponent(returnPath)}`}
+              onClick={() => sessionStorage.setItem('lw_redirect_after_auth', returnPath)}
+              className="btn-primary flex-1 py-2.5 text-sm font-semibold"
+            >
+              Register Free
+            </Link>
+            <Link
+              to={`/login?next=${encodeURIComponent(returnPath)}`}
+              onClick={() => sessionStorage.setItem('lw_redirect_after_auth', returnPath)}
+              className="flex-1 py-2.5 rounded-xl border border-slate-300 text-slate-700 font-semibold text-sm hover:bg-slate-50"
+            >
+              Sign In
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   if (error) return <div className="min-h-dvh flex items-center justify-center p-4 text-red-600">{error}</div>;
   if (!data) return <div className="min-h-dvh flex items-center justify-center p-4 text-slate-500">Loading quotation...</div>;

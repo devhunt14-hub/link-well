@@ -21,8 +21,11 @@ router.get('/', requireAuth, async (req: Request, res: Response) => {
     allUserMeetings,
     quotationsCnt,
     acceptedQuotationsCnt,
+    sentInAppQuotations,
     invoicesCnt,
     recentContacts,
+    unleadContactsList,
+    unleadContactsCnt,
     upcomingMeetings,
     todayFollowups,
     recentLeads,
@@ -44,8 +47,29 @@ router.get('/', requireAuth, async (req: Request, res: Response) => {
     ),
     queryOne<{ cnt: number }>(`SELECT COUNT(*) as cnt FROM quotations WHERE user_id = ?`, [userId]),
     queryOne<{ cnt: number }>(`SELECT COUNT(*) as cnt FROM quotations WHERE user_id = ? AND status = 'accepted'`, [userId]),
+    queryOne<{ cnt: number; total_val: number }>(
+      `SELECT COUNT(*) as cnt, COALESCE(SUM(grand_total), 0) as total_val FROM quotations WHERE user_id = ? AND status IN ('sent', 'viewed', 'accepted', 'rejected')`,
+      [userId]
+    ),
     queryOne<{ cnt: number }>(`SELECT COUNT(*) as cnt FROM invoices WHERE user_id = ?`, [userId]),
     queryAll(`SELECT * FROM contacts WHERE user_id = ? ORDER BY created_at DESC LIMIT 5`, [userId]),
+    queryAll(
+      `SELECT c.* FROM contacts c
+       WHERE c.user_id = ?
+         AND (c.business_requirements IS NULL OR TRIM(c.business_requirements) = '')
+         AND (c.services_required IS NULL OR TRIM(c.services_required) = '')
+         AND NOT EXISTS (SELECT 1 FROM leads l WHERE l.contact_id = c.id AND l.user_id = c.user_id)
+       ORDER BY c.created_at DESC LIMIT 5`,
+      [userId]
+    ),
+    queryOne<{ cnt: number }>(
+      `SELECT COUNT(*) as cnt FROM contacts c
+       WHERE c.user_id = ?
+         AND (c.business_requirements IS NULL OR TRIM(c.business_requirements) = '')
+         AND (c.services_required IS NULL OR TRIM(c.services_required) = '')
+         AND NOT EXISTS (SELECT 1 FROM leads l WHERE l.contact_id = c.id AND l.user_id = c.user_id)`,
+      [userId]
+    ),
     queryAll(`SELECT * FROM meetings WHERE user_id = ? AND status IN ('upcoming', 'confirmed') AND meeting_date >= ? ORDER BY meeting_date ASC, meeting_time ASC LIMIT 5`, [userId, today]),
     queryAll(`SELECT * FROM followups WHERE user_id = ? AND status = 'pending' AND followup_date <= ? ORDER BY followup_date ASC LIMIT 5`, [userId, today]),
     queryAll(`SELECT * FROM leads WHERE user_id = ? ORDER BY created_at DESC LIMIT 5`, [userId]),
@@ -75,6 +99,7 @@ router.get('/', requireAuth, async (req: Request, res: Response) => {
   res.json({
     stats: {
       totalContacts: Number(contactsCnt?.cnt ?? 0),
+      unleadContacts: Number(unleadContactsCnt?.cnt ?? 0),
       totalEvents: Number(eventsCnt?.cnt ?? 0),
       totalLeads: Number(leadsCnt?.cnt ?? 0),
       convertedLeads: Number(convertedLeadsCnt?.cnt ?? 0),
@@ -85,10 +110,13 @@ router.get('/', requireAuth, async (req: Request, res: Response) => {
       overdueMeetings: overdueMeetingsCount,
       totalQuotations: Number(quotationsCnt?.cnt ?? 0),
       acceptedQuotations: Number(acceptedQuotationsCnt?.cnt ?? 0),
+      sentQuotations: Number(sentInAppQuotations?.cnt ?? 0),
+      sentQuotationsValue: Number(sentInAppQuotations?.total_val ?? 0),
       totalInvoices: Number(invoicesCnt?.cnt ?? 0),
     },
     sections: {
       recentContacts,
+      unleadContacts: unleadContactsList,
       upcomingMeetings,
       todayFollowups,
       recentLeads,

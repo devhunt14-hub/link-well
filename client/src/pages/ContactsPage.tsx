@@ -21,7 +21,9 @@ import { api, ApiError } from '../lib/api';
 import { useAuthStore } from '../store/authStore';
 import { buildContactWhatsAppUrl } from '../lib/share';
 import { ConfirmDeleteModal } from '../components/ConfirmDeleteModal';
-import { COUNTRY_CODES, getCurrentTimeStr, getTodayDateStr } from '../lib/countryCodes';
+import { COUNTRY_CODES, getTodayDateStr } from '../lib/countryCodes';
+import { TimePicker12h } from '../components/TimePicker12h';
+import { formatDateDMY, formatTime12h } from '../lib/dateFormat';
 import { CameraOcrModal } from '../components/CameraOcrModal';
 
 function parseBusinessCardText(text: string) {
@@ -56,11 +58,6 @@ export function ContactsPage() {
   const [ocrPreviewUrl, setOcrPreviewUrl] = useState<string | null>(null);
   const [actionMsg, setActionMsg] = useState('');
   const [error, setError] = useState('');
-  const [autoAlarmPrompt, setAutoAlarmPrompt] = useState<any | null>(null);
-  const [alarmDate, setAlarmDate] = useState(getTodayDateStr());
-  const [alarmTime, setAlarmTime] = useState('');
-  const [alarmErr, setAlarmErr] = useState('');
-  const [alarmSaving, setAlarmSaving] = useState(false);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
@@ -78,6 +75,9 @@ export function ContactsPage() {
     event_id: '',
     meeting_location: '',
     meeting_date: '',
+    meeting_time: '',
+    alarm_date: '',
+    alarm_time: '',
     meeting_notes: '',
     followup_date: '',
     followup_time: '',
@@ -107,14 +107,15 @@ export function ContactsPage() {
       setForm({
         full_name: '', phone: '', email: '', designation: '', business_name: '', business_category: '',
         business_website: '', services_required: '', business_requirements: '', where_we_met: '',
-        event_id: '', meeting_location: '', meeting_date: '', meeting_notes: '', followup_date: '',
-        followup_time: '', category: 'General', source: 'manual',
+        event_id: '', meeting_location: '', meeting_date: '', meeting_time: '', alarm_date: '', alarm_time: '',
+        meeting_notes: '', followup_date: '', followup_time: '', category: 'General', source: 'manual',
       });
-      // Prompt user to set an alarm automatically for the new contact
-      setAlarmDate(payload.followup_date || getTodayDateStr());
-      setAlarmTime(payload.followup_time || '');
-      setAlarmErr('');
-      setAutoAlarmPrompt({ ...created, meeting_id: res?.meetingId || null });
+      setActionMsg(
+        payload.alarm_date && payload.alarm_time
+          ? `Contact saved with alarm for ${formatDateDMY(payload.alarm_date)} at ${formatTime12h(payload.alarm_time)}!`
+          : 'Contact saved!'
+      );
+      window.setTimeout(() => setActionMsg(''), 3500);
     },
     onError: (err: any) => {
       if (err instanceof ApiError && err.code === 'DUPLICATE_CONTACT') {
@@ -180,8 +181,8 @@ export function ContactsPage() {
     setForm({
       full_name: '', phone: '', email: '', designation: '', business_name: '', business_category: '',
       business_website: '', services_required: '', business_requirements: '', where_we_met: '',
-      event_id: '', meeting_location: '', meeting_date: '', meeting_notes: '', followup_date: '',
-      followup_time: '', category: 'General', source: 'manual',
+      event_id: '', meeting_location: '', meeting_date: '', meeting_time: '', alarm_date: '', alarm_time: '',
+      meeting_notes: '', followup_date: '', followup_time: '', category: 'General', source: 'manual',
     });
     setShowModal(true);
   };
@@ -205,6 +206,9 @@ export function ContactsPage() {
       event_id: c.event_id || '',
       meeting_location: c.meeting_location || '',
       meeting_date: c.meeting_date || '',
+      meeting_time: c.meeting_time || '',
+      alarm_date: '',
+      alarm_time: '',
       meeting_notes: c.meeting_notes || '',
       followup_date: c.followup_date || '',
       followup_time: c.followup_time || '',
@@ -215,6 +219,12 @@ export function ContactsPage() {
   };
 
   const convertToLead = async (c: any) => {
+    const hasRequirement = Boolean(String(c.business_requirements || '').trim() || String(c.services_required || '').trim());
+    if (!hasRequirement) {
+      setActionMsg('Add a requirement to this contact before converting it to a lead.');
+      window.setTimeout(() => setActionMsg(''), 4000);
+      return;
+    }
     await api('/leads', {
       method: 'POST',
       body: JSON.stringify({
@@ -223,7 +233,7 @@ export function ContactsPage() {
         business_name: c.business_name,
         phone: c.phone,
         email: c.email,
-        required_service: c.services_required || 'Business Consultation',
+        required_service: c.services_required || c.business_requirements,
         business_requirements: c.business_requirements || c.meeting_notes,
         event_id: c.event_id,
         event_name: c.event_name,
@@ -483,14 +493,28 @@ export function ContactsPage() {
                 <label className="block text-xs font-semibold mb-1">Where We Meet</label>
                 <input value={form.where_we_met} onChange={(e) => setForm({ ...form, where_we_met: e.target.value })} className="input-field" placeholder="BNI Meet / Tech Expo" />
               </div>
+              <div>
+                <label className="block text-xs font-semibold mb-1">Meeting Place (Optional)</label>
+                <input value={form.meeting_location} onChange={(e) => setForm({ ...form, meeting_location: e.target.value })} className="input-field" placeholder="Office / Cafe / Zoom Link" />
+              </div>
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="block text-xs font-semibold mb-1">Follow-up Date</label>
-                  <input type="date" min={getTodayDateStr()} value={form.followup_date} onChange={(e) => setForm({ ...form, followup_date: e.target.value })} className="input-field" />
+                  <label className="block text-xs font-semibold mb-1">Meeting Date (Optional)</label>
+                  <input type="date" min={getTodayDateStr()} value={form.meeting_date} onChange={(e) => setForm({ ...form, meeting_date: e.target.value })} className="input-field" />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold mb-1">Follow-up Time</label>
-                  <input type="time" min={form.followup_date === getTodayDateStr() ? getCurrentTimeStr() : undefined} value={form.followup_time} onChange={(e) => setForm({ ...form, followup_time: e.target.value })} className="input-field" />
+                  <label className="block text-xs font-semibold mb-1">Meeting Time (Optional)</label>
+                  <TimePicker12h value={form.meeting_time} onChange={(val) => setForm({ ...form, meeting_time: val })} />
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="block text-xs font-semibold mb-1">Alarm Date (Optional)</label>
+                  <input type="date" min={getTodayDateStr()} value={form.alarm_date} onChange={(e) => setForm({ ...form, alarm_date: e.target.value })} className="input-field" />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold mb-1">Alarm Time (Optional)</label>
+                  <TimePicker12h value={form.alarm_time} onChange={(val) => setForm({ ...form, alarm_time: val })} />
                 </div>
               </div>
               <div className="sm:col-span-2">
@@ -630,125 +654,6 @@ export function ContactsPage() {
           setShowModal(true);
         }}
       />
-      {autoAlarmPrompt && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center ios-modal-overlay">
-          <div className="card w-full max-w-sm p-5 space-y-4 ios-modal-card animate-fade-up">
-            <div className="flex items-start justify-between gap-2">
-              <div>
-                <h3 className="text-base font-bold text-slate-900">Set Follow-up Alarm</h3>
-                <p className="text-xs text-slate-600 mt-0.5">
-                  When should the alarm ring for <strong>{autoAlarmPrompt.full_name || 'this contact'}</strong>?
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setAutoAlarmPrompt(null)}
-                className="p-1.5 rounded-lg bg-slate-100 cursor-pointer"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-            {alarmErr && <p className="text-xs text-red-600 bg-red-50 p-2.5 rounded-xl font-semibold">{alarmErr}</p>}
-            <form
-              onSubmit={async (e) => {
-                e.preventDefault();
-                setAlarmErr('');
-                const todayStr = getTodayDateStr();
-                const nowStr = getCurrentTimeStr();
-                if (!alarmDate || alarmDate < todayStr || (alarmDate === todayStr && (!alarmTime || alarmTime <= nowStr))) {
-                  setAlarmErr('Please choose a future date and time.');
-                  return;
-                }
-                setAlarmSaving(true);
-                try {
-                  const cleanTime = alarmTime.length === 5 ? `${alarmTime}:00` : alarmTime;
-                  const scheduled_at = new Date(`${alarmDate}T${cleanTime}`).toISOString();
-                  if (autoAlarmPrompt.meeting_id) {
-                    await api(`/meetings/${autoAlarmPrompt.meeting_id}`, {
-                      method: 'PUT',
-                      body: JSON.stringify({
-                        meeting_date: alarmDate,
-                        meeting_time: alarmTime,
-                        scheduled_at,
-                        reminder_minutes: [0],
-                        status: 'upcoming',
-                      }),
-                    });
-                  } else {
-                    await api('/meetings', {
-                      method: 'POST',
-                      body: JSON.stringify({
-                        contact_id: autoAlarmPrompt.id || '',
-                        contact_name: autoAlarmPrompt.full_name || 'Contact',
-                        business_name: autoAlarmPrompt.business_name || '',
-                        contact_phone: autoAlarmPrompt.phone || '',
-                        purpose: `Follow up with ${autoAlarmPrompt.full_name || 'contact'}`,
-                        meeting_type: 'Follow-up Meeting',
-                        meeting_date: alarmDate,
-                        meeting_time: alarmTime,
-                        scheduled_at,
-                        duration_minutes: 30,
-                        reminder_minutes: [0],
-                      }),
-                    });
-                  }
-                  queryClient.invalidateQueries({ queryKey: ['meetings'] });
-                  queryClient.invalidateQueries({ queryKey: ['dashboard'] });
-                  setAutoAlarmPrompt(null);
-                  setActionMsg(`Alarm set for ${alarmDate} at ${alarmTime}!`);
-                  window.setTimeout(() => setActionMsg(''), 3500);
-                } catch (err: any) {
-                  setAlarmErr(err?.message || 'Could not set alarm');
-                } finally {
-                  setAlarmSaving(false);
-                }
-              }}
-              className="space-y-3"
-            >
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="block text-[11px] font-semibold text-slate-600 mb-1">Alarm Date *</label>
-                  <input
-                    type="date"
-                    required
-                    min={getTodayDateStr()}
-                    value={alarmDate}
-                    onChange={(e) => setAlarmDate(e.target.value)}
-                    className="input-field"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-semibold text-slate-600 mb-1">Alarm Time *</label>
-                  <input
-                    type="time"
-                    required
-                    min={alarmDate === getTodayDateStr() ? getCurrentTimeStr() : undefined}
-                    value={alarmTime}
-                    onChange={(e) => setAlarmTime(e.target.value)}
-                    className="input-field"
-                  />
-                </div>
-              </div>
-              <div className="flex gap-2 pt-1">
-                <button
-                  type="button"
-                  onClick={() => setAutoAlarmPrompt(null)}
-                  className="flex-1 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 cursor-pointer"
-                >
-                  Skip
-                </button>
-                <button
-                  type="submit"
-                  disabled={alarmSaving}
-                  className="btn-primary flex-1 py-2.5 text-xs cursor-pointer disabled:opacity-50"
-                >
-                  {alarmSaving ? 'Setting...' : 'Set Alarm'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
       <ConfirmDeleteModal
         open={Boolean(confirmDeleteContact)}
         title="Delete Contact"

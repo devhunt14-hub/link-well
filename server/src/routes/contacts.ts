@@ -27,6 +27,9 @@ const contactSchema = z.object({
   event_name: z.string().max(150).optional().nullable(),
   meeting_location: z.string().max(200).optional().nullable(),
   meeting_date: z.string().max(40).optional().nullable(),
+  meeting_time: z.string().max(20).optional().nullable(),
+  alarm_date: z.string().max(40).optional().nullable(),
+  alarm_time: z.string().max(20).optional().nullable(),
   meeting_notes: z.string().max(2000).optional().nullable(),
   followup_date: z.string().max(40).optional().nullable(),
   followup_time: z.string().max(20).optional().nullable(),
@@ -172,57 +175,57 @@ router.post('/', requireAuth, async (req: Request, res: Response) => {
       });
     }
 
-    // Auto-create followup record + 2-day & 1-day ringing alarm reminders automatically when contact is added
-    const effectiveFollowupDate =
-      d.followup_date || new Date(Date.now() + 2 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
-    const fTime = (d.followup_time || '10:00').slice(0, 5);
-    const fPurpose = d.business_requirements || d.services_required || 'Follow-up Reminder';
+    // Create optional meeting/followup/alarm ONLY from fields the user actually provided
+    const hasCustomMeeting = Boolean(d.meeting_date && d.meeting_date.trim());
+    const hasCustomAlarm = Boolean(d.alarm_date && d.alarm_date.trim() && d.alarm_time && d.alarm_time.trim());
+    const fPurpose = d.business_requirements || d.services_required || 'Follow-up Meeting';
 
-    writes.push({
-      sql: `INSERT INTO followups (id, user_id, contact_id, contact_name, purpose, followup_date, followup_time, notes)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-      args: [uuidv4(), userId, id, contactName, fPurpose, effectiveFollowupDate, fTime, d.meeting_notes || null],
-    });
+    if (d.followup_date && d.followup_date.trim()) {
+      writes.push({
+        sql: `INSERT INTO followups (id, user_id, contact_id, contact_name, purpose, followup_date, followup_time, notes)
+              VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        args: [uuidv4(), userId, id, contactName, fPurpose, d.followup_date.trim(), (d.followup_time || '10:00').slice(0, 5), d.meeting_notes || null],
+      });
+    }
 
     let createdMeetingId: string | null = null;
-    const baseDate = new Date(`${effectiveFollowupDate}T${fTime}:00+05:30`);
-    if (!Number.isNaN(baseDate.getTime())) {
-      const meetingId = uuidv4();
-      createdMeetingId = meetingId;
-      writes.push({
-        sql: `INSERT INTO meetings (id, user_id, contact_id, contact_name, business_name, contact_phone, purpose, meeting_type, meeting_date, meeting_time, scheduled_at, location, notes, status)
-              VALUES (?, ?, ?, ?, ?, ?, ?, 'Follow-up Meeting', ?, ?, ?, ?, ?, 'upcoming')`,
-        args: [
-          meetingId,
-          userId,
-          id,
-          contactName,
-          d.business_name || null,
-          d.phone || null,
-          fPurpose,
-          effectiveFollowupDate,
-          fTime,
-          baseDate.toISOString(),
-          d.where_we_met || 'Follow-up Call',
-          d.meeting_notes || null,
-        ],
-      });
-
-      const nowMs = Date.now();
-      const twoDaysBefore = new Date(baseDate.getTime() - 2 * 24 * 60 * 60 * 1000);
-      const oneDayBefore = new Date(baseDate.getTime() - 1 * 24 * 60 * 60 * 1000);
-
-      for (const rem of [
-        { dt: twoDaysBefore, mins: 2880, label: '2 Days Before Follow-up' },
-        { dt: oneDayBefore, mins: 1440, label: '1 Day Before Follow-up' },
-      ]) {
-        if (rem.dt.getTime() <= nowMs) continue;
-        const triggerIso = rem.dt.toISOString();
+    if (hasCustomMeeting || hasCustomAlarm) {
+      const mDate = (d.meeting_date || d.alarm_date || '').trim();
+      const mTime = (d.meeting_time || d.alarm_time || '10:00').slice(0, 5);
+      const baseDate = new Date(`${mDate}T${mTime}:00+05:30`);
+      if (!Number.isNaN(baseDate.getTime())) {
+        const meetingId = uuidv4();
+        createdMeetingId = meetingId;
         writes.push({
-          sql: `INSERT INTO meeting_reminders (id, user_id, meeting_id, minutes_before, label, trigger_at, status)
-                VALUES (?, ?, ?, ?, ?, ?, 'scheduled')`,
-          args: [uuidv4(), userId, meetingId, rem.mins, rem.label, triggerIso],
+          sql: `INSERT INTO meetings (id, user_id, contact_id, contact_name, business_name, contact_phone, purpose, meeting_type, meeting_date, meeting_time, scheduled_at, location, notes, status)
+                VALUES (?, ?, ?, ?, ?, ?, ?, 'Follow-up Meeting', ?, ?, ?, ?, ?, 'upcoming')`,
+          args: [
+            meetingId,
+            userId,
+            id,
+            contactName,
+            d.business_name || null,
+            d.phone || null,
+            fPurpose,
+            mDate,
+            mTime,
+            baseDate.toISOString(),
+            d.meeting_location || d.where_we_met || null,
+            d.meeting_notes || null,
+          ],
         });
+
+        if (hasCustomAlarm) {
+          const alarmDt = new Date(`${d.alarm_date!.trim()}T${d.alarm_time!.slice(0, 5)}:00+05:30`);
+          if (!Number.isNaN(alarmDt.getTime())) {
+            const minsBefore = Math.max(0, Math.round((baseDate.getTime() - alarmDt.getTime()) / 60000));
+            writes.push({
+              sql: `INSERT INTO meeting_reminders (id, user_id, meeting_id, minutes_before, label, trigger_at, status)
+                    VALUES (?, ?, ?, ?, 'Custom Alarm', ?, 'scheduled')`,
+              args: [uuidv4(), userId, meetingId, minsBefore, alarmDt.toISOString()],
+            });
+          }
+        }
       }
     }
 

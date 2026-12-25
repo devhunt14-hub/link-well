@@ -117,18 +117,26 @@ router.get('/stats', requireAuth, async (req: Request, res: Response) => {
   );
   const total = rows.length;
   const byStatus = (s: string) => rows.filter((r) => r.status === s).length;
+  const notSent = byStatus('draft');
+  const sentRows = rows.filter((r) => ['sent', 'viewed', 'accepted', 'rejected'].includes(r.status));
   const totalQuotedValue = rows.reduce((s, r) => s + Number(r.grand_total || 0), 0);
+  const sentViaAppValue = sentRows.reduce((s, r) => s + Number(r.grand_total || 0), 0);
   const acceptedRows = rows.filter((r) => r.status === 'accepted');
   const totalAcceptedValue = acceptedRows.reduce((s, r) => s + Number(r.grand_total || 0), 0);
   const conversionRate = total > 0 ? Math.round((acceptedRows.length / total) * 100) : 0;
 
   res.json({
     total,
-    draft: byStatus('draft'),
-    sent: byStatus('sent'),
+    draft: notSent,
+    notSent,
+    sent: sentRows.length,
+    sentViaApp: sentRows.length,
+    sentViaAppValue,
     viewed: byStatus('viewed'),
     accepted: acceptedRows.length,
+    agreed: acceptedRows.length,
     rejected: byStatus('rejected'),
+    disagreed: byStatus('rejected'),
     expired: byStatus('expired'),
     revised: byStatus('revised'),
     totalQuotedValue,
@@ -306,8 +314,8 @@ router.post('/', requireAuth, async (req: Request, res: Response) => {
   }
 });
 
-// Public Quotation Link (no auth)
-router.get('/public/:shareToken', async (req: Request, res: Response) => {
+// Shared Quotation Link — requires a registered/logged-in Lead Note account to view or respond
+router.get('/public/:shareToken', requireAuth, async (req: Request, res: Response) => {
   const quotation = await queryOne<{ id: string; user_id: string; status: string; quotation_number: string }>(
     `SELECT * FROM quotations WHERE share_token = ?`,
     [String(req.params.shareToken)]
@@ -342,7 +350,7 @@ router.get('/public/:shareToken', async (req: Request, res: Response) => {
   res.json({ quotation: updatedQuotation, items, business, acceptances });
 });
 
-router.post('/public/:shareToken/respond', async (req: Request, res: Response) => {
+router.post('/public/:shareToken/respond', requireAuth, async (req: Request, res: Response) => {
   const schema = z.object({
     decision: z.enum(['accepted', 'rejected']),
     customer_name: z.string().min(1, 'Name is required'),
